@@ -1,0 +1,66 @@
+name: Trio Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  trio-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install PyYAML
+        run: python -m pip install pyyaml
+
+      - name: Verify Signatures, Ownership, Backpressure, Classification & Patch-ID Gate
+        id: gate
+        env:
+          TRIO_BASE_REF: origin/${{ github.base_ref }}
+        run: python .github/scripts/trio_gate.py
+
+      - name: Run Configured Contract & Unit Tests
+        run: |
+          python - << 'EOF'
+          import subprocess, yaml
+          cfg = yaml.safe_load(open(".antigravity/trio.yaml")) or {}
+          cmds = cfg.get("commands", {})
+          for key in ("backend_test", "frontend_test", "contract_consumer_test"):
+              cmd = cmds.get(key)
+              if cmd:
+                  print(f"Running {key}: {cmd}")
+                  subprocess.run(cmd, shell=True, check=True)
+          EOF
+
+      - name: Run E2E Tests (Big Changes)
+        if: steps.gate.outputs.is_big == 'true'
+        run: |
+          python - << 'EOF'
+          import os, subprocess, yaml
+          cfg = yaml.safe_load(open(".antigravity/trio.yaml")) or {}
+          cmd = (cfg.get("commands") or {}).get("e2e_test")
+          if not cmd:
+              print("Skipping E2E: commands.e2e_test is not configured.")
+              raise SystemExit(0)
+          has_tests = False
+          if os.path.isdir("tests/e2e"):
+              for _, _, files in os.walk("tests/e2e"):
+                  if any(not f.startswith(".") and f.lower() != "readme.md" for f in files):
+                      has_tests = True
+                      break
+          if not has_tests:
+              print("Skipping E2E: tests/e2e/ contains no test files yet.")
+              raise SystemExit(0)
+          print(f"Running e2e_test (Big change): {cmd}")
+          subprocess.run(cmd, shell=True, check=True)
+          EOF
