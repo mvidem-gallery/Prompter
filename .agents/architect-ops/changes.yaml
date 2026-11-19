@@ -1,0 +1,13 @@
+changes:
+  - id: C-OPS-001
+    task_id: T-003
+    class: big
+    branch: architect-ops/docs-and-scripts
+    status: active
+    summary: "Add unified test runner scripts/run_tests.py and update README.md for redesigned modular architecture."
+  - id: C-OPS-002
+    task_id: T-006
+    class: medium
+    branch: architect-ops/e2e-tests
+    status: active
+    summary: "Add E2E smoke tests and fixtures in .agents/tests/e2e/ and update scripts/run_tests.py fallback; tests/e2e/ blocked on .antigravity/trio.yaml ownership."

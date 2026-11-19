@@ -4,3 +4,8 @@ changes:
     branch: backend/core-and-providers
     status: active
     summary: "Build modular backend/ package (core, providers, audio, session) and unit tests in tests/backend/"
+  - id: CHG-002
+    class: big
+    branch: backend/cleanup-legacy
+    status: active
+    summary: "Remove deprecated root legacy modules (AppLogger, AudioRecorder, AudioTranscriber, TranscriberModels, GeminiResponder) and unused tiny.en.pt; request Architect update to .antigravity/trio.yaml"
