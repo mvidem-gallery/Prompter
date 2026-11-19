@@ -52,7 +52,7 @@ tasks:
 
   - id: T-005
     owner: backend
-    status: ready
+    status: done
     title: "Remove deprecated root legacy modules and unused assets, update .antigravity/trio.yaml test commands"
     branch: backend/cleanup-legacy
     depends_on: [T-004]
@@ -63,7 +63,7 @@ tasks:
 
   - id: T-006
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ for redesigned pipeline"
     branch: architect-ops/e2e-tests
     depends_on: [T-004]

@@ -31,3 +31,19 @@ reviews:
     patch_id: ffa92478fb112f35a4c89ed63a05e1d1eb679ad2
     verdict: reviewed-ok
     summary: "Clean ui/app.py controller and thin main.py entrypoint wired to backend/ and ui/components/, with 18 frontend tests passing."
+
+  - change_id: CHG-002
+    role: backend
+    branch: backend/cleanup-legacy
+    commit_sha: 57c07dce5fd1a5d95c42afdf6f84dbbfec86bc76
+    patch_id: 06735acdf703d67164a6ddeb3905e84dcd0bcf9f
+    verdict: reviewed-ok
+    summary: "Removed deprecated root legacy modules and unused tiny.en.pt; 20 backend and 18 frontend tests pass."
+
+  - change_id: C-OPS-002
+    role: architect-ops
+    branch: architect-ops/e2e-tests
+    commit_sha: 0eb9974b29a966d1e8ca29b36554c673563d48d2
+    patch_id: 2ef96affc93964490dd3c71887e3d5a35c653e51
+    verdict: reviewed-ok
+    summary: "Added E2E smoke tests and fixtures in .agents/tests/e2e/ and updated scripts/run_tests.py (all 4 suites passing)."
