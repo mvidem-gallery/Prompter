@@ -42,6 +42,7 @@ class ActionToolbar(ctk.CTkFrame):
         master: ctk.CTkBaseClass,
         auto_respond: bool = True,
         response_interval: int = 1,
+        mic_enabled: bool = False,
         on_toggle_pause: Callable[[], None] | None = None,
         on_manual_respond: Callable[[], None] | None = None,
         on_copy_response: Callable[[], None] | None = None,
@@ -50,6 +51,7 @@ class ActionToolbar(ctk.CTkFrame):
         on_interval_change: Callable[[int], None] | None = None,
         on_toggle_logs: Callable[[], None] | None = None,
         on_export: Callable[[], None] | None = None,
+        on_mic_toggle: Callable[[bool], None] | None = None,
         **kwargs,
     ) -> None:
         kwargs.setdefault("corner_radius", SPACING["corner_radius"])
@@ -57,7 +59,9 @@ class ActionToolbar(ctk.CTkFrame):
 
         self._on_auto_toggle = on_auto_toggle
         self._on_interval_change = on_interval_change
+        self._on_mic_toggle = on_mic_toggle
         self.auto_respond_var = ctk.BooleanVar(value=auto_respond)
+        self.mic_enabled_var = ctk.BooleanVar(value=mic_enabled)
 
         self.grid_columnconfigure(5, weight=1)
 
@@ -135,6 +139,19 @@ class ActionToolbar(ctk.CTkFrame):
         self.interval_slider.pack(side="left")
 
         right_col = 6
+        self.mic_checkbox: ctk.CTkCheckBox | None = None
+        if on_mic_toggle is not None:
+            self.mic_checkbox = ctk.CTkCheckBox(
+                self,
+                text="Мікрофон",
+                variable=self.mic_enabled_var,
+                command=self._handle_mic_toggle,
+            )
+            self.mic_checkbox.grid(
+                row=0, column=right_col, padx=SPACING["sm"], pady=SPACING["md"], sticky="e"
+            )
+            right_col += 1
+
         self.export_button: ctk.CTkButton | None = None
         if on_export is not None:
             self.export_button = ctk.CTkButton(
@@ -169,6 +186,14 @@ class ActionToolbar(ctk.CTkFrame):
     def _handle_auto_toggle(self) -> None:
         if self._on_auto_toggle is not None:
             self._on_auto_toggle(bool(self.auto_respond_var.get()))
+
+    def _handle_mic_toggle(self) -> None:
+        if self._on_mic_toggle is not None:
+            self._on_mic_toggle(bool(self.mic_enabled_var.get()))
+
+    def set_mic_enabled(self, enabled: bool) -> None:
+        """Programmatically update the microphone toggle state."""
+        self.mic_enabled_var.set(bool(enabled))
 
     def _handle_interval_change(self, value: float) -> None:
         seconds = int(round(value))

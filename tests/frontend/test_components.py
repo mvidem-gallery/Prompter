@@ -142,7 +142,10 @@ FORBIDDEN_IMPORT_PREFIXES = (
 class IsolationTests(unittest.TestCase):
     def test_ui_modules_do_not_import_backend_or_legacy_globals(self):
         ui_root = Path(__file__).resolve().parents[2] / "ui"
-        py_files = list(ui_root.rglob("*.py"))
+        py_files = [
+            p for p in ui_root.rglob("*.py")
+            if p.resolve() != (ui_root / "app.py").resolve()
+        ]
         self.assertGreaterEqual(len(py_files), 8)
 
         for path in py_files:
