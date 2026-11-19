@@ -1,3 +1,32 @@
 # Architect
 
 Project architecture, stack, and precedents.
+
+## Approved Redesign Architecture (2026-11-20)
+
+### Tech Stack
+- **Runtime:** Python 3.10+
+- **Desktop UI:** `customtkinter` (native desktop, Windows WASAPI loopback via `PyAudioWPatch`)
+- **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
+- **Tests:** `unittest` (compatible with `pytest`) in `tests/backend/`, `tests/frontend/`, `tests/e2e/`
+
+### Folder Structure & Ownership
+- `backend/` (`backend`):
+  - `backend/core/`: `config.py` (dataclass settings + JSON persistence + key loading), `events.py` (thread-safe `EventBus` & `AppState` / `StatusStore`), `logging.py` (structured logger emitting to `EventBus`)
+  - `backend/audio/`: `devices.py` (loopback & mic device discovery), `recorder.py` (`PyAudioWPatch` recorder), `transcriber.py` (phrase segmentation, energy gating, queue worker)
+  - `backend/providers/`: `base.py` (`TranscriberProvider` & `ResponderProvider` protocols), `whisper_local.py`, `gemini.py` (transcription + streaming responder), `openai_whisper.py`
+  - `backend/session/`: `store.py` (transcript + Q&A history), `exporter.py` (Markdown/JSON export)
+  - `tests/backend/`: unit tests with mocked audio/API clients
+- `ui/` & `main.py` (`frontend`):
+  - `ui/theme.py`: centralized colors, typography, spacing, status styles
+  - `ui/components/`: `header.py`, `toolbar.py`, `transcript_pane.py`, `response_pane.py`, `settings_modal.py`, `log_drawer.py`
+  - `ui/app.py`: thin `EcouteApp` controller subscribing to `backend` events via thread-safe queue
+  - `main.py`: thin CLI/app entrypoint
+  - `tests/frontend/`: UI state & component tests
+- `scripts/`, `README.md`, `.agents/tests/e2e/` (`architect-ops`):
+  - `scripts/`: test & dev runner helpers
+  - `README.md`: updated architecture & usage docs
+
+### Migration Precedent
+- While `T-001` (`backend/`) is in progress, keep root legacy modules functional so `main.py` is not broken before `ui/app.py` wires to `backend/`.
+- Root legacy modules (`AppLogger.py`, `AudioRecorder.py`, `AudioTranscriber.py`, `TranscriberModels.py`, `GeminiResponder.py`) and unused assets (`tiny.en.pt`) will be removed in the cleanup phase after `ui/app.py` is wired and verified.

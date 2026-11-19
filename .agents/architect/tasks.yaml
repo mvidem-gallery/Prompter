@@ -1,1 +1,38 @@
-tasks: []
+tasks:
+  - id: T-001
+    owner: backend
+    status: ready
+    title: "Build modular backend/ package (core, audio, providers, session) and unit tests"
+    branch: backend/core-and-providers
+    depends_on: []
+    acceptance:
+      - "Create backend/core/{config,events,logging}.py replacing global AppLogger state with thread-safe EventBus and dataclass AppConfig with JSON persistence."
+      - "Create backend/providers/{base,whisper_local,gemini,openai_whisper}.py with TranscriberProvider and ResponderProvider protocols, including streaming response support in Gemini."
+      - "Create backend/audio/{devices,recorder,transcriber}.py and backend/session/{store,exporter}.py."
+      - "Keep existing root modules working until frontend migration completes."
+      - "Add unit tests in tests/backend/ (using unittest with mocked audio/API clients) and verify all pass."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-002
+    owner: frontend
+    status: ready
+    title: "Build modular ui/theme.py and ui/components/ with frontend unit tests"
+    branch: frontend/ui-components
+    depends_on: []
+    acceptance:
+      - "Create ui/theme.py with centralized design tokens, fonts, spacing, and STATUS_STYLES."
+      - "Create modular components in ui/components/: header.py, toolbar.py, transcript_pane.py, response_pane.py, settings_modal.py, log_drawer.py."
+      - "Components accept callbacks/data props cleanly without importing backend globals."
+      - "Add unit tests in tests/frontend/ verifying theme tokens and component/view-model logic."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-003
+    owner: architect-ops
+    status: ready
+    title: "Add unified test runner script and update README.md for redesigned architecture"
+    branch: architect-ops/docs-and-scripts
+    depends_on: []
+    acceptance:
+      - "Create scripts/run_tests.py to discover and run tests/backend, tests/frontend, and syntax checks."
+      - "Update README.md with the redesigned architecture, folder structure, setup, and test instructions."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
