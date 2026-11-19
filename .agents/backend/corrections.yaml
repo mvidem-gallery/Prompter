@@ -1,1 +1,7 @@
-corrections: []
+corrections:
+  - id: COR-001
+    target_role: architect
+    target_file: .antigravity/trio.yaml
+    status: open
+    issue: "ownership.backend and commands.backend_test still reference removed root legacy modules (AppLogger.py, AudioRecorder.py, AudioTranscriber.py, TranscriberModels.py, GeminiResponder.py); .antigravity/trio.yaml is protected for role 'backend'."
+    truth: "Remove the 5 deleted root modules from ownership.backend and update commands.backend_test to 'python -m unittest discover -s tests/backend' and commands.frontend_test to 'python -m unittest discover -s tests/frontend'."
