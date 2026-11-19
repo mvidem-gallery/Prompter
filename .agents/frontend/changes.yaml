@@ -1,1 +1,6 @@
-changes: []
+changes:
+  - id: CHG-F-001
+    class: big
+    branch: frontend/ui-components
+    status: active
+    summary: "Build modular ui/theme.py and ui/components/ with frontend unit tests"
