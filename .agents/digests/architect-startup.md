@@ -9,9 +9,8 @@
 - `architect-ops`: **AWAITING_REVIEW** (task `T-003`) — Completed T-003: added scripts/run_tests.py (syntax checks and unittest discovery for tests/backend, tests/frontend, tests/e2e), updated README.md for the redesigned modular architecture, and registered C-OPS-001 (big) in .agents/architect-ops/changes.yaml.
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-004` (`frontend`, **ready**): Wire ui/app.py and main.py to modular backend/ and ui/components/
-- `T-005` (`backend`, **ready**): Remove deprecated root legacy modules and unused assets, update .antigravity/trio.yaml test commands (waiting on T-004)
-- `T-006` (`architect-ops`, **ready**): Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ for redesigned pipeline (waiting on T-004)
+- `T-005` (`backend`, **ready**): Remove deprecated root legacy modules and unused assets, update .antigravity/trio.yaml test commands
+- `T-006` (`architect-ops`, **ready**): Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ for redesigned pipeline
 
 ## Review SLA Queue (Backend)
 - None
