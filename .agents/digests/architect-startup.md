@@ -5,7 +5,7 @@
 
 ## Last Sub-Run Exit Signals
 - `backend`: **AWAITING_REVIEW** (task `T-001`) — Implemented modular backend/ package (core, providers, audio, session) and 20 passing unit tests in tests/backend/ on branch backend/core-and-providers (CHG-001).
-- `frontend`: **AWAITING_REVIEW** (task `T-002`) — Implemented modular ui/theme.py, ui/components/ (header, toolbar, transcript_pane, response_pane, settings_modal, log_drawer), and 13 passing unit tests in tests/frontend/ on branch frontend/ui-components (commit 884dbed). Registered CHG-F-001 as Big in .agents/frontend/changes.yaml.
+- `frontend`: **AWAITING_REVIEW** (task `T-004`) — Implemented ui/app.py (EcouteApp) bridging EventBus, AppConfig, audio recorders/transcriber, providers, and SessionStore/exporter with ui/components/*, replaced main.py with a thin entrypoint, added controller/integration tests in tests/frontend/test_app_controller.py (18 frontend + 20 backend tests passing), and registered CHG-F-002 as Big.
 - `architect-ops`: **AWAITING_REVIEW** (task `T-003`) — Completed T-003: added scripts/run_tests.py (syntax checks and unittest discovery for tests/backend, tests/frontend, tests/e2e), updated README.md for the redesigned modular architecture, and registered C-OPS-001 (big) in .agents/architect-ops/changes.yaml.
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
