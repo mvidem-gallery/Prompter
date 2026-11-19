@@ -1,2 +1,25 @@
 approved_contract_sha: null
-reviews: []
+reviews:
+  - change_id: CHG-001
+    role: backend
+    branch: backend/core-and-providers
+    commit_sha: 6a874e99949bfdebd5fc43b17aee84dc3e7f1200
+    patch_id: 750a33a0ffa5ce298e4703371c4aed0f684e7307
+    verdict: reviewed-ok
+    summary: "Clean modular backend/ package with thread-safe EventBus, dataclass ConfigManager, TranscriberProvider/ResponderProvider protocols, streaming Gemini responder, session store/exporter, and 20 unit tests."
+
+  - change_id: CHG-F-001
+    role: frontend
+    branch: frontend/ui-components
+    commit_sha: 884dbed645de85d4c94d04c9763c9c8e3a3cacb9
+    patch_id: 60a3ada490db9d4cdeb2a3f8261f963d7a13b2b8
+    verdict: reviewed-ok
+    summary: "Clean modular ui/theme.py and ui/components/ decoupled from backend globals, with 13 frontend unit tests."
+
+  - change_id: C-OPS-001
+    role: architect-ops
+    branch: architect-ops/docs-and-scripts
+    commit_sha: 041be67b49bc4c28e287e25652f009b44af519cb
+    patch_id: c6fe35841748777efebd6fb23baf03e1c22ccca2
+    verdict: reviewed-ok
+    summary: "Unified scripts/run_tests.py test runner and updated README.md matching the redesigned architecture."

@@ -1,1 +1,6 @@
-changes: []
+changes:
+  - id: CHG-001
+    class: big
+    branch: backend/core-and-providers
+    status: active
+    summary: "Build modular backend/ package (core, providers, audio, session) and unit tests in tests/backend/"

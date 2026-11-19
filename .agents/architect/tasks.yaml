@@ -1,8 +1,8 @@
 tasks:
   - id: T-001
     owner: backend
-    status: ready
-    title: "Build modular backend/ package (core, audio, providers, session) and unit tests"
+    status: done
+    title: "Build modular backend/ package (core, providers, audio, session) and unit tests"
     branch: backend/core-and-providers
     depends_on: []
     acceptance:
@@ -15,7 +15,7 @@ tasks:
 
   - id: T-002
     owner: frontend
-    status: ready
+    status: done
     title: "Build modular ui/theme.py and ui/components/ with frontend unit tests"
     branch: frontend/ui-components
     depends_on: []
@@ -28,11 +28,46 @@ tasks:
 
   - id: T-003
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add unified test runner script and update README.md for redesigned architecture"
     branch: architect-ops/docs-and-scripts
     depends_on: []
     acceptance:
       - "Create scripts/run_tests.py to discover and run tests/backend, tests/frontend, and syntax checks."
       - "Update README.md with the redesigned architecture, folder structure, setup, and test instructions."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-004
+    owner: frontend
+    status: ready
+    title: "Wire ui/app.py and main.py to modular backend/ and ui/components/"
+    branch: frontend/app-wiring
+    depends_on: [T-001, T-002]
+    acceptance:
+      - "Create ui/app.py (EcouteApp) bridging backend/core/events.py, backend/core/config.py, backend/audio/, backend/providers/, and backend/session/ with ui/components/*."
+      - "Support streaming AI responses, optional mic toggle, audio device & model/prompt selection via settings_modal, and session Markdown/JSON export."
+      - "Replace monolithic main.py with a thin entrypoint launching ui.app."
+      - "Add controller/integration tests in tests/frontend/ and verify all frontend tests pass."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-005
+    owner: backend
+    status: ready
+    title: "Remove deprecated root legacy modules and unused assets, update .antigravity/trio.yaml test commands"
+    branch: backend/cleanup-legacy
+    depends_on: [T-004]
+    acceptance:
+      - "Remove deprecated root modules (AppLogger.py, AudioRecorder.py, AudioTranscriber.py, TranscriberModels.py, GeminiResponder.py) and unused tiny.en.pt once main.py no longer imports them."
+      - "Verify all tests in tests/backend/ still pass."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-006
+    owner: architect-ops
+    status: ready
+    title: "Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ for redesigned pipeline"
+    branch: architect-ops/e2e-tests
+    depends_on: [T-004]
+    acceptance:
+      - "Add E2E smoke tests verifying config -> EventBus -> mocked AudioTranscriber -> mocked GeminiResponder -> SessionStore/exporter -> UI controller flow."
+      - "Verify scripts/run_tests.py passes all backend, frontend, and e2e suites."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
