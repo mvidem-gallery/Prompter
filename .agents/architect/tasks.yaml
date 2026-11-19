@@ -39,7 +39,7 @@ tasks:
 
   - id: T-004
     owner: frontend
-    status: ready
+    status: done
     title: "Wire ui/app.py and main.py to modular backend/ and ui/components/"
     branch: frontend/app-wiring
     depends_on: [T-001, T-002]

@@ -23,3 +23,11 @@ reviews:
     patch_id: c6fe35841748777efebd6fb23baf03e1c22ccca2
     verdict: reviewed-ok
     summary: "Unified scripts/run_tests.py test runner and updated README.md matching the redesigned architecture."
+
+  - change_id: CHG-F-002
+    role: frontend
+    branch: frontend/app-wiring
+    commit_sha: bcbc9add98d5a42efb4fac03f2fddec6c84ce405
+    patch_id: ffa92478fb112f35a4c89ed63a05e1d1eb679ad2
+    verdict: reviewed-ok
+    summary: "Clean ui/app.py controller and thin main.py entrypoint wired to backend/ and ui/components/, with 18 frontend tests passing."
