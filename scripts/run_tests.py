@@ -35,6 +35,18 @@ TEST_SUITE_DIRS: dict[str, Path] = {
     "e2e": Path("tests/e2e"),
 }
 
+E2E_FALLBACK_DIR = Path(".agents/tests/e2e")
+
+
+def resolve_e2e_dir(root: Path) -> Path:
+    """Return tests/e2e if present, otherwise fall back to .agents/tests/e2e."""
+    primary = TEST_SUITE_DIRS["e2e"]
+    if (root / primary).is_dir():
+        return primary
+    if (root / E2E_FALLBACK_DIR).is_dir():
+        return E2E_FALLBACK_DIR
+    return primary
+
 
 def discover_python_files(root: Path) -> list[Path]:
     """Return sorted Python source files under root, skipping ignored dirs."""
@@ -87,6 +99,7 @@ def run_unittest_suite(
         status = "FAIL" if fail_on_missing else "SKIP"
         return status, f"No test_*.py files in {suite_rel.as_posix()}."
 
+    top_dir = suite_dir if suite_rel.parts[0].startswith(".") else root
     cmd = [
         sys.executable,
         "-m",
@@ -95,7 +108,7 @@ def run_unittest_suite(
         "-s",
         str(suite_dir),
         "-t",
-        str(root),
+        str(top_dir),
         "-p",
         "test_*.py",
     ]
@@ -146,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.suite == "all":
         selected = list(DEFAULT_SUITES)
-        if (REPO_ROOT / TEST_SUITE_DIRS["e2e"]).is_dir():
+        if (REPO_ROOT / resolve_e2e_dir(REPO_ROOT)).is_dir():
             selected.append("e2e")
     else:
         selected = [args.suite]
@@ -157,9 +170,10 @@ def main(argv: list[str] | None = None) -> int:
         if target == "syntax":
             status, detail = run_syntax_checks(REPO_ROOT, verbose=args.verbose)
         else:
+            suite_rel = resolve_e2e_dir(REPO_ROOT) if target == "e2e" else TEST_SUITE_DIRS[target]
             status, detail = run_unittest_suite(
                 target,
-                TEST_SUITE_DIRS[target],
+                suite_rel,
                 REPO_ROOT,
                 verbose=args.verbose,
                 fail_on_missing=args.fail_on_missing,
