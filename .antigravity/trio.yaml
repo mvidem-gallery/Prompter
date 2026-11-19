@@ -4,14 +4,9 @@ contract_path: "contracts/openapi.yaml"
 
 ownership:
   backend:
-    - "AppLogger.py"
-    - "AudioRecorder.py"
-    - "AudioTranscriber.py"
-    - "TranscriberModels.py"
-    - "GeminiResponder.py"
-    - "custom_speech_recognition/**"
     - "backend/**"
     - "tests/backend/**"
+    - "custom_speech_recognition/**"
     - "requirements.txt"
   frontend:
     - "main.py"
@@ -21,6 +16,7 @@ ownership:
   architect_ops:
     - "docker/**"
     - "scripts/**"
+    - "tests/e2e/**"
     - "README.md"
 
 models:
@@ -30,10 +26,10 @@ models:
   frontend: ""        # e.g. fast coding model
 
 commands:
-  backend_test: "python -m py_compile AppLogger.py AudioRecorder.py AudioTranscriber.py TranscriberModels.py GeminiResponder.py" # switch to pytest or python -m unittest discover -s tests/backend once unit tests exist
-  frontend_test: "python -m py_compile main.py" # switch to pytest or python -m unittest discover -s tests/frontend once UI tests exist
+  backend_test: "python -m unittest discover -s tests/backend"
+  frontend_test: "python -m unittest discover -s tests/frontend"
   contract_consumer_test: "" # Python desktop app (no OpenAPI frontend consumer yet)
-  e2e_test: ""               # e.g. python -m unittest discover -s tests/e2e -p "test_*.py"
+  e2e_test: "python -m unittest discover -s .agents/tests/e2e -p \"test_*.py\""
   codegen: ""                # no OpenAPI client codegen configured for this Python desktop app
 
 classify:
