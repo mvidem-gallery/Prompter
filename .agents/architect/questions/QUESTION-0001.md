@@ -1,7 +1,8 @@
 # QUESTION-0001: Ownership of `tests/e2e/` vs `.agents/tests/e2e/` & `.antigravity/trio.yaml` Sync
 
 - **Source:** `architect-ops` (`draft-t006-tests-e2e-ownership.md`) and `backend` (`COR-001`)
-- **Status:** Open (Checkpoint 3)
+- **Status:** Answered (2026-11-20)
+- **Decision:** 1) Grant `tests/e2e/**` to `architect_ops`. 2) Update `.antigravity/trio.yaml` to remove the 5 deleted root modules and switch `commands.backend_test`, `commands.frontend_test`, and `commands.e2e_test` to `unittest` (requires human edit because `.antigravity/trio.yaml` is protected from agent edits).
 
 ## Context
 1. `architect-ops` implemented E2E smoke tests and fixtures in `.agents/tests/e2e/` (`test_pipeline_smoke.py`, `fixtures/sample_session.json`) and updated `scripts/run_tests.py` so all 4 suites pass (`syntax`, `backend`, `frontend`, `e2e`). Writing to `tests/e2e/` was blocked by `.antigravity/trio.yaml` ownership.
