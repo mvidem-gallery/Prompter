@@ -1,0 +1,7 @@
+changes:
+  - id: C-OPS-001
+    task_id: T-003
+    class: big
+    branch: architect-ops/docs-and-scripts
+    status: active
+    summary: "Add unified test runner scripts/run_tests.py and update README.md for redesigned modular architecture."

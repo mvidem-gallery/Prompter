@@ -1,7 +1,6 @@
-
 # 🎧 Ecoute
 
-Ecoute is a live transcription tool that provides real-time transcripts for both the user's microphone input (You) and the user's speakers output (Speaker) in a textbox.
+Ecoute is a live transcription and AI response assistant for Windows that captures both your microphone input (**You**) and system speaker output (**Speaker**) in real time.
 
 ## Sponsored By: Recall.ai - Meeting Transcription API
 
@@ -11,93 +10,150 @@ If you’re working with speech detection or transcription for meetings, conside
 
 https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
-Ecoute is designed to help users in their conversations by providing live transcriptions.
+---
+
+## 🏗️ Architecture
+
+Ecoute is structured around a modular separation between audio/transcription/AI services (`backend/`), the desktop GUI (`ui/` + `main.py`), and developer tooling (`scripts/`):
+
+- **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
+- **Desktop UI:** `customtkinter`
+- **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
+- **Tests:** Python `unittest` (compatible with `pytest`)
+
+### Folder Structure
+
+```text
+ecoute/
+├── main.py                      # Thin CLI / application entrypoint
+├── backend/                     # Core audio, transcription, AI & session services
+│   ├── core/
+│   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
+│   │   ├── events.py            # Thread-safe EventBus & AppState / StatusStore
+│   │   └── logging.py           # Structured logger emitting to EventBus
+│   ├── audio/
+│   │   ├── devices.py           # Loopback & microphone device discovery
+│   │   ├── recorder.py          # PyAudioWPatch recorder
+│   │   └── transcriber.py       # Phrase segmentation, energy gating, queue worker
+│   ├── providers/
+│   │   ├── base.py              # TranscriberProvider & ResponderProvider protocols
+│   │   ├── whisper_local.py     # Local faster-whisper transcription provider
+│   │   ├── gemini.py            # Gemini transcription & streaming responder
+│   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
+│   └── session/
+│       ├── store.py             # Transcript & Q&A history store
+│       └── exporter.py          # Markdown / JSON session export
+├── ui/                          # Modular CustomTkinter desktop UI
+│   ├── theme.py                 # Centralized colors, typography, spacing, status styles
+│   ├── app.py                   # EcouteApp controller subscribing to backend events
+│   └── components/
+│       ├── header.py
+│       ├── toolbar.py
+│       ├── transcript_pane.py
+│       ├── response_pane.py
+│       ├── settings_modal.py
+│       └── log_drawer.py
+├── scripts/
+│   └── run_tests.py             # Unified syntax check & unittest runner
+├── tests/
+│   ├── backend/                 # Backend unit tests (mocked audio/API clients)
+│   ├── frontend/                # UI state & component unit tests
+│   └── e2e/                     # End-to-end tests
+└── requirements.txt
+```
+
+> **Migration note:** During the modular redesign rollout, legacy root modules (`AppLogger.py`, `AudioRecorder.py`, `AudioTranscriber.py`, `TranscriberModels.py`, `GeminiResponder.py`) remain in place so `main.py` stays functional until `ui/app.py` wiring is complete.
+
+---
 
 ## 🚀 Getting Started
 
-Follow these steps to set up and run Ecoute on your local machine.
-
 ### 📋 Prerequisites
 
-- Python >=3.8.0
-- (Optional) An OpenAI API key that can access Whisper API (set up a paid account OpenAI account)
-- Windows OS (Not tested on others)
-- FFmpeg 
+- **Python 3.10+**
+- **Windows OS** (required for WASAPI speaker loopback via `PyAudioWPatch`)
+- **FFmpeg** (required for audio decoding/processing)
+- *(Optional)* API keys for cloud providers:
+  - **Google Gemini API key** (for Gemini transcription/responses)
+  - **OpenAI API key** (for OpenAI Whisper API transcription)
 
-If FFmpeg is not installed in your system, you can follow the steps below to install it.
+If FFmpeg is not installed on Windows, you can install it via [Chocolatey](https://chocolatey.org/) in an Administrator PowerShell:
 
-First, you need to install Chocolatey, a package manager for Windows. Open your PowerShell as Administrator and run the following command:
-```
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-```
-Once Chocolatey is installed, you can install FFmpeg by running the following command in your PowerShell:
-```
+```powershell
 choco install ffmpeg
 ```
-Please ensure that you run these commands in a PowerShell window with administrator privileges. If you face any issues during the installation, you can visit the official Chocolatey and FFmpeg websites for troubleshooting.
 
 ### 🔧 Installation
 
-1. Clone the repository:
+1. Clone the repository and enter the directory:
 
-   ```
+   ```powershell
    git clone https://github.com/SevaSk/ecoute
-   ```
-
-2. Navigate to the `ecoute` folder:
-
-   ```
    cd ecoute
    ```
 
-3. Install the required packages:
+2. Create and activate a virtual environment (recommended):
 
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
    ```
+
+3. Install Python dependencies:
+
+   ```powershell
    pip install -r requirements.txt
    ```
-   
-4. (Optional) Create a `keys.py` file in the ecoute directory and add your OpenAI API key:
 
-   - Option 1: You can utilize a command on your command prompt. Run the following command, ensuring to replace "API KEY" with your actual OpenAI API key:
+4. *(Optional)* Configure API keys in `keys.py` (git-ignored) or environment variables:
 
-      ```
-      python -c "with open('keys.py', 'w', encoding='utf-8') as f: f.write('OPENAI_API_KEY=\"API KEY\"')"
-      ```
-
-   - Option 2: You can create the keys.py file manually. Open up your text editor of choice and enter the following content:
-   
-      ```
-      OPENAI_API_KEY="API KEY"
-      ```
-      Replace "API KEY" with your actual OpenAI API key. Save this file as keys.py within the ecoute directory.
+   ```python
+   # keys.py
+   OPENAI_API_KEY = "your-openai-api-key"
+   GEMINI_API_KEY = "your-gemini-api-key"
+   ```
 
 ### 🎬 Running Ecoute
 
-Run the main script:
+Start the desktop application:
 
-```
+```powershell
 python main.py
 ```
 
-For a more better and faster version that also works with most languages, use:
+To enable cloud API mode (`--api` / `--gemini`):
 
-```
+```powershell
 python main.py --api
 ```
 
-Upon initiation, Ecoute will begin transcribing your microphone input and speaker output in real-time. Please note that it might take a few seconds for the system to warm up before the transcription becomes real-time.
+---
 
-The --api flag will use the whisper api for transcriptions. This significantly enhances transcription speed and accuracy, and it works in most languages (rather than just English without the flag). It's expected to become the default option in future releases. However, keep in mind that using the Whisper API will consume more OpenAI credits than using the local model. This increased cost is attributed to the advanced features and capabilities that the Whisper API provides. Despite the additional expense, the substantial improvements in speed and transcription accuracy may make it a worthwhile investment for your use case.
+## 🧪 Running Tests
 
-### ⚠️ Limitations
+Use the unified test runner in `scripts/run_tests.py` to run syntax checks and `unittest` suites:
 
-While Ecoute provides real-time transcription and response suggestions, there are several known limitations to its functionality that you should be aware of:
+```powershell
+# Run syntax checks + tests/backend + tests/frontend (and tests/e2e if present)
+python scripts/run_tests.py
 
-**Default Mic and Speaker:** Ecoute is currently configured to listen only to the default microphone and speaker set in your system. It will not detect sound from other devices or systems. If you wish to use a different mic or speaker, you will need to set it as your default device in your system settings.
+# Verbose output
+python scripts/run_tests.py -v
 
-**Whisper Model**: If the --api flag is not used, we utilize the 'tiny' version of the Whisper ASR model, due to its low resource consumption and fast response times. However, this model may not be as accurate as the larger models in transcribing certain types of speech, including accents or uncommon words.
+# Run a specific suite: syntax | backend | frontend | e2e
+python scripts/run_tests.py --suite backend -v
+python scripts/run_tests.py --suite frontend -v
 
-**Language**: If you are not using the --api flag the Whisper model used in Ecoute is set to English. As a result, it may not accurately transcribe non-English languages or dialects. We are actively working to add multi-language support to future versions of the program.
+# Treat missing/empty test directories as failures (useful in CI)
+python scripts/run_tests.py --fail-on-missing
+```
+
+---
+
+## ⚠️ Limitations
+
+- **Default Mic and Speaker:** Unless configured otherwise, Ecoute listens to the system default microphone and speaker output devices.
+- **Local Whisper Model:** Local transcription prioritizes low latency/resource usage; cloud API mode (`--api`) provides higher accuracy and broader language support.
 
 ## 📖 License
 
