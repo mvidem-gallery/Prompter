@@ -1,0 +1,347 @@
+"""Controller and integration tests for ui.app.EcouteApp and main.py."""
+
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import MagicMock, patch
+
+from backend.core.config import AppConfig
+from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_STATUS, TOPIC_TRANSCRIPT
+from backend.core.logging import LogManager
+from backend.session.store import SessionStore
+
+
+def _build_fake_ctk_module() -> types.ModuleType:
+    """Create a headless fake customtkinter module supporting CTk root and widgets."""
+    fake = types.ModuleType("customtkinter")
+
+    class _Var:
+        def __init__(self, value=None):
+            self._value = value
+
+        def get(self):
+            return self._value
+
+        def set(self, value):
+            self._value = value
+
+    class _Widget:
+        def __init__(self, master=None, **kwargs):
+            self.master = master
+            self.config = dict(kwargs)
+            self.visible = True
+            self.destroyed = False
+
+        def grid(self, *args, **kwargs):
+            self.visible = True
+
+        def grid_remove(self):
+            self.visible = False
+
+        def pack(self, *args, **kwargs):
+            pass
+
+        def grid_columnconfigure(self, *args, **kwargs):
+            pass
+
+        def grid_rowconfigure(self, *args, **kwargs):
+            pass
+
+        def configure(self, **kwargs):
+            self.config.update(kwargs)
+
+        def cget(self, key):
+            return self.config.get(key, "#1F538D")
+
+        def destroy(self):
+            self.destroyed = True
+
+    class _Root(_Widget):
+        def __init__(self):
+            super().__init__()
+            self.clipboard = ""
+            self.protocols = {}
+            self._after_seq = 0
+            self.after_calls = []
+
+        def title(self, _text):
+            pass
+
+        def geometry(self, _geo):
+            pass
+
+        def minsize(self, _w, _h):
+            pass
+
+        def protocol(self, name, cb):
+            self.protocols[name] = cb
+
+        def after(self, ms, cb):
+            self._after_seq += 1
+            self.after_calls.append((self._after_seq, ms, cb))
+            return self._after_seq
+
+        def after_cancel(self, _after_id):
+            pass
+
+        def clipboard_clear(self):
+            self.clipboard = ""
+
+        def clipboard_append(self, text):
+            self.clipboard += text
+
+        def mainloop(self):
+            pass
+
+    class _Textbox(_Widget):
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
+            self._content = ""
+            self.tags = {}
+
+        def delete(self, _start, _end):
+            self._content = ""
+
+        def insert(self, index, text, tag=None):
+            if index == "0.0":
+                self._content = text + self._content
+            else:
+                self._content += text
+
+        def get(self, _start, _end):
+            return self._content
+
+        def tag_config(self, tag_name, **kwargs):
+            self.tags[tag_name] = kwargs
+
+        def see(self, _index):
+            pass
+
+    class _Slider(_Widget):
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
+            self._value = 0
+
+        def set(self, value):
+            self._value = value
+
+        def get(self):
+            return self._value
+
+    class _Toplevel(_Root):
+        def resizable(self, _w, _h):
+            pass
+
+        def transient(self, _master):
+            pass
+
+        def grab_set(self):
+            pass
+
+    fake.set_appearance_mode = lambda _mode: None
+    fake.set_default_color_theme = lambda _theme: None
+    fake.CTk = _Root
+    fake.CTkBaseClass = _Widget
+    fake.CTkFrame = _Widget
+    fake.CTkLabel = _Widget
+    fake.CTkButton = _Widget
+    fake.CTkCheckBox = _Widget
+    fake.CTkOptionMenu = _Widget
+    fake.CTkSlider = _Slider
+    fake.CTkTextbox = _Textbox
+    fake.CTkToplevel = _Toplevel
+    fake.BooleanVar = _Var
+    fake.StringVar = _Var
+    fake.IntVar = _Var
+    return fake
+
+
+class AppControllerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._fake_ctk = _build_fake_ctk_module()
+        cls._patcher = patch.dict(sys.modules, {"customtkinter": cls._fake_ctk})
+        cls._patcher.start()
+        cls.components = importlib.import_module("ui.components")
+        cls.app_mod = importlib.import_module("ui.app")
+        cls.main_mod = importlib.import_module("main")
+
+    @classmethod
+    def tearDownClass(cls):
+        for mod_name in list(sys.modules.keys()):
+            if (
+                mod_name in ("ui.app", "main", "ui.components")
+                or mod_name.startswith("ui.components.")
+            ):
+                sys.modules.pop(mod_name, None)
+        cls._patcher.stop()
+
+    def _create_app(self, tmp_dir: str, config: AppConfig | None = None):
+        bus = EventBus()
+        log_mgr = LogManager(event_bus=bus, emit_to_stdlib=False)
+        store = SessionStore(event_bus=bus)
+        cfg = config or AppConfig(sessions_dir=str(Path(tmp_dir) / "sessions"))
+        root = self._fake_ctk.CTk()
+        app = self.app_mod.EcouteApp(
+            root=root,
+            config=cfg,
+            config_path=Path(tmp_dir) / "config.json",
+            event_bus=bus,
+            log_manager=log_mgr,
+            session_store=store,
+            auto_start=False,
+        )
+        return app, bus, log_mgr, store, root
+
+    def test_event_bus_drives_streaming_response_transcript_status_and_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, bus, log_mgr, store, _ = self._create_app(tmp)
+
+            log_mgr.set_status("audio", "Слухає (48 кГц)", "ok")
+            bus.publish(
+                TOPIC_TRANSCRIPT,
+                {
+                    "transcript": "Співрозмовник: [Розкажіть про GIL у Python]",
+                    "entries": [
+                        {"speaker": "Співрозмовник", "text": "Розкажіть про GIL у Python"}
+                    ],
+                },
+            )
+            bus.publish(
+                TOPIC_RESPONSE,
+                {
+                    "text": "GIL — це...",
+                    "model_name": "gemini-3.5-flash-lite",
+                    "ttft_seconds": 0.4,
+                    "is_final": False,
+                },
+            )
+            app.process_pending_events()
+
+            self.assertIn("Розкажіть про GIL", app.transcript_pane.get_text())
+            self.assertEqual(app.response_pane.get_text(), "GIL — це...")
+            self.assertIn("старт 0.4 с", app.response_pane.status_label.config["text"])
+            self.assertEqual(len(store.snapshot().responses), 0)
+
+            bus.publish(
+                TOPIC_RESPONSE,
+                {
+                    "text": "GIL — це глобальний замок інтерпретатора.",
+                    "model_name": "gemini-3.5-flash-lite",
+                    "ttft_seconds": 0.4,
+                    "elapsed_seconds": 1.1,
+                    "is_final": True,
+                },
+            )
+            app.process_pending_events()
+
+            self.assertEqual(
+                app.response_pane.get_text(),
+                "GIL — це глобальний замок інтерпретатора.",
+            )
+            snap = store.snapshot()
+            self.assertEqual(len(snap.transcripts), 1)
+            self.assertEqual(len(snap.responses), 1)
+            self.assertEqual(snap.responses[0].model_name, "gemini-3.5-flash-lite")
+            self.assertGreaterEqual(app.log_drawer.total_count, 1)
+
+            app.on_close()
+
+    def test_apply_settings_persists_config_and_updates_responder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            mock_responder = MagicMock()
+            app.responder = mock_responder
+
+            new_settings = self.components.SettingsData(
+                stt_mode="gemini",
+                whisper_model="medium",
+                gemini_model="gemini-2.5-pro",
+                audio_device="[3] Speakers (Loopback)",
+                language="en",
+                auto_respond=False,
+                response_interval=3,
+                system_prompt="Custom prompt",
+            )
+            app.apply_settings(new_settings)
+
+            self.assertEqual(app.config.transcription_mode, "gemini")
+            self.assertEqual(app.config.whisper_model_size, "medium")
+            self.assertEqual(app.config.transcription_language, "en")
+            self.assertEqual(app.config.speaker_device_index, 3)
+            self.assertEqual(app.config.gemini_responder_models[0], "gemini-2.5-pro")
+            self.assertFalse(app.config.auto_respond)
+            self.assertEqual(app.config.response_interval, 3.0)
+            self.assertEqual(app.config.interview_system_prompt, "Custom prompt")
+
+            saved_cfg = AppConfig.load(Path(tmp) / "config.json")
+            self.assertEqual(saved_cfg.transcription_mode, "gemini")
+            self.assertEqual(saved_cfg.speaker_device_index, 3)
+
+            mock_responder.set_auto_respond.assert_called_with(False)
+            mock_responder.update_response_interval.assert_called_with(3)
+            self.assertEqual(mock_responder.system_prompt, "Custom prompt")
+            self.assertEqual(mock_responder.active_model, "gemini-2.5-pro")
+            app.on_close()
+
+    def test_mic_toggle_starts_and_stops_recorder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            fake_recorder = MagicMock()
+            fake_recorder.source = types.SimpleNamespace(
+                SAMPLE_RATE=16000,
+                SAMPLE_WIDTH=2,
+                channels=1,
+            )
+
+            with patch.object(self.app_mod, "DefaultMicRecorder", return_value=fake_recorder):
+                app.on_mic_toggle(True)
+                self.assertTrue(app.config.mic_enabled)
+                self.assertIs(app.mic_recorder, fake_recorder)
+                fake_recorder.record_into_queue.assert_called_once_with(app.mic_queue)
+
+                app.on_mic_toggle(False)
+                self.assertFalse(app.config.mic_enabled)
+                self.assertIsNone(app.mic_recorder)
+                fake_recorder.stop.assert_called_once()
+
+            app.on_close()
+
+    def test_export_session_to_markdown_and_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, store, _ = self._create_app(tmp)
+            store.add_transcript("Співрозмовник", "Що таке asyncio?")
+            store.add_response("Це бібліотека для асинхронного I/O.", "gemini-3.5-flash-lite")
+
+            md_path = app.export_session_to_file(Path(tmp) / "out.md")
+            json_path = app.export_session_to_file(Path(tmp) / "out.json")
+
+            md_text = md_path.read_text(encoding="utf-8")
+            self.assertIn("Що таке asyncio?", md_text)
+            self.assertIn("Це бібліотека для асинхронного I/O.", md_text)
+
+            parsed = json.loads(json_path.read_text(encoding="utf-8"))
+            self.assertEqual(parsed["transcripts"][0]["text"], "Що таке asyncio?")
+            self.assertEqual(parsed["responses"][0]["model_name"], "gemini-3.5-flash-lite")
+            app.on_close()
+
+    def test_main_cli_resolution_and_startup_config(self):
+        self.assertEqual(self.main_mod.resolve_model_mode(["main.py"]), "local")
+        self.assertEqual(self.main_mod.resolve_model_mode(["main.py", "--gemini"]), "gemini")
+        self.assertEqual(self.main_mod.resolve_model_mode(["main.py", "--openai"]), "openai")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "custom.json"
+            AppConfig(transcription_mode="local", mic_enabled=False).save(cfg_path)
+            cfg, resolved = self.main_mod.build_startup_config(
+                ["main.py", "--config", str(cfg_path), "--gemini", "--mic"]
+            )
+            self.assertEqual(resolved, cfg_path)
+            self.assertEqual(cfg.transcription_mode, "gemini")
+            self.assertTrue(cfg.mic_enabled)

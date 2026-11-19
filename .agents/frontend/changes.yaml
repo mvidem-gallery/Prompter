@@ -4,3 +4,8 @@ changes:
     branch: frontend/ui-components
     status: active
     summary: "Build modular ui/theme.py and ui/components/ with frontend unit tests"
+  - id: CHG-F-002
+    class: big
+    branch: frontend/app-wiring
+    status: active
+    summary: "Wire ui/app.py and main.py to modular backend/ and ui/components/"
