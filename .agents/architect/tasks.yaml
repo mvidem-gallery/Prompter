@@ -310,7 +310,7 @@ tasks:
 
   - id: T-025
     owner: backend
-    status: ready
+    status: done
     title: "Rename project branding from Ecoute to Prompter in backend/ and tests/backend/"
     branch: backend/rename-to-prompter
     depends_on: []
@@ -321,7 +321,7 @@ tasks:
 
   - id: T-026
     owner: frontend
-    status: ready
+    status: done
     title: "Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/"
     branch: frontend/rename-to-prompter
     depends_on: []
@@ -333,7 +333,7 @@ tasks:
 
   - id: T-027
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite"
     branch: architect-ops/rename-to-prompter
     depends_on: [T-025, T-026]
