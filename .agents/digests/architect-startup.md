@@ -10,14 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-022` (`backend`, **ready**): Harden WebSocket session forwarding, recording startup rollback, and live-response IDs
-- `T-023` (`frontend`, **ready**): Add WS reconnect state sync, streaming Markdown throttle, transcript search, smart auto-scroll, and keyboard shortcuts
-- `T-024` (`architect-ops`, **pending**): Verify E2E and full test suite for app reliability and UX improvements (waiting on T-022, T-023)
+- `T-024` (`architect-ops`, **ready**): Verify E2E and full test suite for app reliability and UX improvements
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-022`: Harden WebSocket session forwarding, recording startup rollback, and live-response IDs
-- `frontend` -> `T-023`: Add WS reconnect state sync, streaming Markdown throttle, transcript search, smart auto-scroll, and keyboard shortcuts
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- `architect-ops` -> `T-024`: Verify E2E and full test suite for app reliability and UX improvements
 
 ## Review SLA Queue (Backend)
 - None
