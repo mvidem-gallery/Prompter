@@ -1,0 +1,748 @@
+"""FastAPI REST + WebSocket server bridge for Ecoute."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+import queue
+import threading
+import time
+from typing import Any, Callable
+import uuid
+
+from fastapi import FastAPI, HTTPException, Query, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
+
+from backend.audio.devices import list_input_devices, list_loopback_devices
+from backend.audio.recorder import DefaultMicRecorder, DefaultSpeakerRecorder
+from backend.audio.transcriber import AudioTranscriber
+from backend.core.config import (
+    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    DEFAULT_RESPONDER_MODELS,
+    AppConfig,
+    normalize_layout_ratios,
+    normalize_widget_scales,
+)
+from backend.core.events import (
+    AppEvent,
+    EventBus,
+    TOPIC_RESPONSE,
+    TOPIC_TRANSCRIPT,
+    emit_chat_chunk,
+    emit_chat_cleared,
+    emit_chat_error,
+    emit_chat_message,
+)
+from backend.core.logging import LogManager
+from backend.providers import GeminiResponder, create_transcriber
+from backend.server.schemas import (
+    AudioDeviceSchema,
+    AudioDevicesResponse,
+    ChatActionResponse,
+    ChatRegenerateRequest,
+    ChatSendRequest,
+    ChatSendResponse,
+    ConfigUpdateRequest,
+    ConfigUpdateResponse,
+    HealthResponse,
+    RecordingActionResponse,
+    SessionClearResponse,
+    StateResponse,
+)
+from backend.server.ws import WebSocketHub
+from backend.session.exporter import export_json, export_markdown, export_text
+from backend.session.store import SessionStore
+
+_DEFAULT_CONFIG_PATH = Path("config.json")
+_DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+def _drain_queue(q: queue.Queue[Any]) -> None:
+    while True:
+        try:
+            q.get_nowait()
+        except queue.Empty:
+            break
+
+
+def _safe_list_devices() -> AudioDevicesResponse:
+    inputs: list[AudioDeviceSchema] = []
+    loopbacks: list[AudioDeviceSchema] = []
+    try:
+        inputs = [
+            AudioDeviceSchema(
+                index=d.index,
+                name=d.name,
+                sample_rate=d.sample_rate,
+                channels=d.channels,
+                is_loopback=d.is_loopback,
+                is_input=d.is_input,
+                is_output=d.is_output,
+            )
+            for d in list_input_devices()
+        ]
+    except Exception:
+        inputs = []
+    try:
+        loopbacks = [
+            AudioDeviceSchema(
+                index=d.index,
+                name=d.name,
+                sample_rate=d.sample_rate,
+                channels=d.channels,
+                is_loopback=d.is_loopback,
+                is_input=d.is_input,
+                is_output=d.is_output,
+            )
+            for d in list_loopback_devices()
+        ]
+    except Exception:
+        loopbacks = []
+    return AudioDevicesResponse(inputs=inputs, loopbacks=loopbacks)
+
+
+class ServerRuntime:
+    """Stateful bridge coordinating EventBus, config, session, audio, and LLM providers."""
+
+    def __init__(
+        self,
+        config: AppConfig | None = None,
+        config_path: str | Path = _DEFAULT_CONFIG_PATH,
+        event_bus: EventBus | None = None,
+        log_manager: LogManager | None = None,
+        session_store: SessionStore | None = None,
+        ws_hub: WebSocketHub | None = None,
+        responder: Any | None = None,
+        speaker_recorder_factory: Callable[[AppConfig, LogManager], Any] | None = None,
+        mic_recorder_factory: Callable[[AppConfig, LogManager], Any] | None = None,
+        transcriber_model_factory: Callable[[AppConfig, LogManager], Any] | None = None,
+        transcriber_factory: Callable[..., Any] | None = None,
+        responder_factory: Callable[[AppConfig, LogManager, EventBus], Any] | None = None,
+        device_lister: Callable[[], AudioDevicesResponse] | None = None,
+    ) -> None:
+        self.config_path = Path(config_path)
+        self.config = config or AppConfig.load(self.config_path)
+        self.event_bus = event_bus or EventBus()
+        self.log_manager = log_manager or LogManager(event_bus=self.event_bus)
+        self.session_store = session_store or SessionStore(event_bus=self.event_bus)
+        self.ws_hub = ws_hub or WebSocketHub()
+
+        self._speaker_recorder_factory = speaker_recorder_factory or (
+            lambda cfg, lm: DefaultSpeakerRecorder(config=cfg, log_manager=lm)
+        )
+        self._mic_recorder_factory = mic_recorder_factory or (
+            lambda cfg, lm: DefaultMicRecorder(config=cfg, log_manager=lm)
+        )
+        self._transcriber_model_factory = transcriber_model_factory or (
+            lambda cfg, lm: create_transcriber(mode=cfg.transcription_mode, config=cfg, log_manager=lm)
+        )
+        self._transcriber_factory = transcriber_factory or AudioTranscriber
+        self._responder_factory = responder_factory or self._default_responder_factory
+        self._device_lister = device_lister or _safe_list_devices
+
+        self._lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._speaker_queue: queue.Queue[Any] = queue.Queue()
+        self._mic_queue: queue.Queue[Any] = queue.Queue()
+
+        self.speaker_recorder: Any | None = None
+        self.mic_recorder: Any | None = None
+        self.transcriber: Any | None = None
+        self.responder: Any | None = responder
+
+        self.recording: bool = False
+        self.pipeline_ready: bool = False
+        self.chat_streaming: bool = False
+        self.active_chat_message_id: str | None = None
+        self._chat_cancel_event: threading.Event | None = None
+
+        self.ws_hub.subscribe(self.event_bus)
+        self._unsub_transcript = self.event_bus.subscribe(TOPIC_TRANSCRIPT, self._on_transcript_event)
+        self._unsub_response = self.event_bus.subscribe(TOPIC_RESPONSE, self._on_response_event)
+
+    def _get_active_gemini_model(self) -> str:
+        active = (self.config.active_responder_model or "").strip()
+        if active:
+            return active
+        if self.config.gemini_responder_models:
+            return self.config.gemini_responder_models[0]
+        return DEFAULT_RESPONDER_MODELS[0]
+
+    def _build_ordered_models(self, preferred: str | None = None) -> tuple[str, ...]:
+        ordered: list[str] = []
+        if preferred and preferred.strip():
+            ordered.append(preferred.strip())
+        for model in list(self.config.gemini_responder_models) + list(DEFAULT_RESPONDER_MODELS):
+            if model and model not in ordered:
+                ordered.append(model)
+        return tuple(ordered)
+
+    def _default_responder_factory(
+        self,
+        cfg: AppConfig,
+        lm: LogManager,
+        bus: EventBus,
+    ) -> GeminiResponder:
+        active_model = self._get_active_gemini_model()
+        ordered_models = self._build_ordered_models(active_model)
+        responder = GeminiResponder(
+            models=ordered_models,
+            response_interval=cfg.response_interval,
+            system_prompt=cfg.interview_system_prompt,
+            chat_system_prompt=cfg.chat_system_prompt,
+            log_manager=lm,
+            event_bus=bus,
+        )
+        responder.set_active_model(active_model)
+        responder.set_auto_respond(cfg.auto_respond)
+        return responder
+
+    def _ensure_responder(self) -> Any:
+        with self._lock:
+            if self.responder is None:
+                self.responder = self._responder_factory(
+                    self.config,
+                    self.log_manager,
+                    self.event_bus,
+                )
+            return self.responder
+
+    def _on_transcript_event(self, event: AppEvent) -> None:
+        entries = event.payload.get("entries")
+        if not isinstance(entries, list):
+            return
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            speaker = str(item.get("speaker", ""))
+            text = str(item.get("text", ""))
+            if not text:
+                continue
+            ts_raw = item.get("timestamp")
+            ts = datetime.fromisoformat(ts_raw) if isinstance(ts_raw, str) and ts_raw else None
+            self.session_store.add_transcript(speaker=speaker, text=text, timestamp=ts)
+
+    def _on_response_event(self, event: AppEvent) -> None:
+        if not event.payload.get("is_final"):
+            return
+        text = str(event.payload.get("text", ""))
+        if not text:
+            return
+        self.session_store.add_response(
+            text=text,
+            model_name=str(event.payload.get("model_name", "")),
+            ttft_seconds=float(event.payload.get("ttft_seconds", 0.0)),
+            elapsed_seconds=float(event.payload.get("elapsed_seconds", 0.0)),
+        )
+
+    def get_state(self) -> StateResponse:
+        """Return a complete JSON-serializable state snapshot."""
+        snap = self.session_store.snapshot()
+        logs = [
+            {
+                "seq": entry.seq,
+                "level": entry.level,
+                "source": entry.source,
+                "message": entry.message,
+                "timestamp": entry.timestamp,
+                "formatted": entry.formatted,
+            }
+            for entry in self.log_manager.get_entries_since(0)[0]
+        ]
+        with self._lock:
+            recording = self.recording
+            pipeline_ready = self.pipeline_ready
+            chat_streaming = self.chat_streaming
+            active_chat_id = self.active_chat_message_id
+
+        return StateResponse(
+            session_id=snap.session_id,
+            recording=recording,
+            pipeline_ready=pipeline_ready,
+            chat_streaming=chat_streaming,
+            active_chat_message_id=active_chat_id,
+            config=self.config.to_dict(),
+            available_gemini_models=list(AVAILABLE_GEMINI_MODELS),
+            available_gemini_transcriber_models=list(AVAILABLE_GEMINI_TRANSCRIBER_MODELS),
+            statuses=self.log_manager.get_statuses(),
+            transcripts=[t.to_dict() for t in snap.transcripts],
+            responses=[r.to_dict() for r in snap.responses],
+            chat_messages=[m.to_dict() for m in snap.chat_messages],
+            logs=logs,
+            audio_devices=self._device_lister(),
+        )
+
+    def update_config(self, update: ConfigUpdateRequest) -> dict[str, Any]:
+        """Apply partial configuration updates, persist, and sync live components."""
+        payload = update.model_dump(exclude_unset=True)
+        with self._lock:
+            for key, value in payload.items():
+                if key == "gemini_responder_models" and isinstance(value, list):
+                    setattr(self.config, key, tuple(str(m) for m in value if str(m).strip()))
+                elif key == "widget_scales" and isinstance(value, dict):
+                    merged_scales = dict(self.config.widget_scales)
+                    merged_scales.update(value)
+                    self.config.widget_scales = normalize_widget_scales(merged_scales)
+                elif key == "layout_ratios" and isinstance(value, dict):
+                    merged_ratios = dict(self.config.layout_ratios)
+                    merged_ratios.update(value)
+                    self.config.layout_ratios = normalize_layout_ratios(merged_ratios)
+                elif key == "active_responder_model":
+                    clean = str(value).strip() if value is not None else ""
+                    self.config.active_responder_model = clean or None
+                    if clean:
+                        self.config.gemini_responder_models = self._build_ordered_models(clean)
+                elif key == "max_chat_history" and value is not None:
+                    self.config.max_chat_history = max(2, int(value))
+                else:
+                    setattr(self.config, key, value)
+
+            self.config.save(self.config_path)
+
+            if self.responder is not None:
+                if "active_responder_model" in payload and self.config.active_responder_model:
+                    if hasattr(self.responder, "set_active_model"):
+                        self.responder.set_active_model(self.config.active_responder_model)
+                    else:
+                        self.responder.models = self.config.gemini_responder_models
+                if "auto_respond" in payload and hasattr(self.responder, "set_auto_respond"):
+                    self.responder.set_auto_respond(self.config.auto_respond)
+                if "response_interval" in payload and hasattr(self.responder, "update_response_interval"):
+                    self.responder.update_response_interval(self.config.response_interval)
+                if "interview_system_prompt" in payload:
+                    self.responder.system_prompt = self.config.interview_system_prompt
+                if "chat_system_prompt" in payload:
+                    self.responder.chat_system_prompt = self.config.chat_system_prompt
+
+            self.log_manager.log_info("Налаштування", "Конфігурацію оновлено.")
+            return self.config.to_dict()
+
+    def start_recording(self) -> RecordingActionResponse:
+        """Start audio capture, transcription, and auto-responder threads."""
+        with self._lock:
+            if self.recording:
+                return RecordingActionResponse(
+                    ok=True,
+                    recording=True,
+                    pipeline_ready=self.pipeline_ready,
+                    message="Запис уже активний.",
+                )
+
+            self._stop_event = threading.Event()
+            _drain_queue(self._speaker_queue)
+            _drain_queue(self._mic_queue)
+
+            speaker_recorder = self._speaker_recorder_factory(self.config, self.log_manager)
+            speaker_recorder.record_into_queue(self._speaker_queue)
+            self.speaker_recorder = speaker_recorder
+
+            mic_source = None
+            if self.config.mic_enabled:
+                mic_recorder = self._mic_recorder_factory(self.config, self.log_manager)
+                mic_recorder.record_into_queue(self._mic_queue)
+                self.mic_recorder = mic_recorder
+                mic_source = getattr(mic_recorder, "source", None)
+
+            model = self._transcriber_model_factory(self.config, self.log_manager)
+            transcriber = self._transcriber_factory(
+                mic_source=mic_source,
+                speaker_source=getattr(speaker_recorder, "source", None),
+                model=model,
+                config=self.config,
+                log_manager=self.log_manager,
+                event_bus=self.event_bus,
+            )
+            self.transcriber = transcriber
+
+            responder = self._ensure_responder()
+            if hasattr(responder, "set_auto_respond"):
+                responder.set_auto_respond(self.config.auto_respond)
+
+            stop_ev = self._stop_event
+            threading.Thread(
+                target=transcriber.transcribe_audio_queue,
+                args=(self._speaker_queue,),
+                kwargs={"mic_queue": self._mic_queue, "stop_event": stop_ev},
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=responder.respond_to_transcriber,
+                args=(transcriber,),
+                kwargs={"stop_event": stop_ev},
+                daemon=True,
+            ).start()
+
+            self.recording = True
+            self.pipeline_ready = True
+            self.log_manager.set_status("audio", "Запис активний", "ok")
+            self.log_manager.log_info("Система", "Пайплайн запису та транскрибації запущено.")
+            return RecordingActionResponse(
+                ok=True,
+                recording=True,
+                pipeline_ready=True,
+                message="Запис запущено.",
+            )
+
+    def stop_recording(self) -> RecordingActionResponse:
+        """Stop active audio recorders and background transcription/response loops."""
+        with self._lock:
+            self._stop_event.set()
+            if self.speaker_recorder is not None:
+                try:
+                    self.speaker_recorder.stop()
+                finally:
+                    self.speaker_recorder = None
+            if self.mic_recorder is not None:
+                try:
+                    self.mic_recorder.stop()
+                finally:
+                    self.mic_recorder = None
+
+            _drain_queue(self._speaker_queue)
+            _drain_queue(self._mic_queue)
+            self.recording = False
+            self.pipeline_ready = False
+            self.log_manager.set_status("audio", "Зупинено", "idle")
+            self.log_manager.log_info("Система", "Пайплайн запису зупинено.")
+            return RecordingActionResponse(
+                ok=True,
+                recording=False,
+                pipeline_ready=False,
+                message="Запис зупинено.",
+            )
+
+    def _build_transcript_context(self, include_override: bool | None) -> str | None:
+        use_context = (
+            self.config.include_transcript_context
+            if include_override is None
+            else bool(include_override)
+        )
+        if not use_context:
+            return None
+        if self.transcriber is not None and hasattr(self.transcriber, "get_transcript"):
+            text = str(self.transcriber.get_transcript() or "").strip()
+            if text:
+                return text
+        snap = self.session_store.snapshot()
+        if not snap.transcripts:
+            return None
+        lines = [f"[{t.speaker}]: {t.text}" for t in snap.transcripts[-self.config.max_context_phrases :]]
+        return "\n".join(lines).strip() or None
+
+    def send_chat_message(
+        self,
+        message: str,
+        include_transcript_context: bool | None = None,
+    ) -> ChatSendResponse:
+        """Validate, record, and stream a multi-turn chat response in the background."""
+        clean_text = (message or "").strip()
+        if not clean_text:
+            raise HTTPException(status_code=400, detail="Повідомлення чату не може бути порожнім.")
+
+        with self._lock:
+            if self.chat_streaming:
+                raise HTTPException(status_code=409, detail="Генерація відповіді вже триває.")
+            responder = self._ensure_responder()
+
+            snap = self.session_store.snapshot()
+            max_hist = max(2, int(self.config.max_chat_history))
+            history_snapshot = [
+                {"role": m.role, "text": m.text}
+                for m in snap.chat_messages[-max_hist:]
+                if m.role in ("user", "assistant") and m.text
+            ]
+            transcript_context = self._build_transcript_context(include_transcript_context)
+
+            user_msg_id = uuid.uuid4().hex[:12]
+            assistant_msg_id = uuid.uuid4().hex[:12]
+
+            self.session_store.add_chat_message(
+                role="user",
+                text=clean_text,
+                message_id=user_msg_id,
+            )
+            emit_chat_message(
+                self.event_bus,
+                role="user",
+                text=clean_text,
+                message_id=user_msg_id,
+            )
+
+            cancel_event = threading.Event()
+            self._chat_cancel_event = cancel_event
+            self.chat_streaming = True
+            self.active_chat_message_id = assistant_msg_id
+
+        threading.Thread(
+            target=self._run_chat_stream,
+            args=(
+                responder,
+                clean_text,
+                history_snapshot,
+                transcript_context,
+                cancel_event,
+                assistant_msg_id,
+            ),
+            daemon=True,
+        ).start()
+
+        return ChatSendResponse(
+            ok=True,
+            user_message_id=user_msg_id,
+            assistant_message_id=assistant_msg_id,
+        )
+
+    def _run_chat_stream(
+        self,
+        responder: Any,
+        message: str,
+        history: list[dict[str, str]],
+        transcript_context: str | None,
+        cancel_event: threading.Event,
+        assistant_msg_id: str,
+    ) -> None:
+        t0 = time.time()
+        try:
+            for chunk in responder.send_chat_message_stream(
+                message=message,
+                history=history,
+                transcript_context=transcript_context,
+                cancel_event=cancel_event,
+                system_prompt=self.config.chat_system_prompt,
+            ):
+                if chunk.is_final:
+                    elapsed = time.time() - t0
+                    self.session_store.add_chat_message(
+                        role="assistant",
+                        text=chunk.text,
+                        model_name=chunk.model_name,
+                        ttft_seconds=chunk.ttft_seconds,
+                        elapsed_seconds=elapsed,
+                        cancelled=chunk.cancelled,
+                        message_id=assistant_msg_id,
+                    )
+                    emit_chat_chunk(
+                        self.event_bus,
+                        text=chunk.text,
+                        model_name=chunk.model_name,
+                        ttft_seconds=chunk.ttft_seconds,
+                        is_final=True,
+                        cancelled=chunk.cancelled,
+                        message_id=assistant_msg_id,
+                        elapsed_seconds=elapsed,
+                    )
+                else:
+                    emit_chat_chunk(
+                        self.event_bus,
+                        text=chunk.text,
+                        model_name=chunk.model_name,
+                        ttft_seconds=chunk.ttft_seconds,
+                        is_final=False,
+                        cancelled=False,
+                        message_id=assistant_msg_id,
+                    )
+        except Exception as exc:
+            self.log_manager.log_error("Чат", f"Помилка генерації відповіді: {exc}")
+            emit_chat_error(self.event_bus, str(exc), message_id=assistant_msg_id)
+        finally:
+            with self._lock:
+                self.chat_streaming = False
+                self.active_chat_message_id = None
+                self._chat_cancel_event = None
+
+    def cancel_chat_generation(self) -> ChatActionResponse:
+        """Signal cooperative cancellation for an in-flight chat stream."""
+        with self._lock:
+            if self._chat_cancel_event is not None:
+                self._chat_cancel_event.set()
+            was_streaming = self.chat_streaming
+            self.chat_streaming = False
+        return ChatActionResponse(
+            ok=True,
+            message="Генерацію скасовано." if was_streaming else "Активної генерації немає.",
+        )
+
+    def regenerate_chat_response(self, message_id: str | None = None) -> ChatSendResponse:
+        """Re-run the user prompt corresponding to message_id or the latest user turn."""
+        with self._lock:
+            if self.chat_streaming:
+                raise HTTPException(status_code=409, detail="Генерація відповіді вже триває.")
+
+        messages = self.session_store.snapshot().chat_messages
+        prompt = ""
+        if message_id:
+            for idx, msg in enumerate(messages):
+                if msg.message_id == message_id:
+                    for prev in reversed(messages[:idx]):
+                        if prev.role == "user" and prev.text.strip():
+                            prompt = prev.text
+                            break
+                    break
+        if not prompt:
+            for msg in reversed(messages):
+                if msg.role == "user" and msg.text.strip():
+                    prompt = msg.text
+                    break
+        if not prompt:
+            raise HTTPException(status_code=400, detail="Немає попереднього запиту користувача для повторної генерації.")
+        return self.send_chat_message(prompt)
+
+    def clear_chat(self) -> ChatActionResponse:
+        """Clear chat history while preserving session transcripts."""
+        with self._lock:
+            if self.chat_streaming:
+                raise HTTPException(status_code=409, detail="Спочатку зупиніть поточну генерацію.")
+        self.session_store.clear_chat()
+        emit_chat_cleared(self.event_bus)
+        return ChatActionResponse(ok=True, message="Історію чату очищено.")
+
+    def clear_session(self) -> SessionClearResponse:
+        """Reset the active session (transcripts, responses, chat)."""
+        with self._lock:
+            if self.chat_streaming:
+                raise HTTPException(status_code=409, detail="Спочатку зупиніть поточну генерацію.")
+            if self.transcriber is not None and hasattr(self.transcriber, "clear_transcript_data"):
+                self.transcriber.clear_transcript_data()
+        self.session_store.clear()
+        return SessionClearResponse(ok=True, session_id=self.session_store.session_id)
+
+    def export_session_response(self, fmt: str) -> Response:
+        """Render the active session in Markdown, JSON, or plain text."""
+        normalized = (fmt or "md").strip().lower()
+        snap = self.session_store.snapshot()
+        if normalized in ("md", "markdown"):
+            body = export_markdown(snap)
+            media_type = "text/markdown; charset=utf-8"
+            ext = "md"
+        elif normalized == "json":
+            body = export_json(snap)
+            media_type = "application/json; charset=utf-8"
+            ext = "json"
+        elif normalized in ("txt", "text"):
+            body = export_text(snap)
+            media_type = "text/plain; charset=utf-8"
+            ext = "txt"
+        else:
+            raise HTTPException(status_code=400, detail=f"Непідтримуваний формат експорту: {fmt}")
+
+        return Response(
+            content=body,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="session_{snap.session_id}.{ext}"',
+            },
+        )
+
+    def shutdown(self) -> None:
+        """Release resources cleanly on server shutdown."""
+        self.cancel_chat_generation()
+        if self.recording:
+            self.stop_recording()
+        self.ws_hub.unsubscribe()
+        self._unsub_transcript()
+        self._unsub_response()
+
+
+def create_app(
+    runtime: ServerRuntime | None = None,
+    frontend_dist_dir: str | Path | None = None,
+) -> FastAPI:
+    """Create and configure the FastAPI application."""
+    active_runtime = runtime or ServerRuntime()
+    dist_path = Path(frontend_dist_dir) if frontend_dist_dir is not None else _DEFAULT_FRONTEND_DIST
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        active_runtime.ws_hub.attach_loop(asyncio.get_running_loop())
+        try:
+            yield
+        finally:
+            active_runtime.shutdown()
+
+    app = FastAPI(
+        title="Ecoute Backend API",
+        version="1.0.0",
+        description="REST and WebSocket bridge for Ecoute real-time transcription and Gemini AI chat.",
+        lifespan=lifespan,
+    )
+    app.state.runtime = active_runtime
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health", response_model=HealthResponse)
+    def get_health() -> HealthResponse:
+        with active_runtime._lock:
+            return HealthResponse(
+                status="ok",
+                version="1.0.0",
+                recording=active_runtime.recording,
+                pipeline_ready=active_runtime.pipeline_ready,
+                chat_streaming=active_runtime.chat_streaming,
+            )
+
+    @app.get("/api/state", response_model=StateResponse)
+    def get_state() -> StateResponse:
+        return active_runtime.get_state()
+
+    @app.put("/api/config", response_model=ConfigUpdateResponse)
+    def put_config(body: ConfigUpdateRequest) -> ConfigUpdateResponse:
+        updated = active_runtime.update_config(body)
+        return ConfigUpdateResponse(ok=True, config=updated)
+
+    @app.post("/api/recording/start", response_model=RecordingActionResponse)
+    def post_recording_start() -> RecordingActionResponse:
+        return active_runtime.start_recording()
+
+    @app.post("/api/recording/stop", response_model=RecordingActionResponse)
+    def post_recording_stop() -> RecordingActionResponse:
+        return active_runtime.stop_recording()
+
+    @app.post("/api/chat/send", response_model=ChatSendResponse)
+    def post_chat_send(body: ChatSendRequest) -> ChatSendResponse:
+        return active_runtime.send_chat_message(
+            message=body.message,
+            include_transcript_context=body.include_transcript_context,
+        )
+
+    @app.post("/api/chat/cancel", response_model=ChatActionResponse)
+    def post_chat_cancel() -> ChatActionResponse:
+        return active_runtime.cancel_chat_generation()
+
+    @app.post("/api/chat/regenerate", response_model=ChatSendResponse)
+    def post_chat_regenerate(body: ChatRegenerateRequest | None = None) -> ChatSendResponse:
+        target_id = body.message_id if body is not None else None
+        return active_runtime.regenerate_chat_response(message_id=target_id)
+
+    @app.post("/api/chat/clear", response_model=ChatActionResponse)
+    def post_chat_clear() -> ChatActionResponse:
+        return active_runtime.clear_chat()
+
+    @app.post("/api/session/clear", response_model=SessionClearResponse)
+    def post_session_clear() -> SessionClearResponse:
+        return active_runtime.clear_session()
+
+    @app.get("/api/session/export")
+    def get_session_export(
+        format: str = Query(default="md", description="Export format: md, json, or txt"),
+    ) -> Response:
+        return active_runtime.export_session_response(format)
+
+    @app.websocket("/ws")
+    async def websocket_endpoint(websocket: WebSocket) -> None:
+        await active_runtime.ws_hub.handle_connection(websocket)
+
+    if dist_path.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="frontend")
+
+    return app

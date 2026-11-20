@@ -24,3 +24,8 @@ changes:
     branch: backend/layout-ratios
     status: active
     summary: "Non-breaking addition of layout_ratios (transcript_ratio, composer_height, log_height) with clamping helpers and JSON persistence to AppConfig"
+  - id: CHG-006
+    class: big
+    branch: backend/fastapi-ws-bridge
+    status: active
+    summary: "Add FastAPI REST + WebSocket server bridge (backend/server/), OpenAPI contract (.agents/contracts/openapi.yaml), dependencies in requirements.txt, and API/WS tests in tests/backend/test_server.py"
