@@ -34,3 +34,8 @@ changes:
     branch: backend/server-reliability-fixes
     status: active
     summary: "Non-breaking, non-structural reliability fixes: forward TOPIC_SESSION over /ws, add start_recording() rollback and worker thread join on stop_recording(), warn on active-recording audio config changes, and emit response_id on live TOPIC_RESPONSE events"
+  - id: CHG-008
+    class: medium
+    branch: backend/rename-to-prompter
+    status: active
+    summary: "Non-breaking, non-structural branding rename from Ecoute to Prompter across backend/ (docstrings, logger name, importlib module name, thread names, FastAPI title/description) and tests/backend/test_server.py"

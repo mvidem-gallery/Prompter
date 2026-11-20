@@ -370,14 +370,14 @@ class TestServerBridge(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             dist_dir = Path(tmpdir) / "dist"
             dist_dir.mkdir(parents=True)
-            (dist_dir / "index.html").write_text("<html><body>Ecoute UI</body></html>", encoding="utf-8")
+            (dist_dir / "index.html").write_text("<html><body>Prompter UI</body></html>", encoding="utf-8")
 
             runtime = self._make_runtime(tmpdir)
             app = create_app(runtime=runtime, frontend_dist_dir=dist_dir)
             with TestClient(app) as client:
                 root_res = client.get("/")
                 self.assertEqual(root_res.status_code, 200)
-                self.assertIn("Ecoute UI", root_res.text)
+                self.assertIn("Prompter UI", root_res.text)
 
                 health_res = client.get("/api/health")
                 self.assertEqual(health_res.status_code, 200)
