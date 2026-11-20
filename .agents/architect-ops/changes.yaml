@@ -53,3 +53,9 @@ changes:
     branch: architect-ops/move-to-src
     status: active
     summary: "Non-breaking test-runner, E2E, and doc update: update scripts/run_tests.py, tests/e2e/, .agents/tests/e2e/, and README.md for src/ layout."
+  - id: CHG-O-010
+    task_id: T-032
+    class: medium
+    branch: architect-ops/move-main-to-root
+    status: active
+    summary: "Non-breaking doc and E2E test update: update tests/e2e/ and README.md for root main.py and verify full test suite."

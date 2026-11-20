@@ -14,11 +14,11 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
 ## 🏗️ Architecture
 
-Prompter is structured around a modular separation under `src/` between audio/transcription/AI services + FastAPI/WebSocket bridge (`src/backend/`), the React + TypeScript + KaTeX desktop UI (`src/frontend/` + `src/main.py` via `pywebview`), and developer tooling (`scripts/`):
+Prompter is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`src/backend/`), the React + TypeScript + KaTeX desktop UI (`src/frontend/` + root `main.py` via `pywebview`), and developer tooling (`scripts/`):
 
 - **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
 - **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`src/backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `src/frontend/dist/` serving
-- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`src/frontend/`) hosted in a native `pywebview` window (`src/main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
+- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`src/frontend/`) hosted in a native `pywebview` window (`main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
 - **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
 - **Tests:** Python `unittest` (compatible with `pytest`) + TypeScript/Vite build check (`tsc -b && vite build`)
 
@@ -39,8 +39,8 @@ Prompter is structured around a modular separation under `src/` between audio/tr
 
 ```text
 prompter/
+├── main.py                          # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
 ├── src/
-│   ├── main.py                      # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
 │   ├── backend/                     # Core audio, transcription, AI, session & server services
 │   │   ├── core/
 │   │   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
@@ -142,23 +142,23 @@ choco install ffmpeg
 Start the desktop application (FastAPI + React UI inside a native `pywebview` window):
 
 ```powershell
-python src/main.py
+python main.py
 ```
 
 To enable cloud API mode (`--api` / `--gemini`):
 
 ```powershell
-python src/main.py --api
+python main.py --api
 ```
 
 Optional launch flags:
 
 ```powershell
 # Bind the local FastAPI server to an explicit port
-python src/main.py --port 8765
+python main.py --port 8765
 
 # Launch the legacy CustomTkinter desktop UI instead of pywebview
-python src/main.py --legacy-tk
+python main.py --legacy-tk
 ```
 
 For frontend UI development with hot-module reload, run `npm run dev` inside `src/frontend/` alongside the FastAPI backend.

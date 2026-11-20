@@ -239,3 +239,19 @@ reviews:
     patch_id: 9148efe65303789e2caae629ea84e11ae71785db
     verdict: reviewed-ok
     summary: "Updated scripts/run_tests.py, tests/e2e/, .agents/tests/e2e/, and README.md for src/ layout; all 5 suites (70 syntax, 40 backend, frontend-build, 56 frontend, 11 e2e) pass."
+
+  - change_id: CHG-F-013
+    role: frontend
+    branch: frontend/move-main-to-root
+    commit_sha: b70cfe6cd046f28e74edc27ce4247a9841e82b1e
+    patch_id: 299cd638cbb872f8933409a263f5458e3db628a8
+    verdict: reviewed-ok
+    summary: "Moved src/main.py to root main.py with src/ sys.path bootstrap and updated tests/frontend/; 57/57 frontend tests pass."
+
+  - change_id: CHG-O-010
+    role: architect-ops
+    branch: architect-ops/move-main-to-root
+    commit_sha: 7918cd9396f50262dbf59e258c30329d0631ccf9
+    patch_id: 60b84f5588a4f6ae0f076d1a97690e9191abc5d3
+    verdict: reviewed-ok
+    summary: "Updated README.md and tests/e2e/test_react_fastapi_e2e.py for root main.py; all 5 run_tests.py suites (70 syntax, 40 backend, frontend-build, 57 frontend, 11 e2e) and 14 .agents/tests/e2e tests pass."

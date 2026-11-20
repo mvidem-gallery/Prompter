@@ -5,7 +5,7 @@ Covers:
     2. Live transcript EventBus -> WebSocket broadcast -> multi-turn AI chat streaming with LaTeX -> session export.
     3. Config persistence (active_responder_model, widget_scales, layout_ratios) via PUT /api/config.
     4. Recording start/stop lifecycle with mocked audio/transcriber/responder factories.
-    5. src/main.py CLI routing for default pywebview launch vs --legacy-tk fallback.
+    5. main.py CLI routing for default pywebview launch vs --legacy-tk fallback.
 """
 
 from __future__ import annotations

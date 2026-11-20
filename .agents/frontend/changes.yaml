@@ -59,3 +59,8 @@ changes:
     branch: frontend/move-to-src
     status: active
     summary: "Move frontend/, ui/, and main.py into src/ and update tests/frontend/ and src/main.py sys.path"
+  - id: CHG-F-013
+    class: medium
+    branch: frontend/move-main-to-root
+    status: active
+    summary: "Non-breaking entrypoint relocation: move src/main.py to root main.py with src/ sys.path bootstrap and update tests/frontend/"
