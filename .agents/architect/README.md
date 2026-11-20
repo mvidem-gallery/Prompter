@@ -45,3 +45,8 @@ Project architecture, stack, and precedents.
 - **Unified Conversation Window:** Remove the separate `Chat` / `Live-підказка` tab split (`ResponsePane`) so voice-recognized questions (`TOPIC_TRANSCRIPT`), live AI hints (`TOPIC_RESPONSE`), and typed chat messages (`TOPIC_CHAT`) all render in one unified `ChatPane` feed (with optional collapsible `TranscriptPane`).
 - **Expanded Gemini Model Catalog:** Curated `AVAILABLE_GEMINI_MODELS` and `AVAILABLE_GEMINI_TRANSCRIBER_MODELS` in `backend/core/config.py`, `active_responder_model` in `AppConfig`, dropdown + custom model entry in `SettingsModal`, and quick model switcher in the main window.
 - **Per-Widget Scaling:** `widget_scales: dict[str, float]` (`header`, `toolbar`, `transcript`, `chat`, `composer`, `logs`; `0.75`–`1.60`) persisted in `AppConfig`, with `set_scale(scale)` on every main-window widget and an interactive Widget Scale control panel.
+
+## Human-Readable Formulas, Cursor Drag Splitters & Hidden Logs (2026-11-20)
+- **Human-Readable Formulas:** `FormulaRenderer` normalizes `amsmath` macros (`\text{...}` → `\mathrm{...}`, `\textbf`, `\textit`, `\dfrac`, `\implies`, `\iff`, `\to`, etc.) before `matplotlib.mathtext` rendering, and `format_fallback()` humanizes LaTeX to Unicode instead of showing raw `$...$` syntax.
+- **Cursor-Based Boundary Resizing:** Interactive `SplitterHandle` sashes (`sb_h_double_arrow` / `sb_v_double_arrow`) between `TranscriptPane` ↔ `ChatPane`, `ChatPane` ↔ `ChatComposer`, and workspace ↔ `LogDrawer`, persisted via `AppConfig.layout_ratios`.
+- **Logs Hidden by Default:** `LogDrawer` calls `grid_remove()` at startup so it remains completely hidden until toggled on.
