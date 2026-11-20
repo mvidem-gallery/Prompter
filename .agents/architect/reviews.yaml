@@ -111,3 +111,11 @@ reviews:
     patch_id: 523f5bb4b7e4617387d5e58ff300642f0892a904
     verdict: reviewed-ok
     summary: "Wired ui/app.py to unified single-window ChatPane (routing TOPIC_TRANSCRIPT and TOPIC_RESPONSE without ResponsePane tabs), TranscriptPane toggle, live Gemini model switching, and per-widget scaling with config persistence (42/42 frontend tests passing)."
+
+  - change_id: CHG-O-004
+    role: architect-ops
+    branch: architect-ops/unified-window-e2e
+    commit_sha: 9e58141bbfbb5366571eaba65cdd02da0231bc57
+    patch_id: 2f04c8500ffe284688f9a826ed435d723478624e
+    verdict: reviewed-ok
+    summary: "Added E2E smoke tests for unified single-window chat, expanded Gemini models, and per-widget scaling in tests/e2e/ and .agents/tests/e2e/, updated README.md, and verified all suites pass."

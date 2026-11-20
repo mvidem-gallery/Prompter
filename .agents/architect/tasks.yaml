@@ -179,7 +179,7 @@ tasks:
 
   - id: T-015
     owner: architect-ops
-    status: ready
+    status: done
     title: "Update E2E smoke tests and README.md for unified window, expanded Gemini models, and widget scaling"
     branch: architect-ops/unified-window-e2e
     depends_on: [T-014]
