@@ -10,10 +10,14 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-025` (`backend`, **ready**): Rename project branding from Ecoute to Prompter in backend/ and tests/backend/
+- `T-026` (`frontend`, **ready**): Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/
+- `T-027` (`architect-ops`, **pending**): Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite (waiting on T-025, T-026)
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-025`: Rename project branding from Ecoute to Prompter in backend/ and tests/backend/
+- `frontend` -> `T-026`: Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
