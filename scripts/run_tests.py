@@ -1,7 +1,7 @@
 """Unified test and syntax check runner for Prompter.
 
 Discovers and runs Python syntax checks (py_compile), frontend TypeScript/Vite
-build checks (when frontend/package.json exists), and unittest suites under
+build checks (when src/frontend/package.json exists), and unittest suites under
 tests/backend, tests/frontend, and (when present) tests/e2e.
 """
 
@@ -118,10 +118,12 @@ def run_unittest_suite(
         cmd.append("-v")
 
     env = os.environ.copy()
+    src_dir = root / "src"
+    pythonpath_entries = [str(root), str(src_dir)] if src_dir.is_dir() else [str(root)]
     existing_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = (
-        f"{root}{os.pathsep}{existing_pp}" if existing_pp else str(root)
-    )
+    if existing_pp:
+        pythonpath_entries.append(existing_pp)
+    env["PYTHONPATH"] = os.pathsep.join(pythonpath_entries)
 
     proc = subprocess.run(cmd, cwd=root, env=env)
     if proc.returncode != 0:
@@ -134,12 +136,12 @@ def run_frontend_build(
     verbose: bool = False,
     fail_on_missing: bool = False,
 ) -> tuple[str, str]:
-    """Run TypeScript typecheck and Vite production build when frontend/package.json exists."""
-    frontend_dir = root / "frontend"
+    """Run TypeScript typecheck and Vite production build when src/frontend/package.json exists."""
+    frontend_dir = root / "src" / "frontend"
     pkg_json = frontend_dir / "package.json"
     if not pkg_json.is_file():
         status = "FAIL" if fail_on_missing else "SKIP"
-        return status, "frontend/package.json not found."
+        return status, "src/frontend/package.json not found."
 
     npm_exe = shutil.which("npm")
     if npm_exe is None:
@@ -178,8 +180,8 @@ def run_frontend_build(
 
     dist_index = frontend_dir / "dist" / "index.html"
     if not dist_index.is_file():
-        return "FAIL", "Frontend build completed without producing frontend/dist/index.html."
-    return "PASS", "Built frontend TypeScript/Vite bundle (frontend/dist/index.html)."
+        return "FAIL", "Frontend build completed without producing src/frontend/dist/index.html."
+    return "PASS", "Built frontend TypeScript/Vite bundle (src/frontend/dist/index.html)."
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -214,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.suite == "all":
         selected = ["syntax", "backend"]
-        if (REPO_ROOT / "frontend" / "package.json").is_file():
+        if (REPO_ROOT / "src" / "frontend" / "package.json").is_file():
             selected.append("frontend-build")
         selected.append("frontend")
         if (REPO_ROOT / resolve_e2e_dir(REPO_ROOT)).is_dir():

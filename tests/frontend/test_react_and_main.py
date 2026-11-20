@@ -9,10 +9,13 @@ import types
 import unittest
 from unittest.mock import MagicMock, patch
 
-import main as main_mod
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_DIR = REPO_ROOT / "frontend"
+SRC_DIR = REPO_ROOT / "src"
+FRONTEND_DIR = SRC_DIR / "frontend"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+import main as main_mod
 
 
 class TestMainEntrypoint(unittest.TestCase):
@@ -82,7 +85,7 @@ class TestMainEntrypoint(unittest.TestCase):
 class TestReactFrontendScaffold(unittest.TestCase):
     def test_package_json_contains_required_dependencies(self) -> None:
         pkg_path = FRONTEND_DIR / "package.json"
-        self.assertTrue(pkg_path.is_file(), "frontend/package.json must exist")
+        self.assertTrue(pkg_path.is_file(), "src/frontend/package.json must exist")
         pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
         deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
         for required in (
@@ -105,7 +108,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
         dist_index = FRONTEND_DIR / "dist" / "index.html"
         self.assertTrue(
             dist_index.is_file(),
-            "frontend/dist/index.html must exist (run npm run build in frontend/)",
+            "src/frontend/dist/index.html must exist (run npm run build in src/frontend/)",
         )
 
 

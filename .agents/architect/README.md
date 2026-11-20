@@ -59,3 +59,8 @@ Project architecture, stack, and precedents.
   - `backend/server/` exposes a local FastAPI REST + `/ws` WebSocket bridge over `EventBus`, `AppConfig`, `SessionStore`, `AudioRecorder`, `AudioTranscriber`, and `GeminiResponder`, and serves `frontend/dist` when built.
   - `.agents/contracts/openapi.yaml` defines the REST/WebSocket contract between `backend` and `frontend`.
   - `main.py` launches the FastAPI + `pywebview` desktop window by default, retaining a `--legacy-tk` CLI flag for fallback to `ui/app.py` during the transition.
+
+## Repository Consolidation & `src/` Layout (2026-11-20)
+- **Single Root (`Prompter/`):** Consolidated git and Trio root directly in `Prompter/` (eliminating `ecoute/`).
+- **Application Code (`src/`):** All runtime code lives under `src/` (`src/main.py`, `src/backend/`, `src/frontend/`, `src/ui/`, `src/custom_speech_recognition/`), while `tests/`, `scripts/`, `README.md`, `requirements.txt`, and `.agents/` remain at repo root.
+- **Import Resolution:** `src/main.py` and `tests/*` / `scripts/run_tests.py` ensure `src/` is on `sys.path` so `backend.*`, `ui.*`, and `custom_speech_recognition.*` resolve cleanly from repo root.

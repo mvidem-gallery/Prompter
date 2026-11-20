@@ -23,7 +23,7 @@ class _DummyFrame:
 
 def _import_splitter():
     fake_ctk = types.SimpleNamespace(CTkFrame=_DummyFrame, CTkBaseClass=object)
-    splitter_path = Path(__file__).resolve().parents[2] / "ui" / "components" / "splitter.py"
+    splitter_path = Path(__file__).resolve().parents[2] / "src" / "ui" / "components" / "splitter.py"
     with patch.dict(sys.modules, {"customtkinter": fake_ctk}):
         spec = importlib.util.spec_from_file_location("_isolated_splitter", splitter_path)
         module = importlib.util.module_from_spec(spec)

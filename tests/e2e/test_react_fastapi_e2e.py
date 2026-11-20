@@ -1,11 +1,11 @@
 """End-to-end smoke tests for React + FastAPI + WebSocket + pywebview / legacy-tk stack.
 
 Covers:
-    1. FastAPI serving built frontend/dist/index.html alongside REST (/api/*) and WebSocket (/ws).
+    1. FastAPI serving built src/frontend/dist/index.html alongside REST (/api/*) and WebSocket (/ws).
     2. Live transcript EventBus -> WebSocket broadcast -> multi-turn AI chat streaming with LaTeX -> session export.
     3. Config persistence (active_responder_model, widget_scales, layout_ratios) via PUT /api/config.
     4. Recording start/stop lifecycle with mocked audio/transcriber/responder factories.
-    5. main.py CLI routing for default pywebview launch vs --legacy-tk fallback.
+    5. src/main.py CLI routing for default pywebview launch vs --legacy-tk fallback.
 """
 
 from __future__ import annotations
@@ -23,6 +23,11 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_SRC_DIR = str(REPO_ROOT / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 import main as main_mod
 from backend.core.config import AVAILABLE_GEMINI_MODELS, AppConfig
 from backend.core.events import EventBus, TOPIC_SESSION, TOPIC_TRANSCRIPT
@@ -33,8 +38,7 @@ from backend.server.schemas import AudioDeviceSchema, AudioDevicesResponse
 from backend.session.store import SessionStore
 from tests.e2e.test_chat_formula_e2e import _build_fake_ctk_module
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
+FRONTEND_DIST = REPO_ROOT / "src" / "frontend" / "dist"
 
 
 class _StubRecorder:
@@ -188,7 +192,7 @@ class ReactFastApiE2ETests(unittest.TestCase):
     def test_fastapi_serves_built_dist_rest_ws_and_export(self) -> None:
         self.assertTrue(
             (FRONTEND_DIST / "index.html").is_file(),
-            "frontend/dist/index.html must exist before running E2E tests",
+            "src/frontend/dist/index.html must exist before running E2E tests",
         )
         with tempfile.TemporaryDirectory() as tmp:
             runtime, cfg_path, responder = self._make_runtime(tmp)
@@ -293,7 +297,7 @@ class ReactFastApiE2ETests(unittest.TestCase):
         """Verify /ws forwards TOPIC_SESSION events (chat_message_added, chat_cleared, session_cleared)."""
         self.assertTrue(
             (FRONTEND_DIST / "index.html").is_file(),
-            "frontend/dist/index.html must exist before running E2E tests",
+            "src/frontend/dist/index.html must exist before running E2E tests",
         )
         with tempfile.TemporaryDirectory() as tmp:
             runtime, _cfg_path, _responder = self._make_runtime(tmp)

@@ -10,6 +10,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 
 def _build_fake_ctk_module() -> types.ModuleType:
     """Create a minimal in-memory fake customtkinter module for headless tests."""
@@ -144,7 +148,7 @@ FORBIDDEN_IMPORT_PREFIXES = (
 
 class IsolationTests(unittest.TestCase):
     def test_ui_modules_do_not_import_backend_or_legacy_globals(self):
-        ui_root = Path(__file__).resolve().parents[2] / "ui"
+        ui_root = Path(__file__).resolve().parents[2] / "src" / "ui"
         py_files = [
             p for p in ui_root.rglob("*.py")
             if p.resolve() != (ui_root / "app.py").resolve()

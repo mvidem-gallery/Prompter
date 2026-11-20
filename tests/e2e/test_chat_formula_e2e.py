@@ -19,6 +19,10 @@ import types
 import unittest
 from unittest.mock import MagicMock, patch
 
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
