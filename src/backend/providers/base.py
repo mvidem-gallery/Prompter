@@ -64,6 +64,7 @@ class ResponderProvider(Protocol):
         transcript_context: str | None = None,
         cancel_event: threading.Event | None = None,
         system_prompt: str | None = None,
+        context_files: Sequence[Any] | None = None,
     ) -> Iterator[StreamChunk]:
         """Yield incremental StreamChunk updates for a multi-turn chat message."""
         ...

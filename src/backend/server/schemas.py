@@ -77,6 +77,36 @@ class ConfigUpdateResponse(BaseModel):
     config: dict[str, Any]
 
 
+class ContextFileMeta(BaseModel):
+    """Metadata for an uploaded chat context file."""
+
+    id: str
+    name: str
+    mime_type: str
+    size_bytes: int
+    enabled: bool = True
+
+
+class ContextFilesResponse(BaseModel):
+    """Response for GET / POST / DELETE /api/context/files."""
+
+    ok: bool = True
+    files: list[ContextFileMeta] = Field(default_factory=list)
+
+
+class ContextFileToggleRequest(BaseModel):
+    """Payload for PATCH /api/context/files/{file_id}."""
+
+    enabled: bool
+
+
+class ContextFileToggleResponse(BaseModel):
+    """Response for PATCH /api/context/files/{file_id}."""
+
+    ok: bool = True
+    file: ContextFileMeta
+
+
 class StateResponse(BaseModel):
     """Full backend state snapshot returned by GET /api/state."""
 
@@ -92,6 +122,7 @@ class StateResponse(BaseModel):
     transcripts: list[dict[str, Any]]
     responses: list[dict[str, Any]]
     chat_messages: list[dict[str, Any]]
+    context_files: list[ContextFileMeta] = Field(default_factory=list)
     logs: list[dict[str, Any]]
     audio_devices: AudioDevicesResponse
 
