@@ -1,4 +1,4 @@
-"""FastAPI REST and WebSocket server bridge for Ecoute."""
+"""FastAPI REST and WebSocket server bridge for Prompter."""
 
 from backend.server.app import ServerRuntime, create_app
 from backend.server.ws import WS_TOPICS, WebSocketHub

@@ -50,7 +50,7 @@ class LogManager:
         self,
         event_bus: EventBus | None = None,
         max_entries: int = MAX_LOG_ENTRIES,
-        logger_name: str = "ecoute",
+        logger_name: str = "prompter",
         emit_to_stdlib: bool = True,
     ) -> None:
         self._lock = threading.Lock()
