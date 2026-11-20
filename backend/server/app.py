@@ -60,6 +60,15 @@ from backend.session.store import SessionStore
 
 _DEFAULT_CONFIG_PATH = Path("config.json")
 _DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
+    "mic_enabled",
+    "mic_device_index",
+    "speaker_device_index",
+    "transcription_mode",
+    "whisper_model_size",
+    "gemini_transcriber_model",
+    "transcription_language",
+)
 
 
 def _drain_queue(q: queue.Queue[Any]) -> None:
@@ -149,6 +158,7 @@ class ServerRuntime:
         self._stop_event = threading.Event()
         self._speaker_queue: queue.Queue[Any] = queue.Queue()
         self._mic_queue: queue.Queue[Any] = queue.Queue()
+        self._worker_threads: list[threading.Thread] = []
 
         self.speaker_recorder: Any | None = None
         self.mic_recorder: Any | None = None
@@ -281,6 +291,11 @@ class ServerRuntime:
         """Apply partial configuration updates, persist, and sync live components."""
         payload = update.model_dump(exclude_unset=True)
         with self._lock:
+            changed_pipeline_fields = [
+                key
+                for key in _AUDIO_PIPELINE_RESTART_FIELDS
+                if key in payload and getattr(self.config, key) != payload[key]
+            ]
             for key, value in payload.items():
                 if key == "gemini_responder_models" and isinstance(value, list):
                     setattr(self.config, key, tuple(str(m) for m in value if str(m).strip()))
@@ -320,7 +335,43 @@ class ServerRuntime:
                     self.responder.chat_system_prompt = self.config.chat_system_prompt
 
             self.log_manager.log_info("Налаштування", "Конфігурацію оновлено.")
+            if self.recording and changed_pipeline_fields:
+                fields_str = ", ".join(changed_pipeline_fields)
+                self.log_manager.log_warn(
+                    "Налаштування",
+                    f"Змінено параметри аудіо-пайплайну ({fields_str}) під час активного запису. "
+                    "Перезапустіть запис для застосування змін.",
+                )
+                self.log_manager.set_status("audio", "Потрібен перезапуск запису", "warn")
             return self.config.to_dict()
+
+    def _cleanup_recording_resources(
+        self,
+        speaker_recorder: Any | None = None,
+        mic_recorder: Any | None = None,
+    ) -> None:
+        """Stop active recorders, drain queues, and reset recording flags."""
+        self._stop_event.set()
+        spk = self.speaker_recorder if self.speaker_recorder is not None else speaker_recorder
+        mic = self.mic_recorder if self.mic_recorder is not None else mic_recorder
+        if spk is not None:
+            try:
+                spk.stop()
+            except Exception:
+                pass
+            finally:
+                self.speaker_recorder = None
+        if mic is not None:
+            try:
+                mic.stop()
+            except Exception:
+                pass
+            finally:
+                self.mic_recorder = None
+        _drain_queue(self._speaker_queue)
+        _drain_queue(self._mic_queue)
+        self.recording = False
+        self.pipeline_ready = False
 
     def start_recording(self) -> RecordingActionResponse:
         """Start audio capture, transcription, and auto-responder threads."""
@@ -337,45 +388,67 @@ class ServerRuntime:
             _drain_queue(self._speaker_queue)
             _drain_queue(self._mic_queue)
 
-            speaker_recorder = self._speaker_recorder_factory(self.config, self.log_manager)
-            speaker_recorder.record_into_queue(self._speaker_queue)
-            self.speaker_recorder = speaker_recorder
+            speaker_recorder = None
+            mic_recorder = None
+            try:
+                speaker_recorder = self._speaker_recorder_factory(self.config, self.log_manager)
+                speaker_recorder.record_into_queue(self._speaker_queue)
+                self.speaker_recorder = speaker_recorder
 
-            mic_source = None
-            if self.config.mic_enabled:
-                mic_recorder = self._mic_recorder_factory(self.config, self.log_manager)
-                mic_recorder.record_into_queue(self._mic_queue)
-                self.mic_recorder = mic_recorder
-                mic_source = getattr(mic_recorder, "source", None)
+                mic_source = None
+                if self.config.mic_enabled:
+                    mic_recorder = self._mic_recorder_factory(self.config, self.log_manager)
+                    mic_recorder.record_into_queue(self._mic_queue)
+                    self.mic_recorder = mic_recorder
+                    mic_source = getattr(mic_recorder, "source", None)
 
-            model = self._transcriber_model_factory(self.config, self.log_manager)
-            transcriber = self._transcriber_factory(
-                mic_source=mic_source,
-                speaker_source=getattr(speaker_recorder, "source", None),
-                model=model,
-                config=self.config,
-                log_manager=self.log_manager,
-                event_bus=self.event_bus,
-            )
-            self.transcriber = transcriber
+                model = self._transcriber_model_factory(self.config, self.log_manager)
+                transcriber = self._transcriber_factory(
+                    mic_source=mic_source,
+                    speaker_source=getattr(speaker_recorder, "source", None),
+                    model=model,
+                    config=self.config,
+                    log_manager=self.log_manager,
+                    event_bus=self.event_bus,
+                )
+                self.transcriber = transcriber
 
-            responder = self._ensure_responder()
-            if hasattr(responder, "set_auto_respond"):
-                responder.set_auto_respond(self.config.auto_respond)
+                responder = self._ensure_responder()
+                if hasattr(responder, "set_auto_respond"):
+                    responder.set_auto_respond(self.config.auto_respond)
 
-            stop_ev = self._stop_event
-            threading.Thread(
-                target=transcriber.transcribe_audio_queue,
-                args=(self._speaker_queue,),
-                kwargs={"mic_queue": self._mic_queue, "stop_event": stop_ev},
-                daemon=True,
-            ).start()
-            threading.Thread(
-                target=responder.respond_to_transcriber,
-                args=(transcriber,),
-                kwargs={"stop_event": stop_ev},
-                daemon=True,
-            ).start()
+                stop_ev = self._stop_event
+                transcribe_thread = threading.Thread(
+                    target=transcriber.transcribe_audio_queue,
+                    args=(self._speaker_queue,),
+                    kwargs={"mic_queue": self._mic_queue, "stop_event": stop_ev},
+                    daemon=True,
+                    name="ecoute-transcriber",
+                )
+                respond_thread = threading.Thread(
+                    target=responder.respond_to_transcriber,
+                    args=(transcriber,),
+                    kwargs={"stop_event": stop_ev},
+                    daemon=True,
+                    name="ecoute-responder",
+                )
+                self._worker_threads = [transcribe_thread, respond_thread]
+                transcribe_thread.start()
+                respond_thread.start()
+            except Exception as exc:
+                threads = list(self._worker_threads)
+                self._worker_threads.clear()
+                self._cleanup_recording_resources(
+                    speaker_recorder=speaker_recorder,
+                    mic_recorder=mic_recorder,
+                )
+                self.transcriber = None
+                for thread in threads:
+                    if thread.is_alive():
+                        thread.join(timeout=1.0)
+                self.log_manager.set_status("audio", "Помилка запуску", "error")
+                self.log_manager.log_error("Система", f"Не вдалося запустити запис: {exc}")
+                raise
 
             self.recording = True
             self.pipeline_ready = True
@@ -391,30 +464,22 @@ class ServerRuntime:
     def stop_recording(self) -> RecordingActionResponse:
         """Stop active audio recorders and background transcription/response loops."""
         with self._lock:
-            self._stop_event.set()
-            if self.speaker_recorder is not None:
-                try:
-                    self.speaker_recorder.stop()
-                finally:
-                    self.speaker_recorder = None
-            if self.mic_recorder is not None:
-                try:
-                    self.mic_recorder.stop()
-                finally:
-                    self.mic_recorder = None
-
-            _drain_queue(self._speaker_queue)
-            _drain_queue(self._mic_queue)
-            self.recording = False
-            self.pipeline_ready = False
+            threads = list(self._worker_threads)
+            self._worker_threads.clear()
+            self._cleanup_recording_resources()
             self.log_manager.set_status("audio", "Зупинено", "idle")
             self.log_manager.log_info("Система", "Пайплайн запису зупинено.")
-            return RecordingActionResponse(
-                ok=True,
-                recording=False,
-                pipeline_ready=False,
-                message="Запис зупинено.",
-            )
+
+        for thread in threads:
+            if thread.is_alive():
+                thread.join(timeout=2.0)
+
+        return RecordingActionResponse(
+            ok=True,
+            recording=False,
+            pipeline_ready=False,
+            message="Запис зупинено.",
+        )
 
     def _build_transcript_context(self, include_override: bool | None) -> str | None:
         use_context = (

@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from typing import Any, Callable, Iterator, Sequence
+import uuid
 
 from backend.core.config import (
     DEFAULT_CHAT_SYSTEM_PROMPT,
@@ -508,6 +509,8 @@ class GeminiResponder:
 
             emit_status(self._log_manager, "gemini", "З'єднання...", "busy")
 
+            response_id = uuid.uuid4().hex[:12]
+
             def _on_stream_chunk(partial_text: str, model_name: str, ttft: float) -> None:
                 if partial_text:
                     with self._lock:
@@ -517,6 +520,7 @@ class GeminiResponder:
                         self._event_bus.publish(
                             TOPIC_RESPONSE,
                             {
+                                "response_id": response_id,
                                 "text": partial_text,
                                 "model_name": model_name,
                                 "ttft_seconds": ttft,
@@ -544,6 +548,7 @@ class GeminiResponder:
                     self._event_bus.publish(
                         TOPIC_RESPONSE,
                         {
+                            "response_id": response_id,
                             "text": answer,
                             "model_name": used_model,
                             "ttft_seconds": ttft,

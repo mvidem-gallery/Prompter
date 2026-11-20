@@ -15,6 +15,7 @@ from backend.core.events import (
     TOPIC_CHAT,
     TOPIC_LOG,
     TOPIC_RESPONSE,
+    TOPIC_SESSION,
     TOPIC_STATUS,
     TOPIC_TRANSCRIPT,
 )
@@ -23,6 +24,7 @@ WS_TOPICS: tuple[str, ...] = (
     TOPIC_TRANSCRIPT,
     TOPIC_RESPONSE,
     TOPIC_CHAT,
+    TOPIC_SESSION,
     TOPIC_STATUS,
     TOPIC_LOG,
 )

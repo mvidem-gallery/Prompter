@@ -343,17 +343,23 @@ class TestServerBridge(unittest.TestCase):
                             "entries": [{"speaker": "Співрозмовник", "text": "Тест"}],
                         },
                     )
-                    frame_tr = ws.receive_json()
-                    self.assertEqual(frame_tr["topic"], "transcript")
+                    tr_frames = [ws.receive_json(), ws.receive_json()]
+                    frame_tr = next(f for f in tr_frames if f["topic"] == "transcript")
                     self.assertEqual(frame_tr["payload"]["entries"][0]["text"], "Тест")
+                    self.assertTrue(
+                        any(f["topic"] == "session" and f["payload"].get("type") == "transcript_added" for f in tr_frames)
+                    )
 
                     runtime.event_bus.publish(
                         TOPIC_RESPONSE,
                         {"text": "Відповідь", "model_name": "gemini-4-hydrogen", "is_final": True},
                     )
-                    frame_resp = ws.receive_json()
-                    self.assertEqual(frame_resp["topic"], "response")
+                    resp_frames = [ws.receive_json(), ws.receive_json()]
+                    frame_resp = next(f for f in resp_frames if f["topic"] == "response")
                     self.assertTrue(frame_resp["payload"]["is_final"])
+                    self.assertTrue(
+                        any(f["topic"] == "session" and f["payload"].get("type") == "response_added" for f in resp_frames)
+                    )
 
                     # Verify transcript and response were also recorded in SessionStore
                     snap = runtime.session_store.snapshot()
@@ -376,6 +382,86 @@ class TestServerBridge(unittest.TestCase):
                 health_res = client.get("/api/health")
                 self.assertEqual(health_res.status_code, 200)
                 self.assertEqual(health_res.json()["status"], "ok")
+
+    def test_websocket_forwards_session_cleared_and_chat_cleared(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            runtime = self._make_runtime(tmpdir)
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws") as ws:
+                    ws.send_text("ping")
+                    self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+                    clear_chat_res = client.post("/api/chat/clear")
+                    self.assertEqual(clear_chat_res.status_code, 200)
+                    frames = [ws.receive_json(), ws.receive_json()]
+                    session_chat_frames = [
+                        f for f in frames if f["topic"] == "session" and f["payload"].get("type") == "chat_cleared"
+                    ]
+                    self.assertEqual(len(session_chat_frames), 1)
+
+                    clear_sess_res = client.post("/api/session/clear")
+                    self.assertEqual(clear_sess_res.status_code, 200)
+                    sess_frame = ws.receive_json()
+                    self.assertEqual(sess_frame["topic"], "session")
+                    self.assertEqual(sess_frame["payload"]["type"], "session_cleared")
+                    self.assertEqual(sess_frame["payload"]["session_id"], clear_sess_res.json()["session_id"])
+
+    def test_start_recording_rollback_on_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            speaker = _FakeRecorder("speaker")
+            runtime = self._make_runtime(tmpdir)
+            runtime.config.mic_enabled = True
+            runtime._speaker_recorder_factory = lambda c, lm: speaker
+            runtime._mic_recorder_factory = lambda c, lm: (_ for _ in ()).throw(RuntimeError("mic init failed"))
+
+            with self.assertRaises(RuntimeError):
+                runtime.start_recording()
+
+            self.assertTrue(speaker.started)
+            self.assertTrue(speaker.stopped)
+            self.assertIsNone(runtime.speaker_recorder)
+            self.assertIsNone(runtime.mic_recorder)
+            self.assertIsNone(runtime.transcriber)
+            self.assertFalse(runtime.recording)
+            self.assertFalse(runtime.pipeline_ready)
+            self.assertEqual(runtime._worker_threads, [])
+            self.assertEqual(runtime.log_manager.get_statuses()["audio"]["kind"], "error")
+
+    def test_stop_recording_joins_worker_threads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            runtime = self._make_runtime(tmpdir)
+            runtime.start_recording()
+            threads = list(runtime._worker_threads)
+            self.assertEqual(len(threads), 2)
+            self.assertTrue(all(t.is_alive() for t in threads))
+
+            runtime.stop_recording()
+            self.assertEqual(runtime._worker_threads, [])
+            self.assertTrue(all(not t.is_alive() for t in threads))
+
+    def test_audio_pipeline_config_warning_while_recording(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            runtime = self._make_runtime(tmpdir)
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
+            with TestClient(app) as client:
+                client.post("/api/recording/start")
+
+                # Non-pipeline change should keep status ok
+                res_ok = client.put("/api/config", json={"auto_respond": False})
+                self.assertEqual(res_ok.status_code, 200)
+                self.assertEqual(runtime.log_manager.get_statuses()["audio"]["kind"], "ok")
+
+                # Pipeline change while recording logs warning and sets warn status
+                res_warn = client.put(
+                    "/api/config",
+                    json={"mic_enabled": True, "transcription_mode": "gemini"},
+                )
+                self.assertEqual(res_warn.status_code, 200)
+                self.assertEqual(runtime.log_manager.get_statuses()["audio"]["kind"], "warn")
+                entries, _ = runtime.log_manager.get_entries_since(0)
+                warn_entries = [e for e in entries if e.level == "WARNING"]
+                self.assertTrue(any("mic_enabled" in e.message for e in warn_entries))
 
 
 if __name__ == "__main__":
