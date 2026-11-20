@@ -54,3 +54,8 @@ changes:
     branch: frontend/rename-to-prompter
     status: active
     summary: "Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/ (with EcouteApp alias)"
+  - id: CHG-F-012
+    class: big
+    branch: frontend/move-to-src
+    status: active
+    summary: "Move frontend/, ui/, and main.py into src/ and update tests/frontend/ and src/main.py sys.path"

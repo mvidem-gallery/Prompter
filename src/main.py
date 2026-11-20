@@ -10,6 +10,10 @@ import threading
 import time
 from typing import Any, Sequence
 
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 from backend.core.config import AppConfig
 
 DEFAULT_CONFIG_PATH = Path("config.json")
