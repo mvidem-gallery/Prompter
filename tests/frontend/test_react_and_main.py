@@ -1,0 +1,110 @@
+"""Tests for React frontend scaffold/build and main.py FastAPI + pywebview / legacy-tk launch."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import types
+import unittest
+from unittest.mock import MagicMock, patch
+
+import main as main_mod
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_DIR = REPO_ROOT / "frontend"
+
+
+class TestMainEntrypoint(unittest.TestCase):
+    def test_cli_flags_for_legacy_tk_and_port(self) -> None:
+        self.assertFalse(main_mod.should_use_legacy_tk(["main.py"]))
+        self.assertTrue(main_mod.should_use_legacy_tk(["main.py", "--legacy-tk"]))
+        self.assertIsNone(main_mod.resolve_server_port(["main.py"]))
+        self.assertEqual(main_mod.resolve_server_port(["main.py", "--port", "9001"]), 9001)
+        self.assertEqual(main_mod.resolve_server_port(["main.py", "--port=9002"]), 9002)
+
+    def test_main_routes_to_legacy_tk_when_flag_present(self) -> None:
+        with patch.object(main_mod, "launch_legacy_tk") as mock_tk, patch.object(
+            main_mod, "launch_webview_app"
+        ) as mock_wv:
+            main_mod.main(["main.py", "--legacy-tk"])
+            mock_tk.assert_called_once()
+            mock_wv.assert_not_called()
+
+    def test_main_routes_to_webview_by_default(self) -> None:
+        with patch.object(main_mod, "launch_legacy_tk") as mock_tk, patch.object(
+            main_mod, "launch_webview_app"
+        ) as mock_wv:
+            main_mod.main(["main.py", "--port=8899"])
+            mock_wv.assert_called_once()
+            self.assertEqual(mock_wv.call_args.kwargs.get("port"), 8899)
+            mock_tk.assert_not_called()
+
+    def test_launch_webview_app_starts_uvicorn_and_webview(self) -> None:
+        fake_server_mod = types.ModuleType("backend.server.app")
+        fake_asgi_app = object()
+        fake_server_mod.create_app = MagicMock(return_value=fake_asgi_app)  # type: ignore[attr-defined]
+
+        fake_uvicorn = types.ModuleType("uvicorn")
+        fake_server_instance = MagicMock()
+        fake_server_instance.started = True
+        fake_uvicorn.Config = MagicMock(return_value="uv_cfg")  # type: ignore[attr-defined]
+        fake_uvicorn.Server = MagicMock(return_value=fake_server_instance)  # type: ignore[attr-defined]
+
+        fake_webview = types.ModuleType("webview")
+        fake_webview.create_window = MagicMock()  # type: ignore[attr-defined]
+        fake_webview.start = MagicMock()  # type: ignore[attr-defined]
+
+        with patch.dict(
+            sys.modules,
+            {
+                "backend.server.app": fake_server_mod,
+                "uvicorn": fake_uvicorn,
+                "webview": fake_webview,
+            },
+        ):
+            cfg, cfg_path = main_mod.build_startup_config(["main.py"])
+            main_mod.launch_webview_app(cfg, cfg_path, port=8777)
+
+        fake_server_mod.create_app.assert_called_once_with(config=cfg, config_path=cfg_path)
+        fake_uvicorn.Config.assert_called_once_with(
+            fake_asgi_app, host="127.0.0.1", port=8777, log_level="warning"
+        )
+        fake_webview.create_window.assert_called_once()
+        self.assertEqual(fake_webview.create_window.call_args.args[1], "http://127.0.0.1:8777")
+        fake_webview.start.assert_called_once()
+        self.assertTrue(fake_server_instance.should_exit)
+
+
+class TestReactFrontendScaffold(unittest.TestCase):
+    def test_package_json_contains_required_dependencies(self) -> None:
+        pkg_path = FRONTEND_DIR / "package.json"
+        self.assertTrue(pkg_path.is_file(), "frontend/package.json must exist")
+        pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+        deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
+        for required in (
+            "react",
+            "react-dom",
+            "typescript",
+            "vite",
+            "tailwindcss",
+            "lucide-react",
+            "react-markdown",
+            "remark-math",
+            "rehype-katex",
+            "katex",
+            "rehype-highlight",
+            "highlight.js",
+        ):
+            self.assertIn(required, deps, f"Missing frontend dependency: {required}")
+
+    def test_production_dist_exists(self) -> None:
+        dist_index = FRONTEND_DIR / "dist" / "index.html"
+        self.assertTrue(
+            dist_index.is_file(),
+            "frontend/dist/index.html must exist (run npm run build in frontend/)",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

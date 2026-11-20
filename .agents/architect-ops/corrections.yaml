@@ -1,1 +1,7 @@
-corrections: []
+corrections:
+  - id: COR-O-001
+    target_role: frontend
+    target_file: main.py
+    status: open
+    issue: "main.launch_webview_app() calls create_app(config=config, config_path=config_path) at main.py:119, but backend.server.app.create_app() only accepts (runtime: ServerRuntime | None = None, frontend_dist_dir: str | Path | None = None)."
+    truth: "main.launch_webview_app() should construct ServerRuntime(config=config, config_path=config_path) and pass create_app(runtime=runtime)."

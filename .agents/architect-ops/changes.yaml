@@ -29,3 +29,9 @@ changes:
     branch: architect-ops/formula-and-splitter-e2e
     status: active
     summary: "Non-breaking test and doc update: add E2E tests for human-readable \\text{} formulas, drag splitters with layout_ratios persistence, and default-hidden LogDrawer, and update README.md."
+  - id: CHG-O-006
+    task_id: T-021
+    class: medium
+    branch: architect-ops/react-e2e-and-docs
+    status: active
+    summary: "Non-breaking test runner, E2E, and doc update: add frontend-build check to scripts/run_tests.py, add React+FastAPI+pywebview E2E tests, and update README.md."

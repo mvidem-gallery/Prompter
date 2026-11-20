@@ -1,0 +1,550 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { apiClient } from "./api/client";
+import { ActionToolbar } from "./components/ActionToolbar";
+import { ChatComposer } from "./components/ChatComposer";
+import { ChatPane } from "./components/ChatPane";
+import { HeaderBar } from "./components/HeaderBar";
+import { LogDrawer } from "./components/LogDrawer";
+import { ScalePopover } from "./components/ScalePopover";
+import { SettingsModal } from "./components/SettingsModal";
+import { SplitHandle } from "./components/SplitPane";
+import { TranscriptPane } from "./components/TranscriptPane";
+import { useWebSocket } from "./hooks/useWebSocket";
+import {
+  AVAILABLE_GEMINI_MODELS,
+  DEFAULT_LAYOUT_RATIOS,
+  DEFAULT_WIDGET_SCALES,
+  type AppConfig,
+  type AudioDeviceInfo,
+  type ChatMessage,
+  type LayoutRatios,
+  type LogEntry,
+  type StatusInfo,
+  type TranscriptEntry,
+  type WidgetKey,
+  type WidgetScales,
+  type WsEventFrame,
+} from "./types/api";
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+function downloadTextFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export const App: React.FC = () => {
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [statusBadge, setStatusBadge] = useState<StatusInfo | undefined>(undefined);
+  const [inputDevices, setInputDevices] = useState<AudioDeviceInfo[]>([]);
+  const [loopbackDevices, setLoopbackDevices] = useState<AudioDeviceInfo[]>([]);
+  const [availableResponderModels, setAvailableResponderModels] = useState<string[]>(
+    AVAILABLE_GEMINI_MODELS
+  );
+  const [availableTranscriberModels, setAvailableTranscriberModels] = useState<string[]>(
+    AVAILABLE_GEMINI_MODELS
+  );
+
+  // UI toggles: LogDrawer is hidden by default
+  const [showTranscript, setShowTranscript] = useState(true);
+  const [showLogs, setShowLogs] = useState(false);
+  const [showScalePopover, setShowScalePopover] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const [scales, setScales] = useState<WidgetScales>(DEFAULT_WIDGET_SCALES);
+  const [layoutRatios, setLayoutRatios] = useState<LayoutRatios>(DEFAULT_LAYOUT_RATIOS);
+
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const layoutRatiosRef = useRef<LayoutRatios>(layoutRatios);
+  layoutRatiosRef.current = layoutRatios;
+
+  const loadState = useCallback(async () => {
+    try {
+      const state = await apiClient.getState();
+      setConfig(state.config);
+      setRecording(Boolean(state.recording));
+      setGenerating(Boolean(state.chat_streaming));
+      setTranscript(state.transcripts ?? []);
+      setChat(state.chat_messages ?? []);
+      setLogs(state.logs ?? []);
+      setScales({ ...DEFAULT_WIDGET_SCALES, ...(state.config.widget_scales ?? {}) });
+      setLayoutRatios({ ...DEFAULT_LAYOUT_RATIOS, ...(state.config.layout_ratios ?? {}) });
+      if (state.audio_devices) {
+        setInputDevices(state.audio_devices.inputs ?? []);
+        setLoopbackDevices(state.audio_devices.loopbacks ?? []);
+      }
+      if (state.available_gemini_models?.length) {
+        setAvailableResponderModels(state.available_gemini_models);
+      }
+      if (state.available_gemini_transcriber_models?.length) {
+        setAvailableTranscriberModels(state.available_gemini_transcriber_models);
+      }
+      if (state.statuses?.gemini) {
+        setStatusBadge(state.statuses.gemini);
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Не вдалося підключитися до сервера Ecoute"
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadState();
+  }, [loadState]);
+
+  const handleWsEvent = useCallback((frame: WsEventFrame) => {
+    const p = frame.payload ?? {};
+
+    if (frame.topic === "log") {
+      const entry: LogEntry = {
+        seq: Number(p.seq ?? frame.seq ?? Date.now()),
+        level: String(p.level ?? "INFO"),
+        source: String(p.source ?? "App"),
+        message: String(p.message ?? ""),
+        timestamp: String(p.timestamp ?? frame.timestamp ?? ""),
+        formatted: String(p.formatted ?? ""),
+      };
+      setLogs((prev) => [...prev.slice(-499), entry]);
+      return;
+    }
+
+    if (frame.topic === "status") {
+      const component = String(p.component ?? "");
+      if (component === "recording" || component === "audio") {
+        if (typeof p.recording === "boolean") setRecording(p.recording);
+      }
+      setStatusBadge({
+        component,
+        text: String(p.text ?? ""),
+        kind: String(p.kind ?? "info"),
+      });
+      return;
+    }
+
+    if (frame.topic === "transcript") {
+      const entries = p.entries as TranscriptEntry[] | undefined;
+      if (Array.isArray(entries) && entries.length > 0) {
+        setTranscript((prev) => [...prev, ...entries]);
+      }
+      return;
+    }
+
+    if (frame.topic === "response") {
+      // Live interview hint streaming into the unified chat feed
+      const text = String(p.text ?? "");
+      const modelName = String(p.model_name ?? "");
+      const ttft = Number(p.ttft_seconds ?? 0);
+      const elapsed = Number(p.elapsed_seconds ?? 0);
+      const isFinal = Boolean(p.is_final);
+      setGenerating(!isFinal);
+
+      setChat((prev) => {
+        const liveId = "live-response";
+        const idx = prev.findIndex((m) => m.message_id === liveId);
+        const updated: ChatMessage = {
+          role: "assistant",
+          text,
+          model_name: modelName,
+          timestamp: frame.timestamp ?? new Date().toISOString(),
+          ttft_seconds: ttft,
+          elapsed_seconds: elapsed,
+          cancelled: false,
+          message_id: isFinal ? `live-${Date.now()}` : liveId,
+        };
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = updated;
+          return copy;
+        }
+        return [...prev, updated];
+      });
+      return;
+    }
+
+    if (frame.topic === "chat") {
+      const kind = String(p.type ?? "");
+      if (kind === "cleared") {
+        setChat([]);
+        setGenerating(false);
+        return;
+      }
+      if (kind === "error") {
+        setGenerating(false);
+        setErrorBanner(String(p.error ?? "Помилка генерації"));
+        return;
+      }
+      if (kind === "message") {
+        const msg: ChatMessage = {
+          role: String(p.role ?? "user"),
+          text: String(p.text ?? ""),
+          model_name: String(p.model_name ?? ""),
+          timestamp: frame.timestamp ?? new Date().toISOString(),
+          ttft_seconds: 0,
+          elapsed_seconds: 0,
+          cancelled: false,
+          message_id: String(p.message_id ?? `msg-${Date.now()}`),
+        };
+        setChat((prev) => {
+          if (prev.some((m) => m.message_id === msg.message_id)) return prev;
+          return [...prev, msg];
+        });
+        return;
+      }
+      if (kind === "chunk") {
+        const msgId = String(p.message_id ?? "active-stream");
+        const isFinal = Boolean(p.is_final);
+        const cancelled = Boolean(p.cancelled);
+        setGenerating(!isFinal && !cancelled);
+
+        setChat((prev) => {
+          const idx = prev.findIndex((m) => m.message_id === msgId);
+          const nextMsg: ChatMessage = {
+            role: "assistant",
+            text: String(p.text ?? ""),
+            model_name: String(p.model_name ?? ""),
+            timestamp: frame.timestamp ?? new Date().toISOString(),
+            ttft_seconds: Number(p.ttft_seconds ?? 0),
+            elapsed_seconds: Number(p.elapsed_seconds ?? 0),
+            cancelled,
+            message_id: msgId,
+          };
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = nextMsg;
+            return copy;
+          }
+          return [...prev, nextMsg];
+        });
+      }
+      return;
+    }
+
+    if (frame.topic === "session") {
+      const kind = String(p.type ?? "");
+      if (kind === "session_cleared") {
+        setTranscript([]);
+        setChat([]);
+        setGenerating(false);
+      } else if (kind === "chat_cleared") {
+        setChat([]);
+        setGenerating(false);
+      }
+    }
+  }, []);
+
+  const { status: wsStatus } = useWebSocket({ onEvent: handleWsEvent });
+
+  const persistConfigPatch = useCallback(async (patch: Partial<AppConfig>) => {
+    try {
+      const res = await apiClient.updateConfig(patch);
+      const nextCfg = "config" in res ? res.config : res;
+      if (nextCfg) {
+        setConfig(nextCfg);
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Помилка збереження налаштувань");
+    }
+  }, []);
+
+  const handleToggleRecording = async () => {
+    try {
+      if (recording) {
+        const res = await apiClient.stopRecording();
+        setRecording(Boolean(res.recording));
+      } else {
+        const res = await apiClient.startRecording();
+        setRecording(Boolean(res.recording));
+      }
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Помилка керування записом");
+    }
+  };
+
+  const handleToggleMic = async () => {
+    if (!config) return;
+    const nextMic = !config.mic_enabled;
+    setConfig({ ...config, mic_enabled: nextMic });
+    await persistConfigPatch({ mic_enabled: nextMic });
+  };
+
+  const handleSelectModel = async (model: string) => {
+    if (!config) return;
+    setConfig({ ...config, active_responder_model: model });
+    await persistConfigPatch({ active_responder_model: model });
+  };
+
+  const handleToggleTranscriptContext = async (next: boolean) => {
+    if (!config) return;
+    setConfig({ ...config, include_transcript_context: next });
+    await persistConfigPatch({ include_transcript_context: next });
+  };
+
+  const handleSendChat = async (text: string) => {
+    setGenerating(true);
+    try {
+      await apiClient.sendChat(text, config?.include_transcript_context ?? true);
+    } catch (err) {
+      setGenerating(false);
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося надіслати повідомлення");
+    }
+  };
+
+  const handleCancelChat = async () => {
+    try {
+      await apiClient.cancelChat();
+      setGenerating(false);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося зупинити генерацію");
+    }
+  };
+
+  const handleRegenerate = async () => {
+    setGenerating(true);
+    try {
+      await apiClient.regenerateChat();
+    } catch (err) {
+      setGenerating(false);
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося повторити генерацію");
+    }
+  };
+
+  const handleClearChat = async () => {
+    try {
+      await apiClient.clearChat();
+      setChat([]);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити чат");
+    }
+  };
+
+  const handleClearSession = async () => {
+    try {
+      await apiClient.clearSession();
+      setTranscript([]);
+      setChat([]);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити сесію");
+    }
+  };
+
+  const handleExport = async (format: "md" | "json") => {
+    try {
+      const { content, filename } = await apiClient.exportSession(format);
+      downloadTextFile(
+        filename,
+        content,
+        format === "json" ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8"
+      );
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Помилка експорту");
+    }
+  };
+
+  const handleChangeScale = (key: WidgetKey, value: number) => {
+    const clamped = clamp(Number(value.toFixed(2)), 0.75, 1.6);
+    const next = { ...scales, [key]: clamped };
+    setScales(next);
+    void persistConfigPatch({ widget_scales: next });
+  };
+
+  const handleResetScales = () => {
+    setScales(DEFAULT_WIDGET_SCALES);
+    void persistConfigPatch({ widget_scales: DEFAULT_WIDGET_SCALES });
+  };
+
+  // Drag splitters
+  const handleTranscriptSplitDrag = useCallback((deltaPx: number) => {
+    const width = workspaceRef.current?.clientWidth || 1000;
+    setLayoutRatios((prev) => ({
+      ...prev,
+      transcript_ratio: clamp(
+        Number((prev.transcript_ratio + deltaPx / width).toFixed(4)),
+        0.15,
+        0.75
+      ),
+    }));
+  }, []);
+
+  const handleComposerSplitDrag = useCallback((deltaPx: number) => {
+    setLayoutRatios((prev) => ({
+      ...prev,
+      composer_height: clamp(Math.round(prev.composer_height - deltaPx), 60, 360),
+    }));
+  }, []);
+
+  const handleLogSplitDrag = useCallback((deltaPx: number) => {
+    setLayoutRatios((prev) => ({
+      ...prev,
+      log_height: clamp(Math.round(prev.log_height - deltaPx), 80, 420),
+    }));
+  }, []);
+
+  const commitLayoutRatios = useCallback(() => {
+    void persistConfigPatch({ layout_ratios: layoutRatiosRef.current });
+  }, [persistConfigPatch]);
+
+  const modelChoices = Array.from(
+    new Set([
+      ...(config?.gemini_responder_models ?? []),
+      ...availableResponderModels,
+    ])
+  );
+  const activeModel = config?.active_responder_model || modelChoices[0] || "gemini-3.5-flash-lite";
+
+  return (
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-gemini-bg text-gemini-text">
+      <HeaderBar
+        scale={scales.header}
+        wsStatus={wsStatus}
+        recording={recording}
+        generating={generating}
+        models={modelChoices}
+        activeModel={activeModel}
+        onSelectModel={handleSelectModel}
+        showLogs={showLogs}
+        onToggleLogs={() => setShowLogs((v) => !v)}
+        showScalePopover={showScalePopover}
+        onToggleScalePopover={() => setShowScalePopover((v) => !v)}
+        onOpenSettings={() => setShowSettings(true)}
+        statusBadge={statusBadge}
+      />
+
+      {showScalePopover && (
+        <ScalePopover
+          scales={scales}
+          onChangeScale={handleChangeScale}
+          onReset={handleResetScales}
+          onClose={() => setShowScalePopover(false)}
+        />
+      )}
+
+      <ActionToolbar
+        scale={scales.toolbar}
+        recording={recording}
+        micEnabled={config?.mic_enabled ?? false}
+        showTranscript={showTranscript}
+        onToggleRecording={handleToggleRecording}
+        onToggleMic={handleToggleMic}
+        onToggleTranscript={() => setShowTranscript((v) => !v)}
+        onExportMd={() => handleExport("md")}
+        onExportJson={() => handleExport("json")}
+        onClearSession={handleClearSession}
+      />
+
+      {errorBanner && (
+        <div className="flex items-center justify-between border-b border-gemini-danger/40 bg-gemini-danger/15 px-4 py-1.5 text-xs text-gemini-danger">
+          <span>{errorBanner}</span>
+          <button
+            type="button"
+            onClick={() => setErrorBanner(null)}
+            className="underline hover:no-underline"
+          >
+            Сховати
+          </button>
+        </div>
+      )}
+
+      {/* Main Workspace */}
+      <div className="flex min-h-0 flex-1 flex-col p-3">
+        <div ref={workspaceRef} className="flex min-h-0 flex-1">
+          {showTranscript && (
+            <>
+              <div
+                style={{ width: `${layoutRatios.transcript_ratio * 100}%` }}
+                className="min-w-[200px] shrink-0"
+              >
+                <TranscriptPane scale={scales.transcript} entries={transcript} />
+              </div>
+              <SplitHandle
+                direction="horizontal"
+                onDragDelta={handleTranscriptSplitDrag}
+                onDragEnd={commitLayoutRatios}
+              />
+            </>
+          )}
+
+          {/* Right column: ChatPane + Composer */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1">
+              <ChatPane
+                scale={scales.chat}
+                messages={chat}
+                generating={generating}
+                onRegenerate={handleRegenerate}
+                onClearChat={handleClearChat}
+              />
+            </div>
+
+            <SplitHandle
+              direction="vertical"
+              onDragDelta={handleComposerSplitDrag}
+              onDragEnd={commitLayoutRatios}
+            />
+
+            <div style={{ height: `${layoutRatios.composer_height}px` }} className="shrink-0">
+              <ChatComposer
+                scale={scales.composer}
+                generating={generating}
+                includeTranscriptContext={config?.include_transcript_context ?? true}
+                onToggleTranscriptContext={handleToggleTranscriptContext}
+                onSend={handleSendChat}
+                onCancel={handleCancelChat}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Hidden-by-default LogDrawer */}
+        {showLogs && (
+          <>
+            <SplitHandle
+              direction="vertical"
+              onDragDelta={handleLogSplitDrag}
+              onDragEnd={commitLayoutRatios}
+            />
+            <div style={{ height: `${layoutRatios.log_height}px` }} className="shrink-0">
+              <LogDrawer
+                scale={scales.logs}
+                logs={logs}
+                onClear={() => setLogs([])}
+                onClose={() => setShowLogs(false)}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {showSettings && config && (
+        <SettingsModal
+          config={config}
+          inputDevices={inputDevices}
+          loopbackDevices={loopbackDevices}
+          availableResponderModels={availableResponderModels}
+          availableTranscriberModels={availableTranscriberModels}
+          onSave={persistConfigPatch}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default App;

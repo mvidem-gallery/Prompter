@@ -50,3 +50,12 @@ Project architecture, stack, and precedents.
 - **Human-Readable Formulas:** `FormulaRenderer` normalizes `amsmath` macros (`\text{...}` → `\mathrm{...}`, `\textbf`, `\textit`, `\dfrac`, `\implies`, `\iff`, `\to`, etc.) before `matplotlib.mathtext` rendering, and `format_fallback()` humanizes LaTeX to Unicode instead of showing raw `$...$` syntax.
 - **Cursor-Based Boundary Resizing:** Interactive `SplitterHandle` sashes (`sb_h_double_arrow` / `sb_v_double_arrow`) between `TranscriptPane` ↔ `ChatPane`, `ChatPane` ↔ `ChatComposer`, and workspace ↔ `LogDrawer`, persisted via `AppConfig.layout_ratios`.
 - **Logs Hidden by Default:** `LogDrawer` calls `grid_remove()` at startup so it remains completely hidden until toggled on.
+
+## React + TypeScript + FastAPI/WebSocket + pywebview UI Upgrade (2026-11-20)
+- **Human-Approved Stack Additions:**
+  - Python (`requirements.txt`): `fastapi`, `uvicorn`, `websockets`, `pywebview` (plus `httpx` if needed for FastAPI `TestClient`).
+  - Frontend (`frontend/`): Vite + React + TypeScript + Tailwind CSS + `lucide-react` + `react-markdown` + `remark-math` + `rehype-katex` + `katex` + syntax highlighting.
+- **Architecture:**
+  - `backend/server/` exposes a local FastAPI REST + `/ws` WebSocket bridge over `EventBus`, `AppConfig`, `SessionStore`, `AudioRecorder`, `AudioTranscriber`, and `GeminiResponder`, and serves `frontend/dist` when built.
+  - `.agents/contracts/openapi.yaml` defines the REST/WebSocket contract between `backend` and `frontend`.
+  - `main.py` launches the FastAPI + `pywebview` desktop window by default, retaining a `--legacy-tk` CLI flag for fallback to `ui/app.py` during the transition.

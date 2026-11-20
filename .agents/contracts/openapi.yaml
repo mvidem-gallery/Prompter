@@ -1,0 +1,467 @@
+openapi: 3.1.0
+info:
+  title: Ecoute Backend API
+  version: 1.0.0
+  description: |
+    REST and WebSocket bridge for Ecoute real-time transcription, session management,
+    and Gemini AI multi-turn chat.
+
+    ## WebSocket `/ws`
+    Connect to `ws://<host>/ws` to receive real-time `EventBus` frames as JSON:
+    ```json
+    {
+      "topic": "transcript | response | chat | status | log",
+      "seq": 1,
+      "timestamp": "2026-11-20T12:00:00+00:00",
+      "payload": {}
+    }
+    ```
+    Clients may send `"ping"` text frames and receive `{"type": "pong"}`.
+
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Server health and runtime status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/state:
+    get:
+      summary: Get full initial backend state snapshot
+      operationId: getState
+      responses:
+        "200":
+          description: Full snapshot of config, session, logs, statuses, and audio devices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StateResponse"
+
+  /api/config:
+    put:
+      summary: Update configuration fields and persist to config.json
+      operationId: updateConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfigUpdateRequest"
+      responses:
+        "200":
+          description: Updated configuration snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigUpdateResponse"
+
+  /api/recording/start:
+    post:
+      summary: Start audio capture, transcription, and auto-responder pipeline
+      operationId: startRecording
+      responses:
+        "200":
+          description: Recording started (or already active)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingActionResponse"
+
+  /api/recording/stop:
+    post:
+      summary: Stop audio capture and background transcription/responder loops
+      operationId: stopRecording
+      responses:
+        "200":
+          description: Recording stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordingActionResponse"
+
+  /api/chat/send:
+    post:
+      summary: Send a chat message and stream assistant response over WebSocket /ws
+      operationId: sendChatMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSendRequest"
+      responses:
+        "200":
+          description: Chat turn accepted and streaming started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSendResponse"
+        "400":
+          description: Empty chat message
+        "409":
+          description: Chat generation already in progress
+
+  /api/chat/cancel:
+    post:
+      summary: Cancel an in-flight chat streaming response
+      operationId: cancelChatGeneration
+      responses:
+        "200":
+          description: Cancellation signaled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatActionResponse"
+
+  /api/chat/regenerate:
+    post:
+      summary: Regenerate the assistant response for a message or latest user turn
+      operationId: regenerateChatResponse
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRegenerateRequest"
+      responses:
+        "200":
+          description: Regeneration started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSendResponse"
+        "400":
+          description: No prior user message found
+        "409":
+          description: Chat generation already in progress
+
+  /api/chat/clear:
+    post:
+      summary: Clear chat history while preserving session transcripts
+      operationId: clearChat
+      responses:
+        "200":
+          description: Chat history cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatActionResponse"
+        "409":
+          description: Chat generation in progress
+
+  /api/session/clear:
+    post:
+      summary: Clear the entire active session (transcripts, responses, chat)
+      operationId: clearSession
+      responses:
+        "200":
+          description: Session cleared and new session_id issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionClearResponse"
+        "409":
+          description: Chat generation in progress
+
+  /api/session/export:
+    get:
+      summary: Export the active session in Markdown, JSON, or plain text
+      operationId: exportSession
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [md, markdown, json, txt, text]
+            default: md
+      responses:
+        "200":
+          description: Exported session document
+          content:
+            text/markdown:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: string
+            text/plain:
+              schema:
+                type: string
+        "400":
+          description: Unsupported export format
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, version, recording, pipeline_ready, chat_streaming]
+      properties:
+        status:
+          type: string
+          example: ok
+        version:
+          type: string
+          example: 1.0.0
+        recording:
+          type: boolean
+        pipeline_ready:
+          type: boolean
+        chat_streaming:
+          type: boolean
+
+    AudioDeviceSchema:
+      type: object
+      required: [index, name, sample_rate, channels, is_loopback, is_input, is_output]
+      properties:
+        index:
+          type: integer
+        name:
+          type: string
+        sample_rate:
+          type: integer
+        channels:
+          type: integer
+        is_loopback:
+          type: boolean
+        is_input:
+          type: boolean
+        is_output:
+          type: boolean
+
+    AudioDevicesResponse:
+      type: object
+      required: [inputs, loopbacks]
+      properties:
+        inputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudioDeviceSchema"
+        loopbacks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudioDeviceSchema"
+
+    ConfigUpdateRequest:
+      type: object
+      properties:
+        transcription_mode:
+          type: string
+        transcription_language:
+          type: string
+        whisper_model_size:
+          type: string
+        whisper_initial_prompt:
+          type: string
+        gemini_transcriber_model:
+          type: string
+        gemini_transcriber_prompt:
+          type: string
+        gemini_responder_models:
+          type: array
+          items:
+            type: string
+        active_responder_model:
+          type: ["string", "null"]
+        interview_system_prompt:
+          type: string
+        chat_system_prompt:
+          type: string
+        include_transcript_context:
+          type: boolean
+        max_chat_history:
+          type: integer
+        widget_scales:
+          type: object
+          additionalProperties:
+            type: number
+        layout_ratios:
+          type: object
+          additionalProperties:
+            type: number
+        response_interval:
+          type: number
+        auto_respond:
+          type: boolean
+        max_context_phrases:
+          type: integer
+        max_phrases:
+          type: integer
+        phrase_timeout:
+          type: number
+        max_phrase_seconds:
+          type: integer
+        record_timeout:
+          type: number
+        energy_threshold:
+          type: integer
+        dynamic_energy_threshold:
+          type: boolean
+        pause_threshold:
+          type: number
+        non_speaking_duration:
+          type: number
+        mic_enabled:
+          type: boolean
+        mic_device_index:
+          type: ["integer", "null"]
+        speaker_device_index:
+          type: ["integer", "null"]
+        sessions_dir:
+          type: string
+
+    ConfigUpdateResponse:
+      type: object
+      required: [ok, config]
+      properties:
+        ok:
+          type: boolean
+        config:
+          type: object
+          additionalProperties: true
+
+    StateResponse:
+      type: object
+      required:
+        - session_id
+        - recording
+        - pipeline_ready
+        - chat_streaming
+        - config
+        - available_gemini_models
+        - available_gemini_transcriber_models
+        - statuses
+        - transcripts
+        - responses
+        - chat_messages
+        - logs
+        - audio_devices
+      properties:
+        session_id:
+          type: string
+        recording:
+          type: boolean
+        pipeline_ready:
+          type: boolean
+        chat_streaming:
+          type: boolean
+        active_chat_message_id:
+          type: ["string", "null"]
+        config:
+          type: object
+          additionalProperties: true
+        available_gemini_models:
+          type: array
+          items:
+            type: string
+        available_gemini_transcriber_models:
+          type: array
+          items:
+            type: string
+        statuses:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+        transcripts:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        responses:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        chat_messages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        logs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        audio_devices:
+          $ref: "#/components/schemas/AudioDevicesResponse"
+
+    RecordingActionResponse:
+      type: object
+      required: [ok, recording, pipeline_ready, message]
+      properties:
+        ok:
+          type: boolean
+        recording:
+          type: boolean
+        pipeline_ready:
+          type: boolean
+        message:
+          type: string
+
+    ChatSendRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        include_transcript_context:
+          type: ["boolean", "null"]
+
+    ChatSendResponse:
+      type: object
+      required: [ok, user_message_id, assistant_message_id]
+      properties:
+        ok:
+          type: boolean
+        user_message_id:
+          type: string
+        assistant_message_id:
+          type: string
+
+    ChatRegenerateRequest:
+      type: object
+      properties:
+        message_id:
+          type: ["string", "null"]
+
+    ChatActionResponse:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+
+    SessionClearResponse:
+      type: object
+      required: [ok, session_id]
+      properties:
+        ok:
+          type: boolean
+        session_id:
+          type: string
+
+    WsEventFrame:
+      type: object
+      required: [topic, seq, timestamp, payload]
+      properties:
+        topic:
+          type: string
+          enum: [transcript, response, chat, status, log]
+        seq:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
