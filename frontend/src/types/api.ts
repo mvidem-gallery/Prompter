@@ -91,21 +91,22 @@ export interface StatusInfo {
 }
 
 export interface AppStateResponse {
-  config: AppConfig;
+  session_id: string;
   recording: boolean;
-  generating: boolean;
-  transcript: TranscriptEntry[];
-  chat: ChatMessage[];
-  responses?: ResponseEntry[];
-  logs?: LogEntry[];
+  pipeline_ready: boolean;
+  chat_streaming: boolean;
+  active_chat_message_id?: string | null;
+  config: AppConfig;
+  available_gemini_models: string[];
+  available_gemini_transcriber_models: string[];
   statuses?: Record<string, StatusInfo>;
-  devices?: {
+  transcripts: TranscriptEntry[];
+  responses?: ResponseEntry[];
+  chat_messages: ChatMessage[];
+  logs?: LogEntry[];
+  audio_devices?: {
     inputs: AudioDeviceInfo[];
     loopbacks: AudioDeviceInfo[];
-  };
-  available_models?: {
-    responder?: string[];
-    transcriber?: string[];
   };
 }
 

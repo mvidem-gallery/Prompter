@@ -52,18 +52,21 @@ export const apiClient = {
   },
 
   sendChat(
-    text: string,
+    message: string,
     includeTranscriptContext?: boolean
-  ): Promise<{ ok?: boolean; message_id?: string }> {
-    return requestJson<{ ok?: boolean; message_id?: string }>("/api/chat/send", {
-      method: "POST",
-      body: JSON.stringify({
-        text,
-        ...(includeTranscriptContext !== undefined
-          ? { include_transcript_context: includeTranscriptContext }
-          : {}),
-      }),
-    });
+  ): Promise<{ ok?: boolean; user_message_id?: string; assistant_message_id?: string }> {
+    return requestJson<{ ok?: boolean; user_message_id?: string; assistant_message_id?: string }>(
+      "/api/chat/send",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          message,
+          ...(includeTranscriptContext !== undefined
+            ? { include_transcript_context: includeTranscriptContext }
+            : {}),
+        }),
+      }
+    );
   },
 
   cancelChat(): Promise<{ cancelled?: boolean; ok?: boolean }> {

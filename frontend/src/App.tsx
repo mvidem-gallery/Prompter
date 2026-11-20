@@ -78,21 +78,21 @@ export const App: React.FC = () => {
       const state = await apiClient.getState();
       setConfig(state.config);
       setRecording(Boolean(state.recording));
-      setGenerating(Boolean(state.generating));
-      setTranscript(state.transcript ?? []);
-      setChat(state.chat ?? []);
+      setGenerating(Boolean(state.chat_streaming));
+      setTranscript(state.transcripts ?? []);
+      setChat(state.chat_messages ?? []);
       setLogs(state.logs ?? []);
       setScales({ ...DEFAULT_WIDGET_SCALES, ...(state.config.widget_scales ?? {}) });
       setLayoutRatios({ ...DEFAULT_LAYOUT_RATIOS, ...(state.config.layout_ratios ?? {}) });
-      if (state.devices) {
-        setInputDevices(state.devices.inputs ?? []);
-        setLoopbackDevices(state.devices.loopbacks ?? []);
+      if (state.audio_devices) {
+        setInputDevices(state.audio_devices.inputs ?? []);
+        setLoopbackDevices(state.audio_devices.loopbacks ?? []);
       }
-      if (state.available_models?.responder?.length) {
-        setAvailableResponderModels(state.available_models.responder);
+      if (state.available_gemini_models?.length) {
+        setAvailableResponderModels(state.available_gemini_models);
       }
-      if (state.available_models?.transcriber?.length) {
-        setAvailableTranscriberModels(state.available_models.transcriber);
+      if (state.available_gemini_transcriber_models?.length) {
+        setAvailableTranscriberModels(state.available_gemini_transcriber_models);
       }
       if (state.statuses?.gemini) {
         setStatusBadge(state.statuses.gemini);
