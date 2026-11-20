@@ -341,3 +341,41 @@ tasks:
       - "Update Ecoute references to Prompter in README.md, scripts/run_tests.py, tests/e2e/ (__init__.py and EcouteApp -> PrompterApp), and .agents/tests/e2e/."
       - "Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-028
+    owner: backend
+    status: todo
+    title: "Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/"
+    branch: backend/move-to-src
+    depends_on: []
+    acceptance:
+      - "Move backend/ -> src/backend/ and custom_speech_recognition/ -> src/custom_speech_recognition/."
+      - "Verify all relative path resolutions in src/backend/ (e.g., frontend/dist in src/backend/server/app.py resolving to src/frontend/dist) work with the src/ layout."
+      - "Update tests/backend/ (e.g. tests/backend/__init__.py or test imports) so python -m unittest discover -s tests/backend passes directly from repo root without manual PYTHONPATH."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-029
+    owner: frontend
+    status: todo
+    title: "Move frontend/, ui/, and main.py into src/ and update tests/frontend/"
+    branch: frontend/move-to-src
+    depends_on: []
+    acceptance:
+      - "Move frontend/ -> src/frontend/, ui/ -> src/ui/, and main.py -> src/main.py."
+      - "Ensure src/main.py adds its parent directory (src/) to sys.path at startup so python src/main.py runs cleanly from repo root without manual PYTHONPATH."
+      - "Update tests/frontend/ (path setup and any path assertions for src/main.py and src/frontend/) so python -m unittest discover -s tests/frontend passes directly from repo root."
+      - "Verify npm run build (or npm install && npm run build if needed) succeeds in src/frontend/."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-030
+    owner: architect-ops
+    status: todo
+    title: "Update scripts/run_tests.py, E2E tests, and README.md for src/ layout and verify full suite"
+    branch: architect-ops/move-to-src
+    depends_on: [T-028, T-029]
+    acceptance:
+      - "Update scripts/run_tests.py to compile/test src/ and run frontend build in src/frontend/."
+      - "Update tests/e2e/ and .agents/tests/e2e/ to resolve src/ imports, src/main.py, and src/frontend/dist."
+      - "Update README.md directory structure and run instructions (python src/main.py, src/frontend, src/backend) with zero ecoute/ references."
+      - "Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
