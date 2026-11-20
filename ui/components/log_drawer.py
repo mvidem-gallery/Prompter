@@ -6,7 +6,7 @@ from typing import Callable, Sequence, Tuple
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, LOG_TAG_COLORS, SPACING
+from ui.theme import COLORS, FONTS, LOG_TAG_COLORS, SPACING, clamp_widget_scale, scale_font
 
 LogEntry = Tuple[int, str, str]
 
@@ -29,6 +29,7 @@ class LogDrawer(ctk.CTkFrame):
         self._visible = initially_visible
         self._total_count = 0
         self._error_count = 0
+        self._scale = 1.0
         self.auto_scroll_var = ctk.BooleanVar(value=auto_scroll)
 
         self.grid_columnconfigure(0, weight=1)
@@ -44,12 +45,13 @@ class LogDrawer(ctk.CTkFrame):
         )
         header.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(
+        self.title_label = ctk.CTkLabel(
             header,
             text="Логи процесів у реальному часі",
             font=FONTS["label_bold"],
             anchor="w",
-        ).grid(row=0, column=0, sticky="w")
+        )
+        self.title_label.grid(row=0, column=0, sticky="w")
 
         self.auto_scroll_checkbox = ctk.CTkCheckBox(
             header,
@@ -102,6 +104,23 @@ class LogDrawer(ctk.CTkFrame):
 
         if not self._visible:
             self.grid_remove()
+
+    @property
+    def scale(self) -> float:
+        """Return the current UI scale factor."""
+        return self._scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale log drawer typography and return the clamped scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._scale = clamped
+        self.title_label.configure(font=scale_font(FONTS["label_bold"], clamped))
+        lbl_font = scale_font(FONTS["label"], clamped)
+        self.auto_scroll_checkbox.configure(font=lbl_font)
+        self.copy_button.configure(font=lbl_font)
+        self.clear_button.configure(font=lbl_font)
+        self.textbox.configure(font=scale_font(FONTS["mono"], clamped))
+        return clamped
 
     @property
     def is_visible(self) -> bool:

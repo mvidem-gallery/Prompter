@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
-from typing import Tuple
+import math
+from typing import Any, Tuple
 
 APPEARANCE_MODE = "dark"
 COLOR_THEME = "dark-blue"
+
+WIDGET_SCALE_MIN = 0.75
+WIDGET_SCALE_MAX = 1.60
+DEFAULT_WIDGET_SCALES: dict[str, float] = {
+    "header": 1.0,
+    "toolbar": 1.0,
+    "transcript": 1.0,
+    "chat": 1.0,
+    "composer": 1.0,
+    "logs": 1.0,
+}
 
 WINDOW_TITLE = "Ecoute — AI Assistant & Live Transcript"
 WINDOW_SIZE = "1360x820"
@@ -19,6 +31,7 @@ COLORS = {
     "bg_elevated": "#282A2C",
     "bg_bubble_user": "#282A2C",
     "bg_bubble_assistant": "#1E1F20",
+    "bg_bubble_voice": "#202833",
     "bg_code": "#0D1117",
     "bg_input": "#1E1F20",
     "bg_pill_idle": "#282A2C",
@@ -32,6 +45,7 @@ COLORS = {
     "accent_sparkle": "#A8C7FA",
     "accent_recording": "#F28B82",
     "accent_live": "#81C995",
+    "accent_voice": "#81C995",
     # Text
     "text_primary": "#E3E3E3",
     "text_secondary": "#C4C7C5",
@@ -69,6 +83,7 @@ FONTS = {
     "response": ("Segoe UI", 15),
     "chat_user": ("Segoe UI", 14),
     "chat_assistant": ("Segoe UI", 14),
+    "chat_voice": ("Segoe UI", 14),
     "chat_heading": ("Segoe UI", 15, "bold"),
     "chat_input": ("Segoe UI", 14),
     "chip": ("Segoe UI", 12, "bold"),
@@ -120,3 +135,25 @@ LOG_TAG_COLORS: dict[str, str] = {
 def get_status_style(kind: str) -> Tuple[str, str]:
     """Return (background_hex, foreground_hex) for a status kind, defaulting to 'idle'."""
     return STATUS_STYLES.get(kind, STATUS_STYLES["idle"])
+
+
+def clamp_widget_scale(value: Any, default: float = 1.0) -> float:
+    """Clamp a widget scale factor to [WIDGET_SCALE_MIN, WIDGET_SCALE_MAX]."""
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        numeric = default
+    if math.isnan(numeric) or math.isinf(numeric):
+        numeric = default
+    return max(WIDGET_SCALE_MIN, min(WIDGET_SCALE_MAX, numeric))
+
+
+def scale_font(font: Tuple[Any, ...], scale: float) -> Tuple[Any, ...]:
+    """Return a font tuple with its point size scaled and clamped to >= 8."""
+    clamped = clamp_widget_scale(scale)
+    if len(font) < 2:
+        return font
+    family = font[0]
+    base_size = int(font[1])
+    scaled_size = max(8, int(round(base_size * clamped)))
+    return (family, scaled_size, *font[2:])

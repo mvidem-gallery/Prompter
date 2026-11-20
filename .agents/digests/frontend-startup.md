@@ -4,7 +4,7 @@
 - **Unreviewed Changes:** `0/3` (4th forces `AWAITING_REVIEW`)
 
 ## Assigned Tasks
-- `T-013` [pending] (`frontend/unified-chat-and-scaling`): Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal [waiting on: T-012]
+- `T-013` [ready] (`frontend/unified-chat-and-scaling`): Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal
   - Acceptance: Extend ui/components/chat_pane.py to support voice-recognized message role/badge (e.g. role='voice' with speaker label) alongside user and assistant turns in one unified feed.
   - Acceptance: Add set_scale(scale: float) to HeaderBar, ActionToolbar, TranscriptPane, ChatPane (including FormulaRenderer font/DPI scaling), ChatComposer, and LogDrawer.
   - Acceptance: Create ui/components/scale_popover.py (WidgetScalePopover) with independent sliders/steppers for each main-window widget and a 'Reset 100%' button.

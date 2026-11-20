@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, List, Optional, Tuple
 
-from ui.theme import COLORS
+from ui.theme import COLORS, clamp_widget_scale
 
 
 class SegmentKind(str, Enum):
@@ -192,9 +192,13 @@ class FormulaRenderer:
             raise ValueError("max_cache_size must be non-negative")
 
         self.dpi = dpi
+        self._base_dpi = dpi
         self.scale = scale
         self.inline_font_size = inline_font_size
+        self._base_inline_font_size = inline_font_size
         self.block_font_size = block_font_size
+        self._base_block_font_size = block_font_size
+        self._ui_scale = 1.0
         self.text_color = text_color
         self.max_cache_size = max_cache_size
 
@@ -213,6 +217,20 @@ class FormulaRenderer:
     @property
     def cache_misses(self) -> int:
         return self._cache_misses
+
+    @property
+    def ui_scale(self) -> float:
+        """Return the current UI scale factor applied to formula fonts and DPI."""
+        return self._ui_scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale formula font sizes and DPI for the given UI scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._ui_scale = clamped
+        self.inline_font_size = round(self._base_inline_font_size * clamped, 2)
+        self.block_font_size = round(self._base_block_font_size * clamped, 2)
+        self.dpi = max(72, int(round(self._base_dpi * clamped)))
+        return clamped
 
     def clear_cache(self) -> None:
         """Evict all cached formula renders and reset hit/miss counters."""

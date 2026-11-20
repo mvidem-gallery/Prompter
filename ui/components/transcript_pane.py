@@ -6,7 +6,7 @@ from typing import Callable
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, SPACING
+from ui.theme import COLORS, FONTS, SPACING, clamp_widget_scale, scale_font
 
 
 def filter_transcript_lines(text: str, query: str) -> str:
@@ -41,6 +41,7 @@ class TranscriptPane(ctk.CTkFrame):
         self._last_text: str | None = None
         self._full_text: str = ""
         self._filter_query: str = ""
+        self._scale = 1.0
         self.search_var = ctk.StringVar(value="")
 
         self.grid_columnconfigure(0, weight=1)
@@ -56,13 +57,14 @@ class TranscriptPane(ctk.CTkFrame):
         )
         header.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(
+        self.title_label = ctk.CTkLabel(
             header,
             text=title,
             font=FONTS["section_title"],
             text_color=COLORS["text_primary"],
             anchor="w",
-        ).grid(row=0, column=0, sticky="w")
+        )
+        self.title_label.grid(row=0, column=0, sticky="w")
 
         self.copy_button = ctk.CTkButton(
             header,
@@ -133,6 +135,24 @@ class TranscriptPane(ctk.CTkFrame):
 
         if initial_text:
             self.set_text(initial_text)
+
+    @property
+    def scale(self) -> float:
+        """Return the current UI scale factor."""
+        return self._scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale transcript pane typography and return the clamped scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._scale = clamped
+        self.title_label.configure(font=scale_font(FONTS["section_title"], clamped))
+        self.copy_button.configure(font=scale_font(FONTS["label"], clamped))
+        if self.search_entry is not None:
+            self.search_entry.configure(font=scale_font(FONTS["body"], clamped))
+        if self.clear_filter_button is not None:
+            self.clear_filter_button.configure(font=scale_font(FONTS["label"], clamped))
+        self.textbox.configure(font=scale_font(FONTS["transcript"], clamped))
+        return clamped
 
     def _handle_copy(self) -> None:
         if self._on_copy is not None:
