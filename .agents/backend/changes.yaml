@@ -39,3 +39,8 @@ changes:
     branch: backend/rename-to-prompter
     status: active
     summary: "Non-breaking, non-structural branding rename from Ecoute to Prompter across backend/ (docstrings, logger name, importlib module name, thread names, FastAPI title/description) and tests/backend/test_server.py"
+  - id: CHG-009
+    class: big
+    branch: backend/move-to-src
+    status: active
+    summary: "Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/ sys.path setup for repo-root test discovery"
