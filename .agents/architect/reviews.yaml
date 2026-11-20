@@ -271,3 +271,11 @@ reviews:
     patch_id: 65b0cf249397da0fdd45b8698e4221b4eecd363d
     verdict: reviewed-ok
     summary: "Added ContextFileStore, /api/context/files REST endpoints, /ws context_files_updated events, GET /api/state context_files, and Gemini text/multimodal context injection; 47/47 backend tests pass."
+
+  - change_id: CHG-O-011
+    role: architect-ops
+    branch: architect-ops/chat-file-context-e2e
+    commit_sha: 5efdf0513dc1effa49485051e99f23783e8f94e6
+    patch_id: 5bb35a2089a2fa61f697ecd967c0d49ab299b38f
+    verdict: reviewed-ok
+    summary: "Added E2E test test_chat_file_context_api_and_state; all 5 run_tests.py suites (72 syntax, 47 backend, frontend-build, 58 frontend, 12 e2e) and 15 .agents/tests/e2e tests pass."

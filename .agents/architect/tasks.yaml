@@ -431,7 +431,7 @@ tasks:
 
   - id: T-035
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add E2E test for chat file context API and verify full test suite"
     branch: architect-ops/chat-file-context-e2e
     depends_on: [T-033, T-034]
