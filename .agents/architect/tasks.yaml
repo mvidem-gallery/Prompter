@@ -128,7 +128,7 @@ tasks:
 
   - id: T-011
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add E2E smoke tests for AI chat & formula pipeline and update README.md"
     branch: architect-ops/chat-e2e-and-docs
     depends_on: [T-010]
