@@ -152,7 +152,7 @@ tasks:
 
   - id: T-013
     owner: frontend
-    status: ready
+    status: done
     title: "Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal"
     branch: frontend/unified-chat-and-scaling
     depends_on: [T-012]
@@ -166,7 +166,7 @@ tasks:
 
   - id: T-014
     owner: frontend
-    status: pending
+    status: ready
     title: "Wire ui/app.py to unified single-window chat, live model switching, and per-widget scaling"
     branch: frontend/unified-window-wiring
     depends_on: [T-013]
