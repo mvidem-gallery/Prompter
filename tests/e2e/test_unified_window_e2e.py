@@ -1,0 +1,228 @@
+"""End-to-end smoke tests for unified single-window chat, Gemini model switching, and per-widget scaling.
+
+Covers:
+    1. Unified voice + live AI hint + typed chat flow in ChatPane & collapsible TranscriptPane.
+    2. Expanded Gemini model catalog, runtime model switching, and AppConfig persistence.
+    3. Per-widget scaling controls (WidgetScalePopover), clamping, reset, and AppConfig persistence.
+"""
+
+from __future__ import annotations
+
+import importlib
+import sys
+import tempfile
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from backend.core.config import (
+    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    AppConfig,
+    WIDGET_SCALE_MIN,
+)
+from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_TRANSCRIPT
+from backend.core.logging import LogManager
+from backend.providers.gemini import GeminiResponder
+from backend.session.store import SessionStore
+from tests.e2e.test_chat_formula_e2e import _build_fake_ctk_module, _build_fake_genai_types
+
+
+class UnifiedWindowE2ETests(unittest.TestCase):
+    """E2E tests for unified window, expanded Gemini models, and widget scaling."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._fake_ctk = _build_fake_ctk_module()
+        cls._patcher = patch.dict(sys.modules, {"customtkinter": cls._fake_ctk})
+        cls._patcher.start()
+        cls.components = importlib.import_module("ui.components")
+        cls.app_mod = importlib.import_module("ui.app")
+
+    @classmethod
+    def tearDownClass(cls):
+        for mod_name in list(sys.modules.keys()):
+            if (
+                mod_name in ("ui.app", "ui.components")
+                or mod_name.startswith("ui.components.")
+            ):
+                sys.modules.pop(mod_name, None)
+        cls._patcher.stop()
+
+    def _create_app(self, tmp_dir: str):
+        cfg_path = Path(tmp_dir) / "config.json"
+        bus = EventBus()
+        log_mgr = LogManager(event_bus=bus, emit_to_stdlib=False)
+        store = SessionStore(event_bus=bus)
+        cfg = AppConfig(
+            sessions_dir=str(Path(tmp_dir) / "sessions"),
+            include_transcript_context=True,
+        )
+        cfg.save(cfg_path)
+        root = self._fake_ctk.CTk()
+        app = self.app_mod.EcouteApp(
+            root=root,
+            config=cfg,
+            config_path=cfg_path,
+            event_bus=bus,
+            log_manager=log_mgr,
+            session_store=store,
+            auto_start=False,
+        )
+        return app, bus, log_mgr, store, cfg_path
+
+    @staticmethod
+    def _wait_for_chat_idle(app, timeout: float = 3.0) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            app.process_pending_events()
+            if not app._chat_streaming:
+                return
+            time.sleep(0.01)
+        app.process_pending_events()
+
+    def test_unified_voice_live_hint_and_typed_chat_flow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, bus, log_mgr, _store, _cfg_path = self._create_app(tmp)
+            try:
+                self.assertFalse(hasattr(app, "response_pane"))
+                self.assertTrue(app.transcript_visible)
+
+                # 1. Voice transcript arrives -> appears in TranscriptPane AND unified ChatPane
+                bus.publish(
+                    TOPIC_TRANSCRIPT,
+                    {
+                        "transcript": "Співрозмовник: [Що таке asyncio?]",
+                        "entries": [
+                            {
+                                "speaker": "Співрозмовник",
+                                "text": "Що таке asyncio?",
+                            }
+                        ],
+                    },
+                )
+                # 2. Live AI hint streams via TOPIC_RESPONSE into the same ChatPane
+                bus.publish(
+                    TOPIC_RESPONSE,
+                    {
+                        "text": "asyncio — це бібліотека для ",
+                        "is_final": False,
+                        "model": "gemini-3.5-flash-lite",
+                    },
+                )
+                bus.publish(
+                    TOPIC_RESPONSE,
+                    {
+                        "text": "asyncio — це бібліотека для асинхронного I/O в Python.",
+                        "is_final": True,
+                        "model": "gemini-3.5-flash-lite",
+                    },
+                )
+                app.process_pending_events()
+
+                # 3. Typed chat prompt also renders into the same ChatPane
+                mock_client = MagicMock()
+                mock_client.models.generate_content_stream.return_value = iter(
+                    [types.SimpleNamespace(text="Event loop керує корутинами.")]
+                )
+                app.responder = GeminiResponder(
+                    client=mock_client,
+                    types_module=_build_fake_genai_types(),
+                    models=AVAILABLE_GEMINI_MODELS,
+                    log_manager=log_mgr,
+                )
+                self.assertTrue(app.send_chat_message("Наведи приклад event loop"))
+                self._wait_for_chat_idle(app)
+
+                messages = app.chat_pane.get_messages()
+                roles = [m.role for m in messages]
+                self.assertEqual(roles, ["voice", "assistant", "user", "assistant"])
+                self.assertIn("Що таке asyncio?", messages[0].content)
+                self.assertIn("асинхронного I/O", messages[1].content)
+                self.assertIn("Наведи приклад event loop", messages[2].content)
+                self.assertIn("Event loop керує корутинами.", messages[3].content)
+
+                # 4. Collapsible TranscriptPane toggle
+                self.assertFalse(app.toggle_transcript_pane())
+                self.assertFalse(app.transcript_visible)
+                self.assertTrue(app.toggle_transcript_pane())
+                self.assertTrue(app.transcript_visible)
+            finally:
+                app.on_close()
+
+    def test_expanded_gemini_model_catalog_and_runtime_switching(self):
+        self.assertIn("gemini-2.5-pro", AVAILABLE_GEMINI_MODELS)
+        self.assertIn("gemini-3.5-flash-lite", AVAILABLE_GEMINI_MODELS)
+        self.assertIn("gemini-4-hydrogen", AVAILABLE_GEMINI_MODELS)
+        self.assertIn("gemini-2.5-flash", AVAILABLE_GEMINI_TRANSCRIBER_MODELS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _bus, log_mgr, _store, cfg_path = self._create_app(tmp)
+            try:
+                mock_client = MagicMock()
+                mock_client.models.generate_content_stream.return_value = iter(
+                    [types.SimpleNamespace(text="Відповідь від Gemini 4 Hydrogen.")]
+                )
+                app.responder = GeminiResponder(
+                    client=mock_client,
+                    types_module=_build_fake_genai_types(),
+                    models=AVAILABLE_GEMINI_MODELS,
+                    log_manager=log_mgr,
+                )
+
+                selected = app.set_active_model("gemini-4-hydrogen", persist=True)
+                self.assertEqual(selected, "gemini-4-hydrogen")
+                self.assertEqual(app.config.active_responder_model, "gemini-4-hydrogen")
+                self.assertEqual(app.responder.active_model, "gemini-4-hydrogen")
+                self.assertEqual(app.model_selector.get(), "gemini-4-hydrogen")
+
+                reloaded = AppConfig.load(cfg_path)
+                self.assertEqual(reloaded.active_responder_model, "gemini-4-hydrogen")
+
+                self.assertTrue(app.send_chat_message("Перевір активну модель"))
+                self._wait_for_chat_idle(app)
+
+                call_kwargs = mock_client.models.generate_content_stream.call_args.kwargs
+                self.assertEqual(call_kwargs["model"], "gemini-4-hydrogen")
+            finally:
+                app.on_close()
+
+    def test_per_widget_scaling_popover_and_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _bus, _log_mgr, _store, cfg_path = self._create_app(tmp)
+            try:
+                applied_chat = app.set_widget_scale("chat", 1.35, persist=True)
+                applied_header = app.set_widget_scale("header", 0.50, persist=True)
+
+                self.assertAlmostEqual(applied_chat, 1.35)
+                self.assertAlmostEqual(applied_header, WIDGET_SCALE_MIN)
+                self.assertAlmostEqual(app.chat_pane.scale, 1.35)
+                self.assertAlmostEqual(app.header_bar.scale, WIDGET_SCALE_MIN)
+
+                reloaded = AppConfig.load(cfg_path)
+                self.assertAlmostEqual(reloaded.widget_scales["chat"], 1.35)
+                self.assertAlmostEqual(reloaded.widget_scales["header"], WIDGET_SCALE_MIN)
+
+                popover = app.open_scale_popover()
+                self.assertIsNotNone(popover)
+                self.assertFalse(getattr(popover, "destroyed", False))
+
+                reset_scales = app.reset_widget_scales(persist=True)
+                self.assertEqual(
+                    set(reset_scales.keys()),
+                    {"header", "toolbar", "transcript", "chat", "composer", "logs"},
+                )
+                for val in reset_scales.values():
+                    self.assertAlmostEqual(val, 1.0)
+
+                reloaded_after_reset = AppConfig.load(cfg_path)
+                for val in reloaded_after_reset.widget_scales.values():
+                    self.assertAlmostEqual(val, 1.0)
+            finally:
+                app.on_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

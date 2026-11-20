@@ -76,8 +76,8 @@ def _build_fake_ctk_module() -> types.ModuleType:
             self.destroyed = True
 
     class _Root(_Widget):
-        def __init__(self):
-            super().__init__()
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
             self.clipboard = ""
             self.protocols = {}
             self._after_seq = 0
@@ -147,6 +147,23 @@ def _build_fake_ctk_module() -> types.ModuleType:
         def get(self):
             return self._value
 
+    class _OptionMenu(_Widget):
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
+            self._variable = kwargs.get("variable")
+            values = kwargs.get("values") or []
+            self._value = values[0] if values else ""
+
+        def set(self, value):
+            self._value = value
+            if self._variable is not None:
+                self._variable.set(value)
+
+        def get(self):
+            if self._variable is not None:
+                return self._variable.get()
+            return self._value
+
     class _Toplevel(_Root):
         def resizable(self, _w, _h):
             pass
@@ -157,18 +174,27 @@ def _build_fake_ctk_module() -> types.ModuleType:
         def grab_set(self):
             pass
 
+        def focus_set(self):
+            pass
+
     fake.set_appearance_mode = lambda _mode: None
     fake.set_default_color_theme = lambda _theme: None
     fake.CTk = _Root
     fake.CTkBaseClass = _Widget
     fake.CTkFrame = _Widget
+    fake.CTkScrollableFrame = _Widget
     fake.CTkLabel = _Widget
     fake.CTkButton = _Widget
     fake.CTkCheckBox = _Widget
-    fake.CTkOptionMenu = _Widget
+    fake.CTkSwitch = _Widget
+    fake.CTkEntry = _Widget
+    fake.CTkOptionMenu = _OptionMenu
     fake.CTkSlider = _Slider
     fake.CTkTextbox = _Textbox
     fake.CTkToplevel = _Toplevel
+    fake.CTkImage = lambda light_image=None, dark_image=None, size=None: types.SimpleNamespace(
+        light_image=light_image, dark_image=dark_image, size=size
+    )
     fake.BooleanVar = _Var
     fake.StringVar = _Var
     fake.IntVar = _Var
@@ -344,9 +370,16 @@ class PipelineE2ESmokeTests(unittest.TestCase):
             self.assertGreater(processed, 0)
 
             transcript_ui = app.transcript_pane.textbox.get("0.0", "end")
-            response_ui = app.response_pane.textbox.get("0.0", "end")
             self.assertIn("Розкажіть про GIL у Python.", transcript_ui)
-            self.assertIn("GIL — це глобальне блокування інтерпретатора", response_ui)
+            chat_messages = app.chat_pane.get_messages()
+            self.assertTrue(
+                any(m.role == "voice" and "Розкажіть про GIL у Python." in m.content for m in chat_messages),
+                "Expected voice transcript message in unified ChatPane.",
+            )
+            self.assertIn(
+                "GIL — це глобальне блокування інтерпретатора",
+                app.chat_pane.get_last_assistant_text(),
+            )
 
             snapshot = app.session_store.snapshot()
             self.assertEqual(len(snapshot.transcripts), 1)
