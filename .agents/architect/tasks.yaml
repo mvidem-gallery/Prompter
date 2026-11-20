@@ -356,7 +356,7 @@ tasks:
 
   - id: T-029
     owner: frontend
-    status: ready
+    status: done
     title: "Move frontend/, ui/, and main.py into src/ and update tests/frontend/"
     branch: frontend/move-to-src
     depends_on: []

@@ -223,3 +223,11 @@ reviews:
     patch_id: a6f8cb69fadc80037387aea71708941a70216d23
     verdict: reviewed-ok
     summary: "Moved backend/ and custom_speech_recognition/ into src/ and updated tests/backend/ sys.path setup; 40/40 backend tests pass."
+
+  - change_id: CHG-F-012
+    role: frontend
+    branch: frontend/move-to-src
+    commit_sha: 31d4e0adc8e3a1af064c3108e1ff1a91a0c38d89
+    patch_id: 2de4fdcb523c3d0e0db84d8770e42bfc29febbd9
+    verdict: reviewed-ok
+    summary: "Moved frontend/, ui/, and main.py into src/, added src/ sys.path setup to src/main.py, updated tests/frontend/; npm run build and 56/56 frontend tests pass."
