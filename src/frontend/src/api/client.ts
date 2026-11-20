@@ -1,4 +1,15 @@
-import type { AppConfig, AppStateResponse } from "../types/api";
+import type { AppConfig, AppStateResponse, ContextFileMeta } from "../types/api";
+
+async function parseErrorDetail(response: Response): Promise<string> {
+  let detail = `${response.status} ${response.statusText}`;
+  try {
+    const body = (await response.json()) as { detail?: string; message?: string };
+    detail = body.detail || body.message || detail;
+  } catch {
+    // keep HTTP status text
+  }
+  return detail;
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -10,14 +21,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    let detail = `${response.status} ${response.statusText}`;
-    try {
-      const body = (await response.json()) as { detail?: string; message?: string };
-      detail = body.detail || body.message || detail;
-    } catch {
-      // keep HTTP status text
-    }
-    throw new Error(detail);
+    throw new Error(await parseErrorDetail(response));
   }
 
   return (await response.json()) as T;
@@ -91,6 +95,57 @@ export const apiClient = {
     return requestJson<{ ok?: boolean }>("/api/session/clear", {
       method: "POST",
     });
+  },
+
+  async uploadContextFiles(
+    files: File[]
+  ): Promise<{ ok?: boolean; context_files?: ContextFileMeta[] }> {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("files", file);
+    }
+    const response = await fetch("/api/context/files", {
+      method: "POST",
+      body: formData,
+    });
+    if (!response.ok) {
+      throw new Error(await parseErrorDetail(response));
+    }
+    return (await response.json()) as { ok?: boolean; context_files?: ContextFileMeta[] };
+  },
+
+  toggleContextFile(
+    id: string,
+    enabled: boolean
+  ): Promise<{ ok?: boolean; file?: ContextFileMeta; context_files?: ContextFileMeta[] }> {
+    return requestJson<{
+      ok?: boolean;
+      file?: ContextFileMeta;
+      context_files?: ContextFileMeta[];
+    }>(`/api/context/files/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    });
+  },
+
+  removeContextFile(
+    id: string
+  ): Promise<{ ok?: boolean; context_files?: ContextFileMeta[] }> {
+    return requestJson<{ ok?: boolean; context_files?: ContextFileMeta[] }>(
+      `/api/context/files/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      }
+    );
+  },
+
+  clearContextFiles(): Promise<{ ok?: boolean; context_files?: ContextFileMeta[] }> {
+    return requestJson<{ ok?: boolean; context_files?: ContextFileMeta[] }>(
+      "/api/context/files",
+      {
+        method: "DELETE",
+      }
+    );
   },
 
   async exportSession(format: "md" | "json"): Promise<{ content: string; filename: string }> {

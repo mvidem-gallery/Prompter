@@ -90,6 +90,14 @@ export interface StatusInfo {
   kind: "info" | "ok" | "warn" | "error" | string;
 }
 
+export interface ContextFileMeta {
+  id: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  enabled: boolean;
+}
+
 export interface AppStateResponse {
   session_id: string;
   recording: boolean;
@@ -103,6 +111,7 @@ export interface AppStateResponse {
   transcripts: TranscriptEntry[];
   responses?: ResponseEntry[];
   chat_messages: ChatMessage[];
+  context_files?: ContextFileMeta[];
   logs?: LogEntry[];
   audio_devices?: {
     inputs: AudioDeviceInfo[];

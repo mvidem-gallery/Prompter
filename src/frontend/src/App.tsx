@@ -17,6 +17,7 @@ import {
   type AppConfig,
   type AudioDeviceInfo,
   type ChatMessage,
+  type ContextFileMeta,
   type LayoutRatios,
   type LogEntry,
   type StatusInfo,
@@ -48,6 +49,8 @@ export const App: React.FC = () => {
   const [generating, setGenerating] = useState(false);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [contextFiles, setContextFiles] = useState<ContextFileMeta[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [statusBadge, setStatusBadge] = useState<StatusInfo | undefined>(undefined);
   const [inputDevices, setInputDevices] = useState<AudioDeviceInfo[]>([]);
@@ -82,6 +85,7 @@ export const App: React.FC = () => {
       setGenerating(Boolean(state.chat_streaming));
       setTranscript(state.transcripts ?? []);
       setChat(state.chat_messages ?? []);
+      setContextFiles(state.context_files ?? []);
       setLogs(state.logs ?? []);
       setScales({ ...DEFAULT_WIDGET_SCALES, ...(state.config.widget_scales ?? {}) });
       setLayoutRatios({ ...DEFAULT_LAYOUT_RATIOS, ...(state.config.layout_ratios ?? {}) });
@@ -242,10 +246,16 @@ export const App: React.FC = () => {
       if (kind === "session_cleared") {
         setTranscript([]);
         setChat([]);
+        setContextFiles([]);
         setGenerating(false);
       } else if (kind === "chat_cleared") {
         setChat([]);
         setGenerating(false);
+      } else if (kind === "context_files_updated") {
+        const files = p.context_files as ContextFileMeta[] | undefined;
+        if (Array.isArray(files)) {
+          setContextFiles(files);
+        }
       }
     }
   }, []);
@@ -386,8 +396,67 @@ export const App: React.FC = () => {
       await apiClient.clearSession();
       setTranscript([]);
       setChat([]);
+      setContextFiles([]);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити сесію");
+    }
+  };
+
+  const handleUploadContextFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setUploadingFiles(true);
+    try {
+      const res = await apiClient.uploadContextFiles(files);
+      if (Array.isArray(res.context_files)) {
+        setContextFiles(res.context_files);
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося завантажити файли");
+    } finally {
+      setUploadingFiles(false);
+    }
+  };
+
+  const handleToggleContextFile = async (id: string, enabled: boolean) => {
+    setContextFiles((prev) => prev.map((f) => (f.id === id ? { ...f, enabled } : f)));
+    try {
+      const res = await apiClient.toggleContextFile(id, enabled);
+      if (Array.isArray(res.context_files)) {
+        setContextFiles(res.context_files);
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setContextFiles((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !enabled } : f)));
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося оновити стан файлу");
+    }
+  };
+
+  const handleRemoveContextFile = async (id: string) => {
+    try {
+      const res = await apiClient.removeContextFile(id);
+      if (Array.isArray(res.context_files)) {
+        setContextFiles(res.context_files);
+      } else {
+        setContextFiles((prev) => prev.filter((f) => f.id !== id));
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося видалити файл");
+    }
+  };
+
+  const handleClearContextFiles = async () => {
+    try {
+      const res = await apiClient.clearContextFiles();
+      if (Array.isArray(res.context_files)) {
+        setContextFiles(res.context_files);
+      } else {
+        setContextFiles([]);
+      }
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити файли");
     }
   };
 
@@ -554,6 +623,12 @@ export const App: React.FC = () => {
                 onSend={handleSendChat}
                 onCancel={handleCancelChat}
                 inputRef={composerInputRef}
+                contextFiles={contextFiles}
+                uploadingFiles={uploadingFiles}
+                onUploadFiles={handleUploadContextFiles}
+                onToggleContextFile={handleToggleContextFile}
+                onRemoveContextFile={handleRemoveContextFile}
+                onClearContextFiles={handleClearContextFiles}
               />
             </div>
           </div>
