@@ -4,6 +4,8 @@ openai
 google-genai
 customtkinter
 PyAudioWPatch
+matplotlib
+pillow
 standard-aifc; python_version >= "3.13"
 audioop-lts; python_version >= "3.13"
 --extra-index-url https://download.pytorch.org/whl/cu121

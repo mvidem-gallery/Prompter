@@ -175,6 +175,92 @@ class TestGeminiProviders(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_transcriber("unknown")
 
+    def test_send_chat_message_stream_history_and_transcript_context(self) -> None:
+        client = MagicMock()
+        captured = {}
+
+        def stream_side_effect(model, contents, config):
+            captured["model"] = model
+            captured["contents"] = contents
+            captured["config"] = config
+            return iter([SimpleNamespace(text="Формула: "), SimpleNamespace(text="$E = mc^2$")])
+
+        client.models.generate_content_stream.side_effect = stream_side_effect
+
+        responder = GeminiResponder(
+            models=("m1",),
+            client=client,
+            types_module=_fake_types_module(),
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+
+        history = [
+            {"role": "user", "text": "Привіт"},
+            SimpleNamespace(role="assistant", text="Вітаю! Чим допомогти?"),
+        ]
+        chunks = list(
+            responder.send_chat_message_stream(
+                "Поясни формулу",
+                history=history,
+                transcript_context="Співрозмовник: [Поясни E=mc^2]",
+                system_prompt="Custom chat sys",
+            )
+        )
+
+        self.assertEqual(len(chunks), 3)
+        self.assertFalse(chunks[0].is_final)
+        self.assertTrue(chunks[-1].is_final)
+        self.assertFalse(chunks[-1].cancelled)
+        self.assertEqual(chunks[-1].text, "Формула: $E = mc^2$")
+
+        contents = captured["contents"]
+        self.assertEqual(len(contents), 3)
+        self.assertEqual(contents[0], {"role": "user", "parts": [{"text": "Привіт"}]})
+        self.assertEqual(contents[1], {"role": "model", "parts": [{"text": "Вітаю! Чим допомогти?"}]})
+        self.assertIn("Співрозмовник: [Поясни E=mc^2]", contents[2]["parts"][0]["text"])
+        self.assertIn("Поясни формулу", contents[2]["parts"][0]["text"])
+        self.assertEqual(captured["config"].system_instruction, "Custom chat sys")
+
+    def test_send_chat_message_stream_cancellation_and_validation(self) -> None:
+        client = MagicMock()
+        cancel_event = threading.Event()
+
+        def stream_chunks(model, contents, config):
+            yield SimpleNamespace(text="Частина 1 ")
+            cancel_event.set()
+            yield SimpleNamespace(text="Частина 2 (не має потрапити)")
+
+        client.models.generate_content_stream.side_effect = stream_chunks
+
+        responder = GeminiResponder(
+            models=("m1", "m2"),
+            client=client,
+            types_module=_fake_types_module(),
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+
+        chunks = list(responder.send_chat_message_stream("Питання", cancel_event=cancel_event))
+        self.assertEqual(len(chunks), 2)
+        self.assertFalse(chunks[0].is_final)
+        self.assertTrue(chunks[1].is_final)
+        self.assertTrue(chunks[1].cancelled)
+        self.assertEqual(chunks[1].text, "Частина 1")
+        # Cancellation must not fall back to m2.
+        self.assertEqual(client.models.generate_content_stream.call_count, 1)
+
+        # Pre-cancelled event returns immediately without calling the API.
+        pre_cancelled = threading.Event()
+        pre_cancelled.set()
+        pre_chunks = list(responder.send_chat_message_stream("Питання", cancel_event=pre_cancelled))
+        self.assertEqual(len(pre_chunks), 1)
+        self.assertTrue(pre_chunks[0].is_final)
+        self.assertTrue(pre_chunks[0].cancelled)
+        self.assertEqual(pre_chunks[0].text, "")
+        self.assertEqual(client.models.generate_content_stream.call_count, 1)
+
+        with self.assertRaises(ValueError):
+            list(responder.send_chat_message_stream("   "))
+
 
 if __name__ == "__main__":
     unittest.main()

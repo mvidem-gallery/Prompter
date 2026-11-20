@@ -7,6 +7,7 @@ import time
 from typing import Any, Callable, Iterator, Sequence
 
 from backend.core.config import (
+    DEFAULT_CHAT_SYSTEM_PROMPT,
     DEFAULT_GEMINI_INTERVIEW_PROMPT,
     DEFAULT_GEMINI_TRANSCRIBER_MODEL,
     DEFAULT_INTERVIEW_SYSTEM_PROMPT,
@@ -136,6 +137,7 @@ class GeminiResponder:
         models: Sequence[str] = DEFAULT_RESPONDER_MODELS,
         response_interval: float = 1.0,
         system_prompt: str = DEFAULT_INTERVIEW_SYSTEM_PROMPT,
+        chat_system_prompt: str = DEFAULT_CHAT_SYSTEM_PROMPT,
         log_manager: LogManager | None = None,
         event_bus: EventBus | None = None,
         client: Any = None,
@@ -144,6 +146,7 @@ class GeminiResponder:
         self._log_manager = log_manager
         self._event_bus = event_bus
         self.system_prompt = system_prompt
+        self.chat_system_prompt = chat_system_prompt
 
         if not models:
             raise ValueError("Список моделей Gemini не може бути порожнім.")
@@ -224,6 +227,14 @@ class GeminiResponder:
             thinking_config=_build_thinking_config(self._types, model_name),
         )
 
+    def _build_chat_config(self, model_name: str, system_prompt: str | None = None) -> Any:
+        return self._types.GenerateContentConfig(
+            system_instruction=system_prompt if system_prompt is not None else self.chat_system_prompt,
+            temperature=0.3,
+            max_output_tokens=2048,
+            thinking_config=_build_thinking_config(self._types, model_name),
+        )
+
     def _build_prompt(self, transcript: str) -> str:
         return (
             "Транскрипт співрозмовника (від давніших реплік до найновіших):\n\n"
@@ -231,23 +242,83 @@ class GeminiResponder:
             "Коротка відповідь-підказка:"
         )
 
-    def stream_response(self, transcript: str) -> Iterator[StreamChunk]:
-        """Stream partial and final response chunks, falling back across configured models."""
-        prompt = self._build_prompt(transcript)
+    @staticmethod
+    def _build_chat_contents(
+        message: str,
+        history: Sequence[dict[str, Any] | Any] | None = None,
+        transcript_context: str | None = None,
+    ) -> list[dict[str, Any]]:
+        contents: list[dict[str, Any]] = []
+        if history:
+            for item in history:
+                if isinstance(item, dict):
+                    raw_role = str(item.get("role", "user")).strip().lower()
+                    raw_text = str(item.get("text") or item.get("content") or "").strip()
+                else:
+                    raw_role = str(getattr(item, "role", "user")).strip().lower()
+                    raw_text = str(getattr(item, "text", "") or "").strip()
+                if not raw_text:
+                    continue
+                role = "model" if raw_role in ("assistant", "model") else "user"
+                contents.append({"role": role, "parts": [{"text": raw_text}]})
+
+        clean_message = message.strip()
+        clean_context = (transcript_context or "").strip()
+        if clean_context:
+            user_text = (
+                f"Контекст транскрипту співрозмовника:\n{clean_context}\n\n"
+                f"Запит користувача:\n{clean_message}"
+            )
+        else:
+            user_text = clean_message
+        contents.append({"role": "user", "parts": [{"text": user_text}]})
+        return contents
+
+    def _stream_contents(
+        self,
+        contents: Any,
+        config_builder: Callable[[str], Any],
+        cancel_event: threading.Event | None = None,
+        log_label: str = "Потоковий запит",
+    ) -> Iterator[StreamChunk]:
+        """Stream chunks across fallback models with optional cooperative cancellation."""
+        if cancel_event is not None and cancel_event.is_set():
+            yield StreamChunk(
+                text="",
+                model_name=self.active_model,
+                ttft_seconds=0.0,
+                is_final=True,
+                cancelled=True,
+            )
+            return
+
         last_error: Exception | None = None
 
         for model_name in self.models:
             try:
                 t0 = time.time()
-                emit_log(self._log_manager, "INFO", "Gemini", f"Потоковий запит до {model_name}...")
+                emit_log(self._log_manager, "INFO", "Gemini", f"{log_label} до {model_name}...")
                 parts: list[str] = []
                 first_chunk_time: float | None = None
 
                 for chunk in self.client.models.generate_content_stream(
                     model=model_name,
-                    contents=prompt,
-                    config=self._build_config(model_name),
+                    contents=contents,
+                    config=config_builder(model_name),
                 ):
+                    if cancel_event is not None and cancel_event.is_set():
+                        ttft = first_chunk_time if first_chunk_time is not None else (time.time() - t0)
+                        emit_log(self._log_manager, "INFO", "Gemini", f"Запит до {model_name} скасовано.")
+                        emit_status(self._log_manager, "gemini", f"Готовий ({self.active_model})", "ok")
+                        yield StreamChunk(
+                            text="".join(parts).strip(),
+                            model_name=model_name,
+                            ttft_seconds=ttft,
+                            is_final=True,
+                            cancelled=True,
+                        )
+                        return
+
                     chunk_text = getattr(chunk, "text", None)
                     if chunk_text:
                         if first_chunk_time is None:
@@ -267,6 +338,17 @@ class GeminiResponder:
                                 ttft_seconds=first_chunk_time,
                                 is_final=False,
                             )
+
+                if cancel_event is not None and cancel_event.is_set():
+                    ttft = first_chunk_time if first_chunk_time is not None else (time.time() - t0)
+                    yield StreamChunk(
+                        text="".join(parts).strip(),
+                        model_name=model_name,
+                        ttft_seconds=ttft,
+                        is_final=True,
+                        cancelled=True,
+                    )
+                    return
 
                 full_text = "".join(parts).strip()
                 if full_text:
@@ -293,6 +375,38 @@ class GeminiResponder:
                 raise
 
         raise RuntimeError(f"Усі моделі Gemini тимчасово недоступні: {last_error}")
+
+    def stream_response(self, transcript: str) -> Iterator[StreamChunk]:
+        """Stream partial and final response chunks, falling back across configured models."""
+        prompt = self._build_prompt(transcript)
+        return self._stream_contents(
+            contents=prompt,
+            config_builder=self._build_config,
+            log_label="Потоковий запит",
+        )
+
+    def send_chat_message_stream(
+        self,
+        message: str,
+        history: Sequence[dict[str, Any] | Any] | None = None,
+        transcript_context: str | None = None,
+        cancel_event: threading.Event | None = None,
+        system_prompt: str | None = None,
+    ) -> Iterator[StreamChunk]:
+        """Stream a multi-turn chat response with optional transcript context and cancellation."""
+        if not message or not message.strip():
+            raise ValueError("Повідомлення чату не може бути порожнім.")
+        contents = self._build_chat_contents(
+            message=message,
+            history=history,
+            transcript_context=transcript_context,
+        )
+        return self._stream_contents(
+            contents=contents,
+            config_builder=lambda m: self._build_chat_config(m, system_prompt=system_prompt),
+            cancel_event=cancel_event,
+            log_label="Чат-запит",
+        )
 
     def generate_response(
         self,

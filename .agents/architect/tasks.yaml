@@ -74,7 +74,7 @@ tasks:
 
   - id: T-007
     owner: backend
-    status: ready
+    status: done
     title: "Add multi-turn AI chat, streaming cancellation, transcript context, and matplotlib/pillow deps"
     branch: backend/ai-chat-engine
     depends_on: []
@@ -88,7 +88,7 @@ tasks:
 
   - id: T-008
     owner: frontend
-    status: ready
+    status: done
     title: "Modernize ui/theme.py for Gemini-style dark UI and build ui/rendering/formula_renderer.py"
     branch: frontend/theme-and-formula-renderer
     depends_on: []
@@ -101,7 +101,7 @@ tasks:
 
   - id: T-009
     owner: frontend
-    status: pending
+    status: ready
     title: "Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components"
     branch: frontend/gemini-chat-components
     depends_on: [T-008]

@@ -22,7 +22,14 @@ class ThemeTests(unittest.TestCase):
     def test_colors_are_valid_hex_or_transparent(self):
         expected_keys = {
             "bg_transparent",
+            "bg_app",
+            "bg_surface",
+            "bg_elevated",
+            "bg_bubble_user",
+            "bg_code",
             "bg_pill_idle",
+            "border_subtle",
+            "accent_gemini",
             "text_primary",
             "text_secondary",
             "text_muted",
@@ -53,12 +60,39 @@ class ThemeTests(unittest.TestCase):
             )
 
     def test_fonts_and_spacing_tokens(self):
-        for font_key in ("title", "subtitle", "section_title", "pill", "transcript", "response", "mono"):
+        for font_key in (
+            "title",
+            "subtitle",
+            "section_title",
+            "pill",
+            "transcript",
+            "response",
+            "chat_user",
+            "chat_assistant",
+            "chat_input",
+            "chip",
+            "code",
+            "mono",
+        ):
             self.assertIn(font_key, theme.FONTS)
             self.assertIsInstance(theme.FONTS[font_key], tuple)
             self.assertGreaterEqual(len(theme.FONTS[font_key]), 2)
 
-        for spacing_key in ("xs", "sm", "md", "lg", "xl", "xxl", "corner_radius", "pill_radius"):
+        for spacing_key in (
+            "xs",
+            "sm",
+            "md",
+            "lg",
+            "xl",
+            "xxl",
+            "corner_radius",
+            "pill_radius",
+            "card_radius",
+            "bubble_radius",
+            "composer_radius",
+            "chip_radius",
+            "code_radius",
+        ):
             self.assertIn(spacing_key, theme.SPACING)
             self.assertIsInstance(theme.SPACING[spacing_key], int)
             self.assertGreater(theme.SPACING[spacing_key], 0)

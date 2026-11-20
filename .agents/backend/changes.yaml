@@ -9,3 +9,8 @@ changes:
     branch: backend/cleanup-legacy
     status: active
     summary: "Remove deprecated root legacy modules (AppLogger, AudioRecorder, AudioTranscriber, TranscriberModels, GeminiResponder) and unused tiny.en.pt; request Architect update to .antigravity/trio.yaml"
+  - id: CHG-003
+    class: big
+    branch: backend/ai-chat-engine
+    status: active
+    summary: "Add multi-turn AI chat streaming, cancellation, transcript context, chat session persistence/export, and matplotlib/pillow deps"

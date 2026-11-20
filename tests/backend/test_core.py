@@ -10,7 +10,17 @@ import unittest
 from unittest.mock import patch
 
 from backend.core.config import AppConfig, load_api_key
-from backend.core.events import EventBus, TOPIC_ALL, TOPIC_LOG, TOPIC_STATUS
+from backend.core.events import (
+    EventBus,
+    TOPIC_ALL,
+    TOPIC_CHAT,
+    TOPIC_LOG,
+    TOPIC_STATUS,
+    emit_chat_chunk,
+    emit_chat_cleared,
+    emit_chat_error,
+    emit_chat_message,
+)
 from backend.core.logging import LogManager
 
 
@@ -140,6 +150,52 @@ class TestAppConfig(unittest.TestCase):
                     load_api_key("OPENAI_API_KEY", "OPENAI_API_KEY", search_dirs=[Path(empty_tmp)]),
                     "from-env",
                 )
+
+    def test_chat_config_fields_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "chat_config.json"
+            cfg = AppConfig(
+                include_transcript_context=False,
+                chat_system_prompt="Custom chat prompt",
+                max_chat_history=12,
+            )
+            cfg.save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertFalse(loaded.include_transcript_context)
+            self.assertEqual(loaded.chat_system_prompt, "Custom chat prompt")
+            self.assertEqual(loaded.max_chat_history, 12)
+
+
+class TestChatEvents(unittest.TestCase):
+    def test_chat_event_helpers_publish_and_handle_none_bus(self) -> None:
+        self.assertIsNone(emit_chat_message(None, "user", "hi"))
+        self.assertIsNone(emit_chat_chunk(None, "hello", "m1"))
+        self.assertIsNone(emit_chat_error(None, "boom"))
+        self.assertIsNone(emit_chat_cleared(None))
+
+        bus = EventBus()
+        events = []
+        bus.subscribe(TOPIC_CHAT, events.append)
+
+        emit_chat_message(bus, "user", "Що таке GIL?", message_id="msg-1")
+        emit_chat_chunk(bus, "GIL це", "m1", ttft_seconds=0.2, is_final=False, message_id="msg-2")
+        emit_chat_chunk(
+            bus,
+            "GIL це блокування",
+            "m1",
+            ttft_seconds=0.2,
+            is_final=True,
+            cancelled=False,
+            message_id="msg-2",
+            elapsed_seconds=0.8,
+        )
+        emit_chat_error(bus, "timeout", message_id="msg-3")
+        emit_chat_cleared(bus)
+
+        self.assertEqual(len(events), 5)
+        self.assertEqual([e.payload["type"] for e in events], ["message", "chunk", "chunk", "error", "cleared"])
+        self.assertEqual(events[0].payload["role"], "user")
+        self.assertEqual(events[2].payload["elapsed_seconds"], 0.8)
 
 
 if __name__ == "__main__":

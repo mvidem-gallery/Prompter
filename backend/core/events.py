@@ -14,6 +14,7 @@ TOPIC_STATUS = "status"
 TOPIC_TRANSCRIPT = "transcript"
 TOPIC_RESPONSE = "response"
 TOPIC_SESSION = "session"
+TOPIC_CHAT = "chat"
 
 
 @dataclass(frozen=True)
@@ -85,3 +86,77 @@ class EventBus:
                 self._subscribers.clear()
             else:
                 self._subscribers.pop(topic, None)
+
+
+def emit_chat_chunk(
+    event_bus: EventBus | None,
+    text: str,
+    model_name: str,
+    ttft_seconds: float = 0.0,
+    is_final: bool = False,
+    cancelled: bool = False,
+    message_id: str | None = None,
+    elapsed_seconds: float | None = None,
+) -> AppEvent | None:
+    """Publish a streaming chat response chunk event on TOPIC_CHAT."""
+    if event_bus is None:
+        return None
+    payload: dict[str, Any] = {
+        "type": "chunk",
+        "role": "assistant",
+        "text": text,
+        "model_name": model_name,
+        "ttft_seconds": ttft_seconds,
+        "is_final": is_final,
+        "cancelled": cancelled,
+    }
+    if message_id is not None:
+        payload["message_id"] = message_id
+    if elapsed_seconds is not None:
+        payload["elapsed_seconds"] = elapsed_seconds
+    return event_bus.publish(TOPIC_CHAT, payload)
+
+
+def emit_chat_message(
+    event_bus: EventBus | None,
+    role: str,
+    text: str,
+    model_name: str = "",
+    message_id: str | None = None,
+) -> AppEvent | None:
+    """Publish a complete chat message event (e.g. user turn) on TOPIC_CHAT."""
+    if event_bus is None:
+        return None
+    payload: dict[str, Any] = {
+        "type": "message",
+        "role": role,
+        "text": text,
+        "model_name": model_name,
+    }
+    if message_id is not None:
+        payload["message_id"] = message_id
+    return event_bus.publish(TOPIC_CHAT, payload)
+
+
+def emit_chat_error(
+    event_bus: EventBus | None,
+    error: str,
+    message_id: str | None = None,
+) -> AppEvent | None:
+    """Publish a chat generation error event on TOPIC_CHAT."""
+    if event_bus is None:
+        return None
+    payload: dict[str, Any] = {
+        "type": "error",
+        "error": error,
+    }
+    if message_id is not None:
+        payload["message_id"] = message_id
+    return event_bus.publish(TOPIC_CHAT, payload)
+
+
+def emit_chat_cleared(event_bus: EventBus | None) -> AppEvent | None:
+    """Publish a chat-cleared event on TOPIC_CHAT."""
+    if event_bus is None:
+        return None
+    return event_bus.publish(TOPIC_CHAT, {"type": "cleared"})
