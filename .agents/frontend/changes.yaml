@@ -34,3 +34,8 @@ changes:
     branch: frontend/unified-window-wiring
     status: active
     summary: "Wire ui/app.py to unified single-window chat, TranscriptPane toggle, live model switching, and per-widget scaling"
+  - id: CHG-F-008
+    class: big
+    branch: frontend/formula-fix-and-drag-splitters
+    status: active
+    summary: "Add human-readable LaTeX normalization/Unicode fallback, cursor drag splitters with layout_ratios persistence, and hide LogDrawer by default"

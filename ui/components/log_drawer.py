@@ -122,6 +122,12 @@ class LogDrawer(ctk.CTkFrame):
         self.textbox.configure(font=scale_font(FONTS["mono"], clamped))
         return clamped
 
+    def set_height(self, height: float) -> int:
+        """Resize the log drawer textbox height."""
+        textbox_height = max(48, int(round(height)))
+        self.textbox.configure(height=textbox_height)
+        return textbox_height
+
     @property
     def is_visible(self) -> bool:
         """Return whether the log drawer is currently expanded."""

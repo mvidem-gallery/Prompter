@@ -31,6 +31,11 @@ from ui.components.settings_modal import (
     SettingsData,
     SettingsModal,
 )
+from ui.components.splitter import (
+    SplitterHandle,
+    compute_horizontal_ratio,
+    compute_vertical_size,
+)
 from ui.components.toolbar import (
     ActionToolbar,
     format_interval_label,
@@ -53,10 +58,13 @@ __all__ = [
     "ResponsePane",
     "SettingsData",
     "SettingsModal",
+    "SplitterHandle",
     "StatusSpec",
     "TranscriptPane",
     "WIDGET_SCALE_LABELS",
     "WidgetScalePopover",
+    "compute_horizontal_ratio",
+    "compute_vertical_size",
     "filter_transcript_lines",
     "format_audio_activity",
     "format_composer_button_state",

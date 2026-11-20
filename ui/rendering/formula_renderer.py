@@ -60,12 +60,285 @@ _SEGMENT_PATTERN = re.compile(
 )
 
 
+_SUPERSCRIPT_MAP = str.maketrans("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ")
+_SUBSCRIPT_MAP = str.maketrans("0123456789+-=()aeox", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓ")
+_SUPERSCRIPT_CHARS = set("0123456789+-=()ni")
+_SUBSCRIPT_CHARS = set("0123456789+-=()aeox")
+
+_LATEX_SYMBOL_REPLACEMENTS: Tuple[Tuple[str, str], ...] = (
+    (r"\\implies\b", "⇒"),
+    (r"\\iff\b", "⇔"),
+    (r"\\Rightarrow\b", "⇒"),
+    (r"\\Leftrightarrow\b", "⇔"),
+    (r"\\Leftarrow\b", "⇐"),
+    (r"\\rightarrow\b", "→"),
+    (r"\\to\b", "→"),
+    (r"\\leftarrow\b", "←"),
+    (r"\\gets\b", "←"),
+    (r"\\leftrightarrow\b", "↔"),
+    (r"\\mapsto\b", "↦"),
+    (r"\\leq\b|\\le\b", "≤"),
+    (r"\\geq\b|\\ge\b", "≥"),
+    (r"\\neq\b|\\ne\b", "≠"),
+    (r"\\approx\b", "≈"),
+    (r"\\equiv\b", "≡"),
+    (r"\\sim\b", "∼"),
+    (r"\\times\b", "×"),
+    (r"\\div\b", "÷"),
+    (r"\\cdotp\b|\\cdot\b", "·"),
+    (r"\\pm\b", "±"),
+    (r"\\mp\b", "∓"),
+    (r"\\infty\b", "∞"),
+    (r"\\partial\b", "∂"),
+    (r"\\nabla\b", "∇"),
+    (r"\\sum\b", "∑"),
+    (r"\\prod\b", "∏"),
+    (r"\\int\b", "∫"),
+    (r"\\forall\b", "∀"),
+    (r"\\exists\b", "∃"),
+    (r"\\notin\b", "∉"),
+    (r"\\in\b", "∈"),
+    (r"\\subseteq\b", "⊆"),
+    (r"\\subset\b", "⊂"),
+    (r"\\cup\b", "∪"),
+    (r"\\cap\b", "∩"),
+    (r"\\emptyset\b|\\varnothing\b", "∅"),
+    (r"\\land\b|\\wedge\b", "∧"),
+    (r"\\lor\b|\\vee\b", "∨"),
+    (r"\\lnot\b|\\neg\b", "¬"),
+    (r"\\therefore\b", "∴"),
+    (r"\\because\b", "∵"),
+    (r"\\degree\b", "°"),
+    (r"\\ldots\b|\\cdots\b|\\dots\b", "…"),
+    # Greek lowercase
+    (r"\\alpha\b", "α"),
+    (r"\\beta\b", "β"),
+    (r"\\gamma\b", "γ"),
+    (r"\\delta\b", "δ"),
+    (r"\\varepsilon\b|\\epsilon\b", "ε"),
+    (r"\\zeta\b", "ζ"),
+    (r"\\eta\b", "η"),
+    (r"\\vartheta\b|\\theta\b", "θ"),
+    (r"\\iota\b", "ι"),
+    (r"\\kappa\b", "κ"),
+    (r"\\lambda\b", "λ"),
+    (r"\\mu\b", "μ"),
+    (r"\\nu\b", "ν"),
+    (r"\\xi\b", "ξ"),
+    (r"\\pi\b", "π"),
+    (r"\\rho\b", "ρ"),
+    (r"\\sigma\b", "σ"),
+    (r"\\tau\b", "τ"),
+    (r"\\upsilon\b", "υ"),
+    (r"\\varphi\b|\\phi\b", "φ"),
+    (r"\\chi\b", "χ"),
+    (r"\\psi\b", "ψ"),
+    (r"\\omega\b", "ω"),
+    # Greek uppercase
+    (r"\\Gamma\b", "Γ"),
+    (r"\\Delta\b", "Δ"),
+    (r"\\Theta\b", "Θ"),
+    (r"\\Lambda\b", "Λ"),
+    (r"\\Xi\b", "Ξ"),
+    (r"\\Pi\b", "Π"),
+    (r"\\Sigma\b", "Σ"),
+    (r"\\Phi\b", "Φ"),
+    (r"\\Psi\b", "Ψ"),
+    (r"\\Omega\b", "Ω"),
+)
+
+_MATHBB_MAP = {
+    "R": "ℝ",
+    "N": "ℕ",
+    "Z": "ℤ",
+    "Q": "ℚ",
+    "C": "ℂ",
+}
+
+
+def normalize_latex(latex: str) -> str:
+    """Normalize common LaTeX macros into forms supported by matplotlib.mathtext."""
+    text = latex.strip()
+    if not text:
+        return ""
+
+    # Strip display/text style hints unsupported by mathtext
+    text = re.sub(r"\\(?:displaystyle|textstyle)\b\s*", "", text)
+
+    # Text/font wrapper macros -> mathtext equivalents
+    text = re.sub(r"\\(?:text|textrm|operatorname)\s*\{", r"\\mathrm{", text)
+    text = re.sub(r"\\textbf\s*\{", r"\\mathbf{", text)
+    text = re.sub(r"\\textit\s*\{", r"\\mathit{", text)
+    text = re.sub(r"\\texttt\s*\{", r"\\mathtt{", text)
+
+    # Fraction variants -> \frac
+    text = re.sub(r"\\[dt]frac\b", r"\\frac", text)
+
+    # Arrows, logic, relations, punctuation
+    text = re.sub(r"\\implies\b", r"\\Rightarrow", text)
+    text = re.sub(r"\\iff\b", r"\\Leftrightarrow", text)
+    text = re.sub(r"\\to\b", r"\\rightarrow", text)
+    text = re.sub(r"\\gets\b", r"\\leftarrow", text)
+    text = re.sub(r"\\land\b", r"\\wedge", text)
+    text = re.sub(r"\\lor\b", r"\\vee", text)
+    text = re.sub(r"\\lnot\b", r"\\neg", text)
+    text = re.sub(r"\\le\b", r"\\leq", text)
+    text = re.sub(r"\\ge\b", r"\\geq", text)
+    text = re.sub(r"\\ne\b", r"\\neq", text)
+    text = re.sub(r"\\cdotp\b", r"\\cdot", text)
+    text = re.sub(r"\\dots\b", r"\\ldots", text)
+    return text
+
+
+def _wrap_frac_part(part: str) -> str:
+    stripped = part.strip()
+    if not stripped:
+        return ""
+    if any(ch in stripped for ch in (" ", "+", "-", "*", "/")):
+        return f"({stripped})"
+    return stripped
+
+
+def _replace_braced_command(text: str, cmd_pattern: str, replacer) -> str:
+    """Replace `\\cmd{...}` with balanced-brace extraction."""
+    pattern = re.compile(cmd_pattern + r"\s*\{")
+    while True:
+        match = pattern.search(text)
+        if not match:
+            break
+        start = match.start()
+        brace_start = match.end() - 1
+        depth = 0
+        end = -1
+        for idx in range(brace_start, len(text)):
+            ch = text[idx]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = idx
+                    break
+        if end == -1:
+            break
+        inner = text[brace_start + 1 : end]
+        text = text[:start] + replacer(inner) + text[end + 1 :]
+    return text
+
+
+def _replace_fracs(text: str) -> str:
+    """Convert `\\frac{a}{b}` / `\\dfrac{a}{b}` / `\\tfrac{a}{b}` into readable fractions."""
+    pattern = re.compile(r"\\(?:d|t)?frac\s*\{")
+    while True:
+        match = pattern.search(text)
+        if not match:
+            break
+        start = match.start()
+        idx = match.end() - 1
+        parts: List[str] = []
+        valid = True
+        for _ in range(2):
+            while idx < len(text) and text[idx].isspace():
+                idx += 1
+            if idx >= len(text) or text[idx] != "{":
+                valid = False
+                break
+            depth = 0
+            end = -1
+            for j in range(idx, len(text)):
+                if text[j] == "{":
+                    depth += 1
+                elif text[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end = j
+                        break
+            if end == -1:
+                valid = False
+                break
+            parts.append(text[idx + 1 : end])
+            idx = end + 1
+        if not valid:
+            break
+        num = _wrap_frac_part(parts[0])
+        den = _wrap_frac_part(parts[1])
+        text = text[:start] + f"{num}/{den}" + text[idx:]
+    return text
+
+
 def format_fallback(latex: str, display_mode: bool = False) -> str:
-    """Format a LaTeX expression for readable plain-text fallback."""
-    cleaned = latex.strip()
-    if display_mode:
-        return f"$$ {cleaned} $$"
-    return f"${cleaned}$"
+    """Convert a LaTeX expression into human-readable Unicode text for fallback display."""
+    _ = display_mode  # Reserved for caller compatibility
+    text = latex.strip()
+    if not text:
+        return ""
+
+    # Strip display/sizing wrappers
+    text = re.sub(r"\\(?:displaystyle|textstyle)\b\s*", "", text)
+    text = re.sub(r"\\(?:left|right)\s*\.", "", text)
+    text = re.sub(r"\\(?:left|right)\s*", "", text)
+
+    # Unwrap text/font commands
+    for cmd in (
+        r"\\text",
+        r"\\textrm",
+        r"\\textbf",
+        r"\\textit",
+        r"\\texttt",
+        r"\\mathrm",
+        r"\\mathbf",
+        r"\\mathit",
+        r"\\mathtt",
+        r"\\operatorname",
+    ):
+        text = _replace_braced_command(text, cmd, lambda inner: inner)
+
+    # Blackboard bold sets like \mathbb{R}
+    text = _replace_braced_command(
+        text,
+        r"\\mathbb",
+        lambda inner: _MATHBB_MAP.get(inner.strip(), inner.strip()),
+    )
+
+    # Fractions and roots
+    text = _replace_fracs(text)
+    text = _replace_braced_command(
+        text,
+        r"\\sqrt",
+        lambda inner: f"√({inner.strip()})" if len(inner.strip()) > 1 else f"√{inner.strip()}",
+    )
+
+    # Replace LaTeX symbols and Greek letters
+    for pattern, symbol in _LATEX_SYMBOL_REPLACEMENTS:
+        text = re.sub(pattern, symbol, text)
+
+    # Spacing commands
+    text = re.sub(r"\\!", "", text)
+    text = re.sub(r"\\(?:,|;|:|quad|qquad|\s)", " ", text)
+
+    # Escaped punctuation
+    for esc, plain in ((r"\{", "{"), (r"\}", "}"), (r"\%", "%"), (r"\$", "$"), (r"\_", "_")):
+        text = text.replace(esc, plain)
+
+    # Unicode superscripts / subscripts for braced or single-char tokens
+    def _sub_sup(match: re.Match[str]) -> str:
+        kind = match.group(1)
+        body = match.group(2)
+        if kind == "^":
+            if all(ch in _SUPERSCRIPT_CHARS for ch in body):
+                return body.translate(_SUPERSCRIPT_MAP)
+            return f"^{body}" if len(body) == 1 else f"^({body})"
+        if all(ch in _SUBSCRIPT_CHARS for ch in body):
+            return body.translate(_SUBSCRIPT_MAP)
+        return f"_{body}" if len(body) == 1 else f"_({body})"
+
+    text = re.sub(r"(\^|_)\{([^{}]+)\}", _sub_sup, text)
+    text = re.sub(r"(\^|_)([A-Za-z0-9])", _sub_sup, text)
+
+    # Clean remaining braces and collapse extra whitespace
+    text = text.replace("{", "").replace("}", "")
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
 
 
 def _append_prose(segments: List[ContentSegment], text: str) -> None:
@@ -320,7 +593,8 @@ class FormulaRenderer:
         buf = io.BytesIO()
         try:
             prop = FontProperties(size=font_size)
-            expr = f"${cleaned_latex}$"
+            normalized_latex = normalize_latex(cleaned_latex)
+            expr = f"${normalized_latex}$"
             mathtext.math_to_image(
                 expr,
                 buf,

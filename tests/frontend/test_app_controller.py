@@ -625,3 +625,45 @@ class AppControllerTests(unittest.TestCase):
             saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["gemini_responder_models"][0], app.config.gemini_responder_models[0])
             app.on_close()
+
+    def test_log_drawer_hidden_by_default_at_startup_and_toggles_with_splitter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            self.assertFalse(app.log_drawer.is_visible)
+            self.assertFalse(app.log_drawer.visible)
+            self.assertFalse(app.log_splitter.visible)
+
+            app.toggle_logs()
+            self.assertTrue(app.log_drawer.is_visible)
+            self.assertTrue(app.log_drawer.visible)
+            self.assertTrue(app.log_splitter.visible)
+
+            app.toggle_logs()
+            self.assertFalse(app.log_drawer.is_visible)
+            self.assertFalse(app.log_drawer.visible)
+            self.assertFalse(app.log_splitter.visible)
+            app.on_close()
+
+    def test_splitter_drag_updates_and_persists_layout_ratios(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            app.workspace.winfo_width = lambda: 1000
+
+            app._on_workspace_drag_start()
+            app._on_workspace_drag(120)
+            self.assertAlmostEqual(app.config.layout_ratios["transcript_ratio"], 0.50, places=3)
+
+            app._on_composer_drag_start()
+            app._on_composer_drag(-40)  # dragging up grows composer
+            self.assertAlmostEqual(app.config.layout_ratios["composer_height"], 160.0)
+
+            app._on_log_drag_start()
+            app._on_log_drag(-30)  # dragging up grows log drawer
+            self.assertAlmostEqual(app.config.layout_ratios["log_height"], 180.0)
+
+            app._on_splitter_drag_end()
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertAlmostEqual(saved["layout_ratios"]["transcript_ratio"], 0.50, places=3)
+            self.assertAlmostEqual(saved["layout_ratios"]["composer_height"], 160.0)
+            self.assertAlmostEqual(saved["layout_ratios"]["log_height"], 180.0)
+            app.on_close()
