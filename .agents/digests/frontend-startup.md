@@ -4,11 +4,7 @@
 - **Unreviewed Changes:** `0/3` (4th forces `AWAITING_REVIEW`)
 
 ## Assigned Tasks
-- `T-031` [ready] (`frontend/move-main-to-root`): Move src/main.py back to repo root main.py and update tests/frontend/
-  - Acceptance: Move src/main.py -> main.py at repo root.
-  - Acceptance: Ensure main.py adds Path(__file__).resolve().parent / 'src' to sys.path at startup (before importing backend.*) so python main.py runs cleanly from repo root.
-  - Acceptance: Update tests/frontend/ (including test_react_and_main.py) to reference root main.py instead of src/main.py and verify python -m unittest discover -s tests/frontend passes.
-  - Acceptance: Register as Medium or Big in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW.
+- None
 
 ## Flagged Changes (Fix Required)
 - None
