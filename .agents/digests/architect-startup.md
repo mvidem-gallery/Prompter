@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/rename-to-prompter` (active)
+- **Prompt Integration Branch:** `prompt/move-code-to-src` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-027` (`architect-ops`, **ready**): Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite
+- None
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-027`: Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite
+- None
 
 ## Review SLA Queue (Backend)
 - None
