@@ -135,3 +135,11 @@ reviews:
     patch_id: 35ab5b7b35cb93c965e02285cd8a0681bbf11450
     verdict: reviewed-ok
     summary: "Added human-readable LaTeX macro normalization & Unicode fallback, SplitterHandle drag splitters with layout_ratios persistence, and LogDrawer hidden by default at startup."
+
+  - change_id: CHG-O-005
+    role: architect-ops
+    branch: architect-ops/formula-and-splitter-e2e
+    commit_sha: 1637b0432672e1d4734862f6cc0d90f254bc009b
+    patch_id: d68f5d65f6591df8858e90be31afa4d0d8c51701
+    verdict: reviewed-ok
+    summary: "Added E2E tests for human-readable \\text{} formula normalization/fallback, drag splitters with layout_ratios persistence, and default-hidden LogDrawer; updated README.md and verified all test suites pass."
