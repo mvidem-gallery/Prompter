@@ -5,7 +5,7 @@
 
 ## Last Sub-Run Exit Signals
 - `backend`: **AWAITING_REVIEW** (task `T-007`) — Completed T-007 on backend/ai-chat-engine: added matplotlib and pillow to requirements.txt, TOPIC_CHAT and chat event helpers in backend/core/events.py, chat config settings in backend/core/config.py, multi-turn send_chat_message_stream with transcript context and threading.Event cancellation in backend/providers/{base,gemini}.py, ChatMessage/add_chat_message/clear_chat in backend/session/store.py, Markdown/Text/JSON chat export in backend/session/exporter.py, and 5 new backend unit tests (25/25 backend tests and full scripts/run_tests.py passing). Registered as CHG-003 (big) in .agents/backend/changes.yaml.
-- `frontend`: **AWAITING_REVIEW** (task `T-008`) — Modernized ui/theme.py with Gemini-inspired dark UI tokens and built ui/rendering/formula_renderer.py with segmentation, LRU caching, high-DPI rendering, plain-text fallback, and unit tests.
+- `frontend`: **AWAITING_REVIEW** (task `T-009`) — Completed T-009 (CHG-F-004): built Gemini-style ChatPane and ChatComposer, upgraded HeaderBar (audio activity indicator), ActionToolbar, TranscriptPane (search/filter), and SettingsModal/SettingsData (chat/context settings), kept ResponsePane compatible, and verified all 53 syntax, 20 backend, 30 frontend, and 3 e2e tests pass.
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
