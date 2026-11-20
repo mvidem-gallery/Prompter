@@ -14,11 +14,11 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
 ## 🏗️ Architecture
 
-Prompter is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`backend/`), the React + TypeScript + KaTeX desktop UI (`frontend/` + `main.py` via `pywebview`), and developer tooling (`scripts/`):
+Prompter is structured around a modular separation under `src/` between audio/transcription/AI services + FastAPI/WebSocket bridge (`src/backend/`), the React + TypeScript + KaTeX desktop UI (`src/frontend/` + `src/main.py` via `pywebview`), and developer tooling (`scripts/`):
 
 - **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
-- **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `frontend/dist/` serving
-- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`frontend/`) hosted in a native `pywebview` window (`main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
+- **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`src/backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `src/frontend/dist/` serving
+- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`src/frontend/`) hosted in a native `pywebview` window (`src/main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
 - **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
 - **Tests:** Python `unittest` (compatible with `pytest`) + TypeScript/Vite build check (`tsc -b && vite build`)
 
@@ -39,40 +39,42 @@ Prompter is structured around a modular separation between audio/transcription/A
 
 ```text
 prompter/
-├── main.py                      # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
-├── backend/                     # Core audio, transcription, AI, session & server services
-│   ├── core/
-│   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
-│   │   ├── events.py            # Thread-safe EventBus & AppState / StatusStore
-│   │   └── logging.py           # Structured logger emitting to EventBus
-│   ├── audio/
-│   │   ├── devices.py           # Loopback & microphone device discovery
-│   │   ├── recorder.py          # PyAudioWPatch recorder
-│   │   └── transcriber.py       # Phrase segmentation, energy gating, queue worker
-│   ├── providers/
-│   │   ├── base.py              # TranscriberProvider & ResponderProvider protocols
-│   │   ├── whisper_local.py     # Local faster-whisper transcription provider
-│   │   ├── gemini.py            # Gemini transcription, streaming responder & chat
-│   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
-│   ├── session/
-│   │   ├── store.py             # Transcript, Q&A & AI chat history store
-│   │   └── exporter.py          # Markdown / plain-text / JSON session export
-│   └── server/
-│       ├── app.py               # FastAPI REST endpoints & static frontend/dist serving
-│       ├── schemas.py           # Pydantic request/response schemas
-│       └── ws.py                # WebSocketHub broadcasting EventBus events
-├── frontend/                    # React + TypeScript + Tailwind + Vite + KaTeX UI
-│   ├── package.json             # Frontend dependencies & build scripts
-│   ├── vite.config.ts           # Vite config & dev proxy to FastAPI
-│   ├── src/                     # React components, hooks, REST/WS client & types
-│   └── dist/                    # Production static bundle served by FastAPI
-├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
+├── src/
+│   ├── main.py                      # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
+│   ├── backend/                     # Core audio, transcription, AI, session & server services
+│   │   ├── core/
+│   │   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
+│   │   │   ├── events.py            # Thread-safe EventBus & AppState / StatusStore
+│   │   │   └── logging.py           # Structured logger emitting to EventBus
+│   │   ├── audio/
+│   │   │   ├── devices.py           # Loopback & microphone device discovery
+│   │   │   ├── recorder.py          # PyAudioWPatch recorder
+│   │   │   └── transcriber.py       # Phrase segmentation, energy gating, queue worker
+│   │   ├── providers/
+│   │   │   ├── base.py              # TranscriberProvider & ResponderProvider protocols
+│   │   │   ├── whisper_local.py     # Local faster-whisper transcription provider
+│   │   │   ├── gemini.py            # Gemini transcription, streaming responder & chat
+│   │   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
+│   │   ├── session/
+│   │   │   ├── store.py             # Transcript, Q&A & AI chat history store
+│   │   │   └── exporter.py          # Markdown / plain-text / JSON session export
+│   │   └── server/
+│   │       ├── app.py               # FastAPI REST endpoints & static src/frontend/dist serving
+│   │       ├── schemas.py           # Pydantic request/response schemas
+│   │       └── ws.py                # WebSocketHub broadcasting EventBus events
+│   ├── frontend/                    # React + TypeScript + Tailwind + Vite + KaTeX UI
+│   │   ├── package.json             # Frontend dependencies & build scripts
+│   │   ├── vite.config.ts           # Vite config & dev proxy to FastAPI
+│   │   ├── src/                     # React components, hooks, REST/WS client & types
+│   │   └── dist/                    # Production static bundle served by FastAPI
+│   ├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
+│   └── custom_speech_recognition/   # Speech recognition audio helpers
 ├── scripts/
-│   └── run_tests.py             # Unified syntax check, frontend build & unittest runner
+│   └── run_tests.py                 # Unified syntax check, frontend build & unittest runner
 ├── tests/
-│   ├── backend/                 # Backend & FastAPI server unit tests
-│   ├── frontend/                # Main entrypoint, React scaffold & legacy UI tests
-│   └── e2e/                     # End-to-end FastAPI, WebSocket, chat & launch smoke tests
+│   ├── backend/                     # Backend & FastAPI server unit tests
+│   ├── frontend/                    # Main entrypoint, React scaffold & legacy UI tests
+│   └── e2e/                         # End-to-end FastAPI, WebSocket, chat & launch smoke tests
 └── requirements.txt
 ```
 
@@ -101,8 +103,8 @@ choco install ffmpeg
 1. Clone the repository and enter the directory:
 
    ```powershell
-   git clone https://github.com/SevaSk/ecoute
-   cd ecoute
+   git clone https://github.com/SevaSk/prompter
+   cd prompter
    ```
 
 2. Create and activate a virtual environment (recommended):
@@ -118,10 +120,10 @@ choco install ffmpeg
    pip install -r requirements.txt
    ```
 
-4. Install frontend dependencies and build the production React bundle (`frontend/dist/`):
+4. Install frontend dependencies and build the production React bundle (`src/frontend/dist/`):
 
    ```powershell
-   Push-Location frontend
+   Push-Location src/frontend
    npm ci
    npm run build
    Pop-Location
@@ -140,26 +142,26 @@ choco install ffmpeg
 Start the desktop application (FastAPI + React UI inside a native `pywebview` window):
 
 ```powershell
-python main.py
+python src/main.py
 ```
 
 To enable cloud API mode (`--api` / `--gemini`):
 
 ```powershell
-python main.py --api
+python src/main.py --api
 ```
 
 Optional launch flags:
 
 ```powershell
 # Bind the local FastAPI server to an explicit port
-python main.py --port 8765
+python src/main.py --port 8765
 
 # Launch the legacy CustomTkinter desktop UI instead of pywebview
-python main.py --legacy-tk
+python src/main.py --legacy-tk
 ```
 
-For frontend UI development with hot-module reload, run `npm run dev` inside `frontend/` alongside the FastAPI backend.
+For frontend UI development with hot-module reload, run `npm run dev` inside `src/frontend/` alongside the FastAPI backend.
 
 ---
 
