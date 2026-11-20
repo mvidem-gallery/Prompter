@@ -418,7 +418,7 @@ tasks:
 
   - id: T-034
     owner: frontend
-    status: ready
+    status: done
     title: "Add file attachment button, drag-and-drop, and context file chips in ChatComposer and App"
     branch: frontend/chat-file-context
     depends_on: []
