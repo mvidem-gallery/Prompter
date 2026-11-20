@@ -71,3 +71,11 @@ reviews:
     patch_id: b2b9a66c427ea69ca585018b574f015727b26184
     verdict: reviewed-ok
     summary: "Clean Gemini-style ChatPane, ChatComposer, and upgraded HeaderBar/ActionToolbar/TranscriptPane/SettingsModal decoupled from backend, with 30 frontend tests passing."
+
+  - change_id: CHG-F-005
+    role: frontend
+    branch: frontend/chat-app-wiring
+    commit_sha: ab2b7f1e00aec599e11a4059d6e1f2f09c48a13f
+    patch_id: 3fdcf5d06be13c18e7b4e623935672840e3f1ee5
+    verdict: reviewed-ok
+    summary: "Cleanly wired EcouteApp to ChatPane, ChatComposer, FormulaRenderer, TOPIC_CHAT streaming/cancellation/regeneration, and instrument controls; 61 tests and 53 syntax checks pass."
