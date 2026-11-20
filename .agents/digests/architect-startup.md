@@ -4,8 +4,8 @@
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
 
 ## Last Sub-Run Exit Signals
-- `backend`: _no exit.json_
-- `frontend`: **AWAITING_REVIEW** (task `T-004`) — Implemented ui/app.py (EcouteApp) bridging EventBus, AppConfig, audio recorders/transcriber, providers, and SessionStore/exporter with ui/components/*, replaced main.py with a thin entrypoint, added controller/integration tests in tests/frontend/test_app_controller.py (18 frontend + 20 backend tests passing), and registered CHG-F-002 as Big.
+- `backend`: **AWAITING_REVIEW** (task `T-007`) — Completed T-007 on backend/ai-chat-engine: added matplotlib and pillow to requirements.txt, TOPIC_CHAT and chat event helpers in backend/core/events.py, chat config settings in backend/core/config.py, multi-turn send_chat_message_stream with transcript context and threading.Event cancellation in backend/providers/{base,gemini}.py, ChatMessage/add_chat_message/clear_chat in backend/session/store.py, Markdown/Text/JSON chat export in backend/session/exporter.py, and 5 new backend unit tests (25/25 backend tests and full scripts/run_tests.py passing). Registered as CHG-003 (big) in .agents/backend/changes.yaml.
+- `frontend`: **AWAITING_REVIEW** (task `T-008`) — Modernized ui/theme.py with Gemini-inspired dark UI tokens and built ui/rendering/formula_renderer.py with segmentation, LRU caching, high-DPI rendering, plain-text fallback, and unit tests.
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
