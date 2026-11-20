@@ -1,6 +1,6 @@
-# 🎧 Ecoute
+# 🎧 Prompter
 
-Ecoute is a live transcription and AI response assistant for Windows that captures both your microphone input (**You**) and system speaker output (**Speaker**) in real time.
+Prompter is a live transcription and AI response assistant for Windows that captures both your microphone input (**You**) and system speaker output (**Speaker**) in real time.
 
 ## Sponsored By: Recall.ai - Meeting Transcription API
 
@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
 ## 🏗️ Architecture
 
-Ecoute is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`backend/`), the React + TypeScript + KaTeX desktop UI (`frontend/` + `main.py` via `pywebview`), and developer tooling (`scripts/`):
+Prompter is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`backend/`), the React + TypeScript + KaTeX desktop UI (`frontend/` + `main.py` via `pywebview`), and developer tooling (`scripts/`):
 
 - **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
 - **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `frontend/dist/` serving
@@ -38,7 +38,7 @@ Ecoute is structured around a modular separation between audio/transcription/AI 
 ### Folder Structure
 
 ```text
-ecoute/
+prompter/
 ├── main.py                      # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
 ├── backend/                     # Core audio, transcription, AI, session & server services
 │   ├── core/
@@ -135,7 +135,7 @@ choco install ffmpeg
    GEMINI_API_KEY = "your-gemini-api-key"
    ```
 
-### 🎬 Running Ecoute
+### 🎬 Running Prompter
 
 Start the desktop application (FastAPI + React UI inside a native `pywebview` window):
 
@@ -188,7 +188,7 @@ python scripts/run_tests.py --fail-on-missing
 
 ## ⚠️ Limitations
 
-- **Default Mic and Speaker:** Unless configured otherwise, Ecoute listens to the system default microphone and speaker output devices.
+- **Default Mic and Speaker:** Unless configured otherwise, Prompter listens to the system default microphone and speaker output devices.
 - **Local Whisper Model:** Local transcription prioritizes low latency/resource usage; cloud API mode (`--api`) provides higher accuracy and broader language support.
 
 ## 📖 License
@@ -197,4 +197,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🤝 Contributing
 
-Contributions are welcome! Feel free to open issues or submit pull requests to improve Ecoute.
+Contributions are welcome! Feel free to open issues or submit pull requests to improve Prompter.

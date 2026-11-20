@@ -3,7 +3,7 @@
 Covers:
     User chat input -> transcript context -> mocked GeminiResponder stream
     with inline/block LaTeX formulas & code blocks -> FormulaRenderer & ChatPane
-    -> SessionStore & exporter (Markdown/JSON) -> EcouteApp UI controller.
+    -> SessionStore & exporter (Markdown/JSON) -> PrompterApp UI controller.
 """
 
 from __future__ import annotations
@@ -274,7 +274,7 @@ class ChatFormulaPipelineE2ETests(unittest.TestCase):
             include_transcript_context=True,
         )
         root = self._fake_ctk.CTk()
-        app = self.app_mod.EcouteApp(
+        app = self.app_mod.PrompterApp(
             root=root,
             config=cfg,
             config_path=Path(tmp_dir) / "config.json",
@@ -335,7 +335,7 @@ class ChatFormulaPipelineE2ETests(unittest.TestCase):
                 log_manager=log_mgr,
             )
 
-            # 3. Submit user chat prompt through EcouteApp controller
+            # 3. Submit user chat prompt through PrompterApp controller
             submitted = app.send_chat_message("Поясни детально з формулами")
             self.assertTrue(submitted)
             self._wait_for_chat_idle(app)
