@@ -42,7 +42,7 @@ def detect_latest_codegen_sha(root):
             "--author=codegen-bot@trio.local",
             "--format=%H",
             "--",
-            "packages/api-client",
+            ".agents/packages/api-client",
         ],
         capture_output=True,
         text=True,
@@ -373,7 +373,7 @@ def main():
     # 3. Frontend Startup Digest
     fe_lines = [
         "# Frontend Startup Digest",
-        f"- **approved_contract_sha:** `{approved_sha}` (sync `/packages/api-client/` to this SHA)",
+        f"- **approved_contract_sha:** `{approved_sha}` (sync `.agents/packages/api-client/` to this SHA)",
         f"- **latest_codegen_sha:** `{latest_codegen_sha}`",
         f"- **Unreviewed Changes:** `{len(fe_unrev)}/3` (4th forces `AWAITING_REVIEW`)",
         "",

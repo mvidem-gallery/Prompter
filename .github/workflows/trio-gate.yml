@@ -53,13 +53,13 @@ jobs:
               print("Skipping E2E: commands.e2e_test is not configured.")
               raise SystemExit(0)
           has_tests = False
-          if os.path.isdir("tests/e2e"):
-              for _, _, files in os.walk("tests/e2e"):
+          if os.path.isdir(".agents/tests/e2e"):
+              for _, _, files in os.walk(".agents/tests/e2e"):
                   if any(not f.startswith(".") and f.lower() != "readme.md" for f in files):
                       has_tests = True
                       break
           if not has_tests:
-              print("Skipping E2E: tests/e2e/ contains no test files yet.")
+              print("Skipping E2E: .agents/tests/e2e/ contains no test files yet.")
               raise SystemExit(0)
           print(f"Running e2e_test (Big change): {cmd}")
           subprocess.run(cmd, shell=True, check=True)

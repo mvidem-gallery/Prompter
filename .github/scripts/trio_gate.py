@@ -8,10 +8,10 @@ import yaml
 
 BASE_OWNERSHIP = {
     "architect-bot@trio.local": [".agents/architect/**"],
-    "architect-ops-bot@trio.local": [".agents/architect-ops/**", "infra/**", "tests/e2e/**", ".env.example", ".github/**"],
-    "backend-bot@trio.local": [".agents/backend/**", "contracts/openapi.yaml"],
-    "frontend-bot@trio.local": [".agents/frontend/**", "tests/contract/frontend/**"],
-    "codegen-bot@trio.local": ["packages/api-client/**", "contracts/CHANGELOG.md", ".agents/digests/**"],
+    "architect-ops-bot@trio.local": [".agents/architect-ops/**", ".agents/infra/**", ".agents/tests/e2e/**", ".env.example", ".github/**"],
+    "backend-bot@trio.local": [".agents/backend/**", ".agents/contracts/openapi.yaml"],
+    "frontend-bot@trio.local": [".agents/frontend/**", ".agents/tests/contract/frontend/**"],
+    "codegen-bot@trio.local": [".agents/packages/api-client/**", ".agents/contracts/CHANGELOG.md", ".agents/digests/**"],
 }
 
 BOT_SIGNERS = set(BASE_OWNERSHIP.keys())
@@ -88,7 +88,7 @@ def is_test_file(fpath):
     )
 
 
-def is_sensitive_path(fpath, extra_patterns, contract_path="contracts/openapi.yaml"):
+def is_sensitive_path(fpath, extra_patterns, contract_path=".agents/contracts/openapi.yaml"):
     low = fpath.replace("\\", "/").lower()
     base = os.path.basename(low)
     if low == contract_path.replace("\\", "/").lower():
@@ -108,7 +108,7 @@ def verify_commits_and_ownership(base_ref, cfg):
 
     signers = set()
     ownership_cfg = cfg.get("ownership", {})
-    contract_path = (cfg.get("contract_path") or "contracts/openapi.yaml").replace("\\", "/")
+    contract_path = (cfg.get("contract_path") or ".agents/contracts/openapi.yaml").replace("\\", "/")
     ssh_keygen = shutil.which("ssh-keygen")
     for sha in shas:
         git_cmd = ["git", "-c", "gpg.ssh.allowedSignersFile=.github/allowed_signers"]
@@ -142,7 +142,7 @@ def verify_commits_and_ownership(base_ref, cfg):
 
 def compute_patch_id(base_ref):
     diff_proc = subprocess.Popen(
-        ["git", "diff", f"{base_ref}...HEAD", "--", ".", ":!contracts/CHANGELOG.md", ":!packages/api-client/*"],
+        ["git", "diff", f"{base_ref}...HEAD", "--", ".", ":!.agents/contracts/CHANGELOG.md", ":!.agents/packages/api-client/*"],
         stdout=subprocess.PIPE, text=True
     )
     pid_proc = subprocess.Popen(
@@ -195,7 +195,7 @@ def check_classification_and_big_gate(base_ref, cfg, signers):
     max_lines = int(classify_cfg.get("max_net_lines", 250))
     max_files = int(classify_cfg.get("max_files", 8))
     extra_sensitive = classify_cfg.get("sensitive_paths", [])
-    contract_path = (cfg.get("contract_path") or "contracts/openapi.yaml").replace("\\", "/")
+    contract_path = (cfg.get("contract_path") or ".agents/contracts/openapi.yaml").replace("\\", "/")
 
     changed_files = [f for f in run(["git", "diff", "--name-only", f"{base_ref}...HEAD"]).splitlines() if f]
     numstat = run(["git", "diff", "--numstat", f"{base_ref}...HEAD"]).splitlines()

@@ -31,7 +31,7 @@ jobs:
           python - << 'EOF'
           import os, subprocess, yaml
           cfg = yaml.safe_load(open(".antigravity/trio.yaml")) or {}
-          contract_path = (cfg.get("contract_path") or "contracts/openapi.yaml").replace("\\", "/")
+          contract_path = (cfg.get("contract_path") or ".agents/contracts/openapi.yaml").replace("\\", "/")
           codegen = cfg.get("commands", {}).get("codegen")
           has_prev = subprocess.run(["git", "rev-parse", "--verify", "HEAD~1"], capture_output=True).returncode == 0
           if has_prev:
@@ -42,7 +42,7 @@ jobs:
               subprocess.run(codegen, shell=True, check=True)
 
           git_log = subprocess.run(
-              ["git", "log", "-n", "50", "--pretty=format:- %ad %h %s", "--date=short", "--", "contracts/"],
+              ["git", "log", "-n", "50", "--pretty=format:- %ad %h %s", "--date=short", "--", ".agents/contracts/"],
               capture_output=True, text=True
           ).stdout.strip()
           sections = []
@@ -57,8 +57,8 @@ jobs:
               ]
               if big_entries:
                   sections.append("## Registered Big Backend Changes\n" + "\n".join(big_entries))
-          os.makedirs("contracts", exist_ok=True)
-          with open("contracts/CHANGELOG.md", "w", encoding="utf-8", newline="\n") as f:
+          os.makedirs(".agents/contracts", exist_ok=True)
+          with open(".agents/contracts/CHANGELOG.md", "w", encoding="utf-8", newline="\n") as f:
               f.write(("\n\n".join(sections) + "\n") if sections else "")
           EOF
           python .github/scripts/compile_digests.py .
@@ -76,7 +76,7 @@ jobs:
           TRIO_CODEGEN_SSH_KEY: ${{ secrets.TRIO_CODEGEN_SSH_KEY }}
           HAS_KEY: ${{ secrets.TRIO_CODEGEN_SSH_KEY != '' }}
         run: |
-          if [ -z "$(git status --porcelain packages/api-client contracts/CHANGELOG.md .agents/digests)" ]; then
+          if [ -z "$(git status --porcelain .agents/packages/api-client .agents/contracts/CHANGELOG.md .agents/digests)" ]; then
             exit 0
           fi
           mkdir -p ~/.ssh
@@ -87,6 +87,6 @@ jobs:
           git config gpg.format ssh
           git config user.signingkey ~/.ssh/codegen_key
           git config commit.gpgsign true
-          git add packages/api-client contracts/CHANGELOG.md .agents/digests
+          git add .agents/packages/api-client .agents/contracts/CHANGELOG.md .agents/digests
           git commit -m "chore(codegen): update api-client, changelog, and digests"
           git push origin HEAD:main
