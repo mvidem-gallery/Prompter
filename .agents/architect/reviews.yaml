@@ -167,3 +167,19 @@ reviews:
     patch_id: db142ee740b79e722427b853cc682399b4bdc77e
     verdict: reviewed-ok
     summary: "Updated scripts/run_tests.py with frontend-build check, added React+FastAPI+WebSocket+pywebview E2E tests, updated README.md, and verified all 5 suites pass."
+
+  - change_id: CHG-007
+    role: backend
+    branch: backend/server-reliability-fixes
+    commit_sha: 904dc015d50964b87a4ddbf87a0faafa562c48ea
+    patch_id: f06cb07ae1eec200bda8ca523e77b153cc8aefba
+    verdict: reviewed-ok
+    summary: "Forwarded TOPIC_SESSION over /ws, added start_recording() rollback and worker thread join on stop_recording(), logged active-recording audio config warnings, emitted response_id on live TOPIC_RESPONSE events; 40/40 backend tests pass."
+
+  - change_id: CHG-F-010
+    role: frontend
+    branch: frontend/ux-and-sync-improvements
+    commit_sha: cf9cbc759a54e8f8e0b42cf70d7aee66ec464c07
+    patch_id: 388b49e1389303a495bb061920be1c618163403a
+    verdict: reviewed-ok
+    summary: "Added WS reconnect state sync, 100ms streaming Markdown throttle, transcript search match count & smart auto-scroll lock, desktop keyboard shortcuts, and fixed COR-O-001 in main.py; Vite build and 56/56 frontend tests pass."

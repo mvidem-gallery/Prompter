@@ -272,7 +272,7 @@ tasks:
 
   - id: T-022
     owner: backend
-    status: ready
+    status: done
     title: "Harden WebSocket session forwarding, recording startup rollback, and live-response IDs"
     branch: backend/server-reliability-fixes
     depends_on: []
@@ -285,7 +285,7 @@ tasks:
 
   - id: T-023
     owner: frontend
-    status: ready
+    status: done
     title: "Add WS reconnect state sync, streaming Markdown throttle, transcript search, smart auto-scroll, and keyboard shortcuts"
     branch: frontend/ux-and-sync-improvements
     depends_on: []
@@ -299,7 +299,7 @@ tasks:
 
   - id: T-024
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Verify E2E and full test suite for app reliability and UX improvements"
     branch: architect-ops/app-improvements-e2e
     depends_on: [T-022, T-023]
