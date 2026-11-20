@@ -16,7 +16,12 @@ import customtkinter as ctk
 from backend.audio.devices import list_loopback_devices
 from backend.audio.recorder import DefaultMicRecorder, DefaultSpeakerRecorder
 from backend.audio.transcriber import AudioTranscriber, MIC_SPEAKER_LABEL
-from backend.core.config import AppConfig, DEFAULT_RESPONDER_MODELS
+from backend.core.config import (
+    AppConfig,
+    DEFAULT_RESPONDER_MODELS,
+    LAYOUT_RATIO_BOUNDS,
+    clamp_layout_ratio,
+)
 from backend.core.events import (
     AppEvent,
     EventBus,
@@ -45,8 +50,11 @@ from ui.components import (
     QuickActionChip,
     SettingsData,
     SettingsModal,
+    SplitterHandle,
     TranscriptPane,
     WidgetScalePopover,
+    compute_horizontal_ratio,
+    compute_vertical_size,
 )
 from ui.rendering import FormulaRenderer
 from ui.theme import (
@@ -116,6 +124,9 @@ class EcouteApp:
         self._active_chat_message_id: str | None = None
         self._active_live_response_id: str | None = None
         self.transcript_visible: bool = True
+        self._drag_start_ratio: float = 0.0
+        self._drag_start_composer_height: float = 0.0
+        self._drag_start_log_height: float = 0.0
 
         self._subscribe_events()
         self._build_ui()
@@ -147,6 +158,7 @@ class EcouteApp:
         self.root.grid_rowconfigure(1, weight=0)
         self.root.grid_rowconfigure(2, weight=1)
         self.root.grid_rowconfigure(3, weight=0)
+        self.root.grid_rowconfigure(4, weight=0)
 
         self.header_bar = HeaderBar(
             self.root,
@@ -192,8 +204,9 @@ class EcouteApp:
             padx=SPACING["xxl"],
             pady=(0, SPACING["lg"]),
         )
-        self.workspace.grid_columnconfigure(0, weight=4)
-        self.workspace.grid_columnconfigure(1, weight=6)
+        self.workspace.grid_columnconfigure(0, weight=380)
+        self.workspace.grid_columnconfigure(1, weight=0)
+        self.workspace.grid_columnconfigure(2, weight=620)
         self.workspace.grid_rowconfigure(0, weight=1)
 
         self.transcript_pane = TranscriptPane(
@@ -201,14 +214,24 @@ class EcouteApp:
             on_copy=self._copy_text_to_clipboard,
             on_filter_change=self.on_transcript_filter_change,
         )
-        self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["sm"]))
+        self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["xs"]))
+
+        self.workspace_splitter = SplitterHandle(
+            self.workspace,
+            orientation="horizontal",
+            on_drag_start=self._on_workspace_drag_start,
+            on_drag=self._on_workspace_drag,
+            on_drag_end=self._on_splitter_drag_end,
+        )
+        self.workspace_splitter.grid(row=0, column=1, sticky="ns", padx=SPACING["xs"])
 
         self.right_panel = ctk.CTkFrame(self.workspace, fg_color="transparent")
-        self.right_panel.grid(row=0, column=1, sticky="nsew", padx=(SPACING["sm"], 0))
+        self.right_panel.grid(row=0, column=2, sticky="nsew", padx=(SPACING["xs"], 0))
         self.right_panel.grid_columnconfigure(0, weight=1)
         self.right_panel.grid_rowconfigure(0, weight=0)
         self.right_panel.grid_rowconfigure(1, weight=1)
         self.right_panel.grid_rowconfigure(2, weight=0)
+        self.right_panel.grid_rowconfigure(3, weight=0)
 
         controls_bar = ctk.CTkFrame(self.right_panel, fg_color="transparent")
         controls_bar.grid(row=0, column=0, sticky="ew", pady=(0, SPACING["xs"]))
@@ -272,7 +295,16 @@ class EcouteApp:
             on_regenerate=self.regenerate_chat_response,
             on_new_chat=self.new_chat,
         )
-        self.chat_pane.grid(row=1, column=0, sticky="nsew", pady=(0, SPACING["sm"]))
+        self.chat_pane.grid(row=1, column=0, sticky="nsew", pady=(0, SPACING["xs"]))
+
+        self.composer_splitter = SplitterHandle(
+            self.right_panel,
+            orientation="vertical",
+            on_drag_start=self._on_composer_drag_start,
+            on_drag=self._on_composer_drag,
+            on_drag_end=self._on_splitter_drag_end,
+        )
+        self.composer_splitter.grid(row=2, column=0, sticky="ew", pady=SPACING["xs"])
 
         self.chat_composer = ChatComposer(
             self.right_panel,
@@ -282,7 +314,23 @@ class EcouteApp:
             on_quick_action=self.on_quick_action,
             on_context_toggle=self.on_chat_context_toggle,
         )
-        self.chat_composer.grid(row=2, column=0, sticky="ew")
+        self.chat_composer.grid(row=3, column=0, sticky="ew")
+
+        self.log_splitter = SplitterHandle(
+            self.root,
+            orientation="vertical",
+            on_drag_start=self._on_log_drag_start,
+            on_drag=self._on_log_drag,
+            on_drag_end=self._on_splitter_drag_end,
+        )
+        self.log_splitter.grid(
+            row=3,
+            column=0,
+            sticky="ew",
+            padx=SPACING["xxl"],
+            pady=(0, SPACING["xs"]),
+        )
+        self.log_splitter.grid_remove()
 
         self.log_drawer = LogDrawer(
             self.root,
@@ -291,12 +339,14 @@ class EcouteApp:
             initially_visible=False,
         )
         self.log_drawer.grid(
-            row=3,
+            row=4,
             column=0,
             sticky="ew",
             padx=SPACING["xxl"],
             pady=(0, SPACING["xl"]),
         )
+        self.log_drawer.grid_remove()
+        self.apply_layout_ratios()
         self._apply_initial_widget_scales()
 
     def _initialize_pipeline(self) -> None:
@@ -513,21 +563,100 @@ class EcouteApp:
                 )
             self._active_live_response_id = None
 
+    def apply_layout_ratios(self) -> None:
+        """Apply persisted layout_ratios from AppConfig to workspace panes, composer, and log drawer."""
+        ratios = getattr(self.config, "layout_ratios", {}) or {}
+        transcript_ratio = clamp_layout_ratio("transcript_ratio", ratios.get("transcript_ratio", 0.38))
+        composer_height = clamp_layout_ratio("composer_height", ratios.get("composer_height", 120.0))
+        log_height = clamp_layout_ratio("log_height", ratios.get("log_height", 150.0))
+
+        if self.transcript_visible:
+            left_weight = max(1, int(round(transcript_ratio * 1000)))
+            right_weight = max(1, int(round((1.0 - transcript_ratio) * 1000)))
+            self.workspace.grid_columnconfigure(0, weight=left_weight)
+            self.workspace.grid_columnconfigure(1, weight=0)
+            self.workspace.grid_columnconfigure(2, weight=right_weight)
+        self.chat_composer.set_height(composer_height)
+        self.log_drawer.set_height(log_height)
+
+    def _on_workspace_drag_start(self) -> None:
+        ratios = getattr(self.config, "layout_ratios", {}) or {}
+        self._drag_start_ratio = clamp_layout_ratio(
+            "transcript_ratio", ratios.get("transcript_ratio", 0.38)
+        )
+
+    def _on_workspace_drag(self, delta_px: int) -> None:
+        if not self.transcript_visible:
+            return
+        raw_width = self.workspace.winfo_width() if hasattr(self.workspace, "winfo_width") else 1000
+        total_width = max(1, int(raw_width or 1000))
+        min_r, max_r = LAYOUT_RATIO_BOUNDS["transcript_ratio"]
+        new_ratio = compute_horizontal_ratio(
+            self._drag_start_ratio,
+            delta_px,
+            total_width,
+            min_ratio=min_r,
+            max_ratio=max_r,
+        )
+        self.config.layout_ratios["transcript_ratio"] = round(new_ratio, 4)
+        self.apply_layout_ratios()
+
+    def _on_composer_drag_start(self) -> None:
+        ratios = getattr(self.config, "layout_ratios", {}) or {}
+        self._drag_start_composer_height = clamp_layout_ratio(
+            "composer_height", ratios.get("composer_height", 120.0)
+        )
+
+    def _on_composer_drag(self, delta_px: int) -> None:
+        min_h, max_h = LAYOUT_RATIO_BOUNDS["composer_height"]
+        new_height = compute_vertical_size(
+            self._drag_start_composer_height,
+            delta_px,
+            min_size=min_h,
+            max_size=max_h,
+            invert=True,
+        )
+        self.config.layout_ratios["composer_height"] = round(new_height, 1)
+        self.chat_composer.set_height(new_height)
+
+    def _on_log_drag_start(self) -> None:
+        ratios = getattr(self.config, "layout_ratios", {}) or {}
+        self._drag_start_log_height = clamp_layout_ratio(
+            "log_height", ratios.get("log_height", 150.0)
+        )
+
+    def _on_log_drag(self, delta_px: int) -> None:
+        min_h, max_h = LAYOUT_RATIO_BOUNDS["log_height"]
+        new_height = compute_vertical_size(
+            self._drag_start_log_height,
+            delta_px,
+            min_size=min_h,
+            max_size=max_h,
+            invert=True,
+        )
+        self.config.layout_ratios["log_height"] = round(new_height, 1)
+        self.log_drawer.set_height(new_height)
+
+    def _on_splitter_drag_end(self) -> None:
+        self.config.save(self.config_path)
+
     def toggle_transcript_pane(self, visible: bool | None = None) -> bool:
         """Show or collapse the side TranscriptPane for pure single-window chat mode."""
         target = (not self.transcript_visible) if visible is None else bool(visible)
         self.transcript_visible = target
         if target:
-            self.workspace.grid_columnconfigure(0, weight=4)
-            self.workspace.grid_columnconfigure(1, weight=6)
-            self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["sm"]))
-            self.right_panel.grid(row=0, column=1, sticky="nsew", padx=(SPACING["sm"], 0))
+            self.apply_layout_ratios()
+            self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["xs"]))
+            self.workspace_splitter.grid(row=0, column=1, sticky="ns", padx=SPACING["xs"])
+            self.right_panel.grid(row=0, column=2, sticky="nsew", padx=(SPACING["xs"], 0))
             self.transcript_toggle_button.configure(text="◧ Сховати транскрипт")
         else:
             self.transcript_pane.grid_remove()
+            self.workspace_splitter.grid_remove()
             self.workspace.grid_columnconfigure(0, weight=0)
-            self.workspace.grid_columnconfigure(1, weight=1)
-            self.right_panel.grid(row=0, column=1, sticky="nsew", padx=0)
+            self.workspace.grid_columnconfigure(1, weight=0)
+            self.workspace.grid_columnconfigure(2, weight=1)
+            self.right_panel.grid(row=0, column=2, sticky="nsew", padx=0)
             self.transcript_toggle_button.configure(text="◧ Показати транскрипт")
         return self.transcript_visible
 
@@ -958,6 +1087,10 @@ class EcouteApp:
 
     def toggle_logs(self) -> None:
         visible = self.log_drawer.toggle()
+        if visible:
+            self.log_splitter.grid()
+        else:
+            self.log_splitter.grid_remove()
         self.toolbar.update_logs_button(
             visible=visible,
             total_count=self.log_drawer.total_count,

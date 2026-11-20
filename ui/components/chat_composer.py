@@ -210,6 +210,12 @@ class ChatComposer(ctk.CTkFrame):
         self.action_button.configure(font=scale_font(FONTS["label_bold"], clamped))
         return clamped
 
+    def set_height(self, height: float) -> int:
+        """Resize the composer input textbox to match a target overall composer height."""
+        textbox_height = max(36, int(round(height)) - 56)
+        self.textbox.configure(height=textbox_height)
+        return textbox_height
+
     def handle_return_key(self, _event: object = None) -> str:
         """Send message on Enter (unless streaming) and suppress newline insertion."""
         if not self._is_streaming:

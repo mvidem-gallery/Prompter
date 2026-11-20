@@ -9,6 +9,7 @@ from ui.rendering.formula_renderer import (
     FormulaRenderer,
     SegmentKind,
     format_fallback,
+    normalize_latex,
     segment_content,
 )
 from ui.theme import COLORS
@@ -173,7 +174,7 @@ class FormulaRendererTests(unittest.TestCase):
             empty = renderer.render("   ", display_mode=False)
 
         self.assertFalse(bad.is_rendered)
-        self.assertEqual(bad.fallback_text, r"$\invalid{$")
+        self.assertEqual(bad.fallback_text, r"\invalid")
         self.assertIn("Unknown symbol", bad.error)
         self.assertFalse(empty.is_rendered)
         self.assertIn("Empty", empty.error)
@@ -234,6 +235,35 @@ class FormulaRendererTests(unittest.TestCase):
         self.assertIsNone(paired[2][1])
         self.assertTrue(paired[3][1].is_rendered)
         self.assertTrue(paired[3][1].display_mode)
+
+    def test_normalize_latex_macros_for_mathtext(self):
+        self.assertEqual(normalize_latex(r"\text{H}_2\text{O}"), r"\mathrm{H}_2\mathrm{O}")
+        self.assertEqual(normalize_latex(r"\textbf{v} + \textit{i}"), r"\mathbf{v} + \mathit{i}")
+        self.assertEqual(normalize_latex(r"\dfrac{a}{b} + \tfrac{1}{2}"), r"\frac{a}{b} + \frac{1}{2}")
+        self.assertEqual(normalize_latex(r"A \implies B \iff C \to D"), r"A \Rightarrow B \Leftrightarrow C \rightarrow D")
+        self.assertEqual(normalize_latex(r"x \le y \ge z \ne 0"), r"x \leq y \geq z \neq 0")
+
+    def test_render_passes_normalized_latex_to_mathtext(self):
+        captured = []
+
+        def _capture_math_to_image(expr, buf, **kwargs):
+            captured.append(expr)
+            buf.write(b"fake-png")
+
+        fake_mods = _install_fake_render_modules(_capture_math_to_image)
+        renderer = FormulaRenderer()
+        with patch.dict(sys.modules, fake_mods):
+            res = renderer.render(r"\text{H} = -\sum p_i \log p_i", display_mode=True)
+
+        self.assertTrue(res.is_rendered)
+        self.assertEqual(captured, [r"$\mathrm{H} = -\sum p_i \log p_i$"])
+
+    def test_format_fallback_humanizes_latex_to_unicode(self):
+        self.assertEqual(format_fallback(r"\text{H}_2\text{O}"), "H₂O")
+        self.assertEqual(format_fallback(r"\dfrac{a}{b} \implies c", display_mode=True), "a/b ⇒ c")
+        self.assertEqual(format_fallback(r"\alpha + \beta \leq \gamma"), "α + β ≤ γ")
+        self.assertEqual(format_fallback(r"x^{2} + y_{1} \to \infty"), "x² + y₁ → ∞")
+        self.assertNotIn("$", format_fallback(r"\text{Force} = m \cdot a"))
 
 
 if __name__ == "__main__":
