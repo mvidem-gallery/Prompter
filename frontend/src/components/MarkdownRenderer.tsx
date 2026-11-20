@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -88,14 +88,44 @@ function CodeBlock({ className, children }: CodeBlockProps) {
   );
 }
 
+const STREAM_THROTTLE_MS = 100;
+
 interface MarkdownRendererProps {
   content: string;
   className?: string;
+  streaming?: boolean;
 }
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
-  ({ content, className = "" }) => {
-    const normalized = normalizeMathDelimiters(content);
+  ({ content, className = "", streaming = false }) => {
+    const [throttledContent, setThrottledContent] = useState(content);
+    const lastRenderAtRef = useRef<number>(0);
+
+    useEffect(() => {
+      if (!streaming) {
+        setThrottledContent(content);
+        lastRenderAtRef.current = Date.now();
+        return;
+      }
+
+      const now = Date.now();
+      const elapsed = now - lastRenderAtRef.current;
+      if (elapsed >= STREAM_THROTTLE_MS) {
+        lastRenderAtRef.current = now;
+        setThrottledContent(content);
+        return;
+      }
+
+      const timer = window.setTimeout(() => {
+        lastRenderAtRef.current = Date.now();
+        setThrottledContent(content);
+      }, STREAM_THROTTLE_MS - elapsed);
+
+      return () => window.clearTimeout(timer);
+    }, [content, streaming]);
+
+    const activeContent = streaming ? throttledContent : content;
+    const normalized = normalizeMathDelimiters(activeContent);
 
     return (
       <div className={`ecoute-markdown break-words leading-relaxed ${className}`}>

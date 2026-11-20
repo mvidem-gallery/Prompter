@@ -115,8 +115,10 @@ def launch_webview_app(
     import webview
 
     server_module = importlib.import_module("backend.server.app")
+    server_runtime_cls = getattr(server_module, "ServerRuntime")
     create_app = getattr(server_module, "create_app")
-    app = create_app(config=config, config_path=config_path)
+    runtime = server_runtime_cls(config=config, config_path=config_path)
+    app = create_app(runtime=runtime)
 
     chosen_port = port if port is not None else _pick_available_port(host=host)
     uv_config = uvicorn.Config(app, host=host, port=chosen_port, log_level="warning")

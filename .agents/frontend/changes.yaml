@@ -44,3 +44,8 @@ changes:
     branch: frontend/react-ui-scaffold
     status: active
     summary: "Build React + TypeScript + Tailwind + KaTeX frontend (frontend/) and wire main.py via FastAPI + pywebview with --legacy-tk fallback"
+  - id: CHG-F-010
+    class: big
+    branch: frontend/ux-and-sync-improvements
+    status: active
+    summary: "Add WS reconnect state sync, streaming Markdown throttle, smart auto-scroll lock, desktop keyboard shortcuts, and fix COR-O-001 in main.py"
