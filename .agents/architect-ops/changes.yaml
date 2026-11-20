@@ -23,3 +23,9 @@ changes:
     branch: architect-ops/unified-window-e2e
     status: active
     summary: "Non-breaking test and doc update: add E2E smoke tests for unified window, expanded Gemini models, and widget scaling, and update README.md."
+  - id: CHG-O-005
+    task_id: T-018
+    class: medium
+    branch: architect-ops/formula-and-splitter-e2e
+    status: active
+    summary: "Non-breaking test and doc update: add E2E tests for human-readable \\text{} formulas, drag splitters with layout_ratios persistence, and default-hidden LogDrawer, and update README.md."
