@@ -40,3 +40,8 @@ Project architecture, stack, and precedents.
   - Multi-turn interactive AI chat with streaming, cancellation, regeneration, and optional live transcript context injection.
   - Complex LaTeX formula rendering (`$...$`, `$$...$$`, `\[...\]`) directly inside the chat feed.
   - Modern desktop app shell with rich instrument controls (audio source & mic toggle, live audio activity indicator, model/mode quick switcher, transcript search/filter, quick prompt chips, session export including chat history).
+
+## Unified Single-Window Chat, Expanded Gemini Models & Per-Widget Scaling (2026-11-20)
+- **Unified Conversation Window:** Remove the separate `Chat` / `Live-підказка` tab split (`ResponsePane`) so voice-recognized questions (`TOPIC_TRANSCRIPT`), live AI hints (`TOPIC_RESPONSE`), and typed chat messages (`TOPIC_CHAT`) all render in one unified `ChatPane` feed (with optional collapsible `TranscriptPane`).
+- **Expanded Gemini Model Catalog:** Curated `AVAILABLE_GEMINI_MODELS` and `AVAILABLE_GEMINI_TRANSCRIBER_MODELS` in `backend/core/config.py`, `active_responder_model` in `AppConfig`, dropdown + custom model entry in `SettingsModal`, and quick model switcher in the main window.
+- **Per-Widget Scaling:** `widget_scales: dict[str, float]` (`header`, `toolbar`, `transcript`, `chat`, `composer`, `logs`; `0.75`–`1.60`) persisted in `AppConfig`, with `set_scale(scale)` on every main-window widget and an interactive Widget Scale control panel.
