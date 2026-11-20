@@ -8,6 +8,7 @@ interface ChatComposerProps {
   onToggleTranscriptContext: (next: boolean) => void;
   onSend: (text: string) => void;
   onCancel: () => void;
+  inputRef?: React.RefObject<HTMLTextAreaElement>;
 }
 
 const QUICK_CHIPS = [
@@ -40,6 +41,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   onToggleTranscriptContext,
   onSend,
   onCancel,
+  inputRef,
 }) => {
   const [text, setText] = useState("");
 
@@ -96,10 +98,11 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       {/* Input + Send/Stop */}
       <div className="flex min-h-0 flex-1 items-end gap-2">
         <textarea
+          ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Запитайте Gemini... (Enter — надіслати, Shift+Enter — новий рядок)"
+          placeholder="Запитайте Gemini... (Enter — надіслати, Shift+Enter — новий рядок, Ctrl+K — фокус)"
           className="h-full max-h-full min-h-[38px] w-full resize-none bg-transparent py-1 text-[0.95em] text-gemini-text placeholder-gemini-muted outline-none"
         />
 

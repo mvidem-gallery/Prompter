@@ -70,6 +70,7 @@ export const App: React.FC = () => {
   const [layoutRatios, setLayoutRatios] = useState<LayoutRatios>(DEFAULT_LAYOUT_RATIOS);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const layoutRatiosRef = useRef<LayoutRatios>(layoutRatios);
   layoutRatiosRef.current = layoutRatios;
 
@@ -249,7 +250,12 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const { status: wsStatus } = useWebSocket({ onEvent: handleWsEvent });
+  const { status: wsStatus } = useWebSocket({
+    onEvent: handleWsEvent,
+    onReconnect: () => {
+      void loadState();
+    },
+  });
 
   const persistConfigPatch = useCallback(async (patch: Partial<AppConfig>) => {
     try {
@@ -264,7 +270,7 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const handleToggleRecording = async () => {
+  const handleToggleRecording = useCallback(async () => {
     try {
       if (recording) {
         const res = await apiClient.stopRecording();
@@ -276,7 +282,7 @@ export const App: React.FC = () => {
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Помилка керування записом");
     }
-  };
+  }, [recording]);
 
   const handleToggleMic = async () => {
     if (!config) return;
@@ -307,14 +313,54 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleCancelChat = async () => {
+  const handleCancelChat = useCallback(async () => {
     try {
       await apiClient.cancelChat();
       setGenerating(false);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Не вдалося зупинити генерацію");
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (showSettings) {
+          e.preventDefault();
+          setShowSettings(false);
+          return;
+        }
+        if (showScalePopover) {
+          e.preventDefault();
+          setShowScalePopover(false);
+          return;
+        }
+        if (generating) {
+          e.preventDefault();
+          void handleCancelChat();
+          return;
+        }
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === "k" && !e.shiftKey) {
+        e.preventDefault();
+        composerInputRef.current?.focus();
+        return;
+      }
+
+      if (key === "r" && e.shiftKey) {
+        e.preventDefault();
+        void handleToggleRecording();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showSettings, showScalePopover, generating, handleCancelChat, handleToggleRecording]);
 
   const handleRegenerate = async () => {
     setGenerating(true);
@@ -507,6 +553,7 @@ export const App: React.FC = () => {
                 onToggleTranscriptContext={handleToggleTranscriptContext}
                 onSend={handleSendChat}
                 onCancel={handleCancelChat}
+                inputRef={composerInputRef}
               />
             </div>
           </div>

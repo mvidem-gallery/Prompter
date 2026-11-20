@@ -5,13 +5,16 @@ export type WsStatus = "connecting" | "open" | "closed";
 
 interface UseWebSocketOptions {
   onEvent: (frame: WsEventFrame) => void;
+  onReconnect?: () => void;
   enabled?: boolean;
 }
 
-export function useWebSocket({ onEvent, enabled = true }: UseWebSocketOptions) {
+export function useWebSocket({ onEvent, onReconnect, enabled = true }: UseWebSocketOptions) {
   const [status, setStatus] = useState<WsStatus>("closed");
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const onReconnectRef = useRef(onReconnect);
+  onReconnectRef.current = onReconnect;
 
   useEffect(() => {
     if (!enabled) {
@@ -23,6 +26,8 @@ export function useWebSocket({ onEvent, enabled = true }: UseWebSocketOptions) {
     let socket: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let attempt = 0;
+    let hasConnectedOnce = false;
+    let hadDrop = false;
 
     const connect = () => {
       if (cancelled) return;
@@ -33,14 +38,21 @@ export function useWebSocket({ onEvent, enabled = true }: UseWebSocketOptions) {
       try {
         socket = new WebSocket(wsUrl);
       } catch {
+        hadDrop = true;
         scheduleReconnect();
         return;
       }
 
       socket.onopen = () => {
         if (cancelled) return;
+        const shouldSync = hasConnectedOnce || hadDrop;
+        hasConnectedOnce = true;
+        hadDrop = false;
         attempt = 0;
         setStatus("open");
+        if (shouldSync) {
+          onReconnectRef.current?.();
+        }
       };
 
       socket.onmessage = (event) => {
@@ -61,6 +73,7 @@ export function useWebSocket({ onEvent, enabled = true }: UseWebSocketOptions) {
 
       socket.onclose = () => {
         if (cancelled) return;
+        hadDrop = true;
         setStatus("closed");
         scheduleReconnect();
       };
