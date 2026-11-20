@@ -54,7 +54,10 @@ class ActionToolbar(ctk.CTkFrame):
         on_mic_toggle: Callable[[bool], None] | None = None,
         **kwargs,
     ) -> None:
-        kwargs.setdefault("corner_radius", SPACING["corner_radius"])
+        kwargs.setdefault("corner_radius", SPACING["card_radius"])
+        kwargs.setdefault("fg_color", COLORS["bg_surface"])
+        kwargs.setdefault("border_width", 1)
+        kwargs.setdefault("border_color", COLORS["border_subtle"])
         super().__init__(master, **kwargs)
 
         self._on_auto_toggle = on_auto_toggle

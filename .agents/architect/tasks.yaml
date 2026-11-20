@@ -101,7 +101,7 @@ tasks:
 
   - id: T-009
     owner: frontend
-    status: ready
+    status: done
     title: "Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components"
     branch: frontend/gemini-chat-components
     depends_on: [T-008]
@@ -115,7 +115,7 @@ tasks:
 
   - id: T-010
     owner: frontend
-    status: pending
+    status: ready
     title: "Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls"
     branch: frontend/chat-app-wiring
     depends_on: [T-007, T-009]

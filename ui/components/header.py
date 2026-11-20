@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Mapping, Sequence, Tuple
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, SPACING, get_status_style
+from ui.theme import COLORS, FONTS, SPACING, STATUS_STYLES, get_status_style
 
 
 @dataclass(frozen=True)
@@ -31,19 +31,31 @@ def format_pill_text(title: str, status_text: str) -> str:
     return f"{title}: {status_text or '—'}"
 
 
+def format_audio_activity(active: bool, level: float = 0.0) -> Tuple[str, str, str]:
+    """Return `(text, bg_color, fg_color)` for the live audio activity indicator."""
+    if active:
+        clamped = max(0.0, min(1.0, float(level)))
+        text = f"● Аудіо {int(round(clamped * 100))}%" if clamped > 0.0 else "● Аудіо активне"
+        return (text, STATUS_STYLES["ok"][0], COLORS["accent_live"])
+    return ("○ Тиша", COLORS["bg_pill_idle"], COLORS["text_muted"])
+
+
 class HeaderBar(ctk.CTkFrame):
-    """Top header with application title and live status indicator pills."""
+    """Top header with application title, audio activity indicator, and status pills."""
 
     def __init__(
         self,
         master: ctk.CTkBaseClass,
-        title: str = "Ecoute — Помічник співбесіди",
-        subtitle: str = "  •  лише потік співрозмовника",
+        title: str = "Ecoute — AI Assistant",
+        subtitle: str = "  •  живий транскрипт і Gemini чат",
         status_specs: Sequence[StatusSpec] = DEFAULT_STATUS_SPECS,
         on_settings_click: Callable[[], None] | None = None,
         **kwargs,
     ) -> None:
-        kwargs.setdefault("corner_radius", SPACING["corner_radius"])
+        kwargs.setdefault("corner_radius", SPACING["card_radius"])
+        kwargs.setdefault("fg_color", COLORS["bg_surface"])
+        kwargs.setdefault("border_width", 1)
+        kwargs.setdefault("border_color", COLORS["border_subtle"])
         super().__init__(master, **kwargs)
 
         self.grid_columnconfigure(0, weight=1)
@@ -68,9 +80,26 @@ class HeaderBar(ctk.CTkFrame):
         right_box = ctk.CTkFrame(self, fg_color=COLORS["bg_transparent"])
         right_box.grid(row=0, column=1, sticky="e", padx=SPACING["xl"], pady=SPACING["md"])
 
+        act_text, act_bg, act_fg = format_audio_activity(False, 0.0)
+        self.audio_activity_pill = ctk.CTkFrame(
+            right_box,
+            corner_radius=SPACING["pill_radius"],
+            fg_color=act_bg,
+        )
+        self.audio_activity_pill.grid(row=0, column=0, padx=SPACING["xs"])
+        self.audio_activity_label = ctk.CTkLabel(
+            self.audio_activity_pill,
+            text=act_text,
+            font=FONTS["pill"],
+            text_color=act_fg,
+            padx=SPACING["pill_padx"],
+            pady=SPACING["pill_pady"],
+        )
+        self.audio_activity_label.pack()
+
         self._pills: dict[str, tuple[ctk.CTkFrame, ctk.CTkLabel, str]] = {}
         idle_bg, idle_fg = get_status_style("idle")
-        for idx, spec in enumerate(status_specs):
+        for idx, spec in enumerate(status_specs, start=1):
             pill = ctk.CTkFrame(
                 right_box,
                 corner_radius=SPACING["pill_radius"],
@@ -102,9 +131,15 @@ class HeaderBar(ctk.CTkFrame):
             )
             self.settings_button.grid(
                 row=0,
-                column=len(status_specs),
+                column=len(status_specs) + 1,
                 padx=(SPACING["md"], 0),
             )
+
+    def set_audio_activity(self, active: bool, level: float = 0.0) -> None:
+        """Update the live audio activity indicator pill."""
+        text, bg, fg = format_audio_activity(active, level)
+        self.audio_activity_pill.configure(fg_color=bg)
+        self.audio_activity_label.configure(text=text, text_color=fg)
 
     def update_statuses(self, statuses: Mapping[str, Mapping[str, str]]) -> None:
         """Update all status pills from a mapping of `{key: {"text": ..., "kind": ...}}`."""
