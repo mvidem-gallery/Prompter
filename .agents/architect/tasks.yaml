@@ -333,7 +333,7 @@ tasks:
 
   - id: T-027
     owner: architect-ops
-    status: ready
+    status: done
     title: "Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite"
     branch: architect-ops/rename-to-prompter
     depends_on: [T-025, T-026]

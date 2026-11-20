@@ -207,3 +207,11 @@ reviews:
     patch_id: c8f5f074e4fcfa5a7377e496384f7fdc293098b7
     verdict: reviewed-ok
     summary: "Renamed Ecoute branding to Prompter across frontend/, main.py, ui/ (preserving EcouteApp alias), and tests/frontend/; npm run build and 56/56 frontend tests pass."
+
+  - change_id: CHG-O-008
+    role: architect-ops
+    branch: architect-ops/rename-to-prompter
+    commit_sha: a64fe29c88dfc0aee7bce1fe1c488bab1b397764
+    patch_id: f5cde6ef4a158c3b5cc6645829c92743aac7d488
+    verdict: reviewed-ok
+    summary: "Renamed Ecoute/EcouteApp to Prompter/PrompterApp in README.md, scripts/run_tests.py, tests/e2e/, and .agents/tests/e2e/; verified full test suite passes."
