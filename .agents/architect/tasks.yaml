@@ -137,3 +137,54 @@ tasks:
       - "Update README.md with the Gemini-style AI chat, LaTeX formula rendering, and new instrument controls."
       - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-012
+    owner: backend
+    status: ready
+    title: "Expand Gemini model catalog, add active_responder_model and per-widget scales to AppConfig"
+    branch: backend/models-and-widget-scales
+    depends_on: []
+    acceptance:
+      - "Expand backend/core/config.py with AVAILABLE_GEMINI_MODELS (gemini-2.5-pro, gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.0-flash, gemini-2.0-flash-lite, gemini-3.1-flash-lite, gemini-3.5-flash-lite, gemini-3.8-flash, gemini-4-hydrogen), AVAILABLE_GEMINI_TRANSCRIBER_MODELS, active_responder_model, and widget_scales dict (header, toolbar, transcript, chat, composer, logs; clamped 0.75..1.60)."
+      - "Update GeminiResponder in backend/providers/gemini.py to prioritize active_responder_model (if set) ahead of fallback models and support runtime set_active_model(model_name)."
+      - "Add unit tests in tests/backend/ verifying model catalog, active_responder_model persistence/fallback ordering, and widget_scales clamping/persistence."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-013
+    owner: frontend
+    status: pending
+    title: "Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal"
+    branch: frontend/unified-chat-and-scaling
+    depends_on: [T-012]
+    acceptance:
+      - "Extend ui/components/chat_pane.py to support voice-recognized message role/badge (e.g. role='voice' with speaker label) alongside user and assistant turns in one unified feed."
+      - "Add set_scale(scale: float) to HeaderBar, ActionToolbar, TranscriptPane, ChatPane (including FormulaRenderer font/DPI scaling), ChatComposer, and LogDrawer."
+      - "Create ui/components/scale_popover.py (WidgetScalePopover) with independent sliders/steppers for each main-window widget and a 'Reset 100%' button."
+      - "Upgrade ui/components/settings_modal.py with an expanded Gemini model selector (from AVAILABLE_GEMINI_MODELS + custom model entry) and transcriber model dropdown."
+      - "Add unit tests in tests/frontend/ covering voice messages in ChatPane, per-widget scaling, WidgetScalePopover, and expanded SettingsModal."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-014
+    owner: frontend
+    status: pending
+    title: "Wire ui/app.py to unified single-window chat, live model switching, and per-widget scaling"
+    branch: frontend/unified-window-wiring
+    depends_on: [T-013]
+    acceptance:
+      - "Update ui/app.py to remove the Chat / Live-підказка tab split (ResponsePane) and route voice-recognized transcripts (TOPIC_TRANSCRIPT) and live AI hints (TOPIC_RESPONSE) directly into the single unified ChatPane alongside typed chat messages."
+      - "Add a toggle to show/collapse the side TranscriptPane for a pure single-window chat mode."
+      - "Wire quick active Gemini model switching and per-widget scale controls (persisting widget_scales to AppConfig)."
+      - "Add controller/integration tests in tests/frontend/ verifying unified voice+chat rendering, model switching, and per-widget scaling."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-015
+    owner: architect-ops
+    status: pending
+    title: "Update E2E smoke tests and README.md for unified window, expanded Gemini models, and widget scaling"
+    branch: architect-ops/unified-window-e2e
+    depends_on: [T-014]
+    acceptance:
+      - "Update tests/e2e/ and .agents/tests/e2e/ to verify unified voice+chat window flow, Gemini model switching, and per-widget scaling persistence."
+      - "Update README.md documenting the unified single-window chat, expanded Gemini model catalog, and per-widget scale controls."
+      - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
