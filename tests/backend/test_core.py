@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import sys
 import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,

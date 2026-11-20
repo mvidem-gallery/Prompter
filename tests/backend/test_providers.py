@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
 from unittest.mock import MagicMock
 import wave
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from backend.core.events import EventBus, TOPIC_RESPONSE
 from backend.core.logging import LogManager

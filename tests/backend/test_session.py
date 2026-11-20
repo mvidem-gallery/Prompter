@@ -5,8 +5,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from backend.core.events import EventBus, TOPIC_SESSION
 from backend.session import ChatMessage, SessionStore, export_json, export_markdown, export_session, export_text

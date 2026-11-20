@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import queue
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from backend.audio.devices import (
     find_default_speaker_loopback,
