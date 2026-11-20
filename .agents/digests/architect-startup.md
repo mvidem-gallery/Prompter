@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/move-main-to-root` (active)
+- **Prompt Integration Branch:** `prompt/chat-file-context` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-032` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for root main.py and verify full suite
+- None
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-032`: Update scripts/run_tests.py, E2E tests, and README.md for root main.py and verify full suite
+- None
 
 ## Review SLA Queue (Backend)
 - None
