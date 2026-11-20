@@ -19,3 +19,8 @@ changes:
     branch: backend/models-and-widget-scales
     status: active
     summary: "Expand Gemini model catalog, add active_responder_model and clamped widget_scales to AppConfig, and support runtime model prioritization in GeminiResponder"
+  - id: CHG-005
+    class: medium
+    branch: backend/layout-ratios
+    status: active
+    summary: "Non-breaking addition of layout_ratios (transcript_ratio, composer_height, log_height) with clamping helpers and JSON persistence to AppConfig"

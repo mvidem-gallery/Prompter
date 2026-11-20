@@ -63,17 +63,32 @@ DEFAULT_WIDGET_SCALES: dict[str, float] = {
     "composer": 1.0,
     "logs": 1.0,
 }
+LAYOUT_RATIO_BOUNDS: dict[str, tuple[float, float]] = {
+    "transcript_ratio": (0.15, 0.75),
+    "composer_height": (60.0, 360.0),
+    "log_height": (80.0, 420.0),
+}
+DEFAULT_LAYOUT_RATIOS: dict[str, float] = {
+    "transcript_ratio": 0.38,
+    "composer_height": 120.0,
+    "log_height": 150.0,
+}
 
 
-def clamp_widget_scale(value: Any, default: float = 1.0) -> float:
-    """Clamp a widget scale factor to [WIDGET_SCALE_MIN, WIDGET_SCALE_MAX]."""
+def _clamp_float(value: Any, min_val: float, max_val: float, default: float) -> float:
+    """Parse value as float, falling back to default on invalid/non-finite input, and clamp to [min_val, max_val]."""
     try:
         numeric = float(value)
     except (TypeError, ValueError):
         numeric = default
     if math.isnan(numeric) or math.isinf(numeric):
         numeric = default
-    return max(WIDGET_SCALE_MIN, min(WIDGET_SCALE_MAX, numeric))
+    return max(min_val, min(max_val, numeric))
+
+
+def clamp_widget_scale(value: Any, default: float = 1.0) -> float:
+    """Clamp a widget scale factor to [WIDGET_SCALE_MIN, WIDGET_SCALE_MAX]."""
+    return _clamp_float(value, WIDGET_SCALE_MIN, WIDGET_SCALE_MAX, default)
 
 
 def normalize_widget_scales(raw: Any) -> dict[str, float]:
@@ -84,6 +99,25 @@ def normalize_widget_scales(raw: Any) -> dict[str, float]:
             if key in raw:
                 scales[key] = clamp_widget_scale(raw[key], DEFAULT_WIDGET_SCALES[key])
     return scales
+
+
+def clamp_layout_ratio(key: str, value: Any, default: float | None = None) -> float:
+    """Clamp a layout ratio/dimension for a known key to its configured bounds."""
+    if key not in LAYOUT_RATIO_BOUNDS:
+        raise KeyError(f"Unknown layout ratio key: {key}")
+    min_val, max_val = LAYOUT_RATIO_BOUNDS[key]
+    fallback = DEFAULT_LAYOUT_RATIOS[key] if default is None else default
+    return _clamp_float(value, min_val, max_val, fallback)
+
+
+def normalize_layout_ratios(raw: Any) -> dict[str, float]:
+    """Return a complete, clamped layout_ratios mapping for all known layout keys."""
+    ratios = dict(DEFAULT_LAYOUT_RATIOS)
+    if isinstance(raw, dict):
+        for key in DEFAULT_LAYOUT_RATIOS:
+            if key in raw:
+                ratios[key] = clamp_layout_ratio(key, raw[key], DEFAULT_LAYOUT_RATIOS[key])
+    return ratios
 DEFAULT_INTERVIEW_SYSTEM_PROMPT = (
     "Ти — швидкий асистент для технічної співбесіди в реальному часі. "
     "Тобі передається транскрипт реплік інтерв'юера («Співрозмовник»).\n"
@@ -145,6 +179,7 @@ class AppConfig:
     include_transcript_context: bool = True
     max_chat_history: int = 20
     widget_scales: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WIDGET_SCALES))
+    layout_ratios: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_LAYOUT_RATIOS))
     response_interval: float = 1.0
     auto_respond: bool = True
     max_context_phrases: int = 8
@@ -168,11 +203,13 @@ class AppConfig:
         elif self.active_responder_model is not None:
             self.active_responder_model = str(self.active_responder_model).strip() or None
         self.widget_scales = normalize_widget_scales(self.widget_scales)
+        self.layout_ratios = normalize_layout_ratios(self.layout_ratios)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["gemini_responder_models"] = list(self.gemini_responder_models)
         data["widget_scales"] = normalize_widget_scales(self.widget_scales)
+        data["layout_ratios"] = normalize_layout_ratios(self.layout_ratios)
         return data
 
     @classmethod
@@ -186,6 +223,8 @@ class AppConfig:
                 filtered[key] = tuple(str(item) for item in value)
             elif key == "widget_scales":
                 filtered[key] = normalize_widget_scales(value)
+            elif key == "layout_ratios":
+                filtered[key] = normalize_layout_ratios(value)
             elif key == "active_responder_model":
                 if isinstance(value, str):
                     filtered[key] = value.strip() or None

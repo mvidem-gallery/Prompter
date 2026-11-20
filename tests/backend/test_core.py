@@ -13,10 +13,14 @@ from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     DEFAULT_GEMINI_TRANSCRIBER_MODEL,
+    DEFAULT_LAYOUT_RATIOS,
+    LAYOUT_RATIO_BOUNDS,
     WIDGET_SCALE_MAX,
     WIDGET_SCALE_MIN,
     AppConfig,
+    clamp_layout_ratio,
     load_api_key,
+    normalize_layout_ratios,
 )
 from backend.core.events import (
     EventBus,
@@ -227,6 +231,72 @@ class TestAppConfig(unittest.TestCase):
             blank_cfg = AppConfig.from_dict({"active_responder_model": "   ", "widget_scales": {"chat": 9.9}})
             self.assertIsNone(blank_cfg.active_responder_model)
             self.assertEqual(blank_cfg.widget_scales["chat"], WIDGET_SCALE_MAX)
+
+    def test_layout_ratios_defaults_clamping_and_persistence(self) -> None:
+        default_cfg = AppConfig()
+        self.assertEqual(default_cfg.layout_ratios, DEFAULT_LAYOUT_RATIOS)
+        self.assertEqual(default_cfg.layout_ratios["transcript_ratio"], 0.38)
+        self.assertEqual(default_cfg.layout_ratios["composer_height"], 120.0)
+        self.assertEqual(default_cfg.layout_ratios["log_height"], 150.0)
+
+        with self.assertRaises(KeyError):
+            clamp_layout_ratio("unknown_key", 1.0)
+
+        self.assertEqual(
+            normalize_layout_ratios({"transcript_ratio": 0.5, "extra": 999}),
+            {"transcript_ratio": 0.5, "composer_height": 120.0, "log_height": 150.0},
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "layout_config.json"
+            cfg = AppConfig(
+                widget_scales={"chat": 1.25},
+                layout_ratios={
+                    "transcript_ratio": 0.01,
+                    "composer_height": 999.0,
+                    "log_height": float("nan"),
+                },
+            )
+            self.assertEqual(
+                cfg.layout_ratios["transcript_ratio"],
+                LAYOUT_RATIO_BOUNDS["transcript_ratio"][0],
+            )
+            self.assertEqual(
+                cfg.layout_ratios["composer_height"],
+                LAYOUT_RATIO_BOUNDS["composer_height"][1],
+            )
+            self.assertEqual(cfg.layout_ratios["log_height"], DEFAULT_LAYOUT_RATIOS["log_height"])
+
+            cfg.layout_ratios = {
+                "transcript_ratio": 0.44,
+                "composer_height": 160.0,
+                "log_height": 210.0,
+            }
+            cfg.save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertEqual(loaded.widget_scales["chat"], 1.25)
+            self.assertEqual(
+                loaded.layout_ratios,
+                {"transcript_ratio": 0.44, "composer_height": 160.0, "log_height": 210.0},
+            )
+
+            from_invalid = AppConfig.from_dict(
+                {
+                    "layout_ratios": {
+                        "transcript_ratio": 2.0,
+                        "composer_height": "bad",
+                        "log_height": 10.0,
+                    }
+                }
+            )
+            self.assertEqual(
+                from_invalid.layout_ratios,
+                {
+                    "transcript_ratio": LAYOUT_RATIO_BOUNDS["transcript_ratio"][1],
+                    "composer_height": DEFAULT_LAYOUT_RATIOS["composer_height"],
+                    "log_height": LAYOUT_RATIO_BOUNDS["log_height"][0],
+                },
+            )
 
 
 class TestChatEvents(unittest.TestCase):
