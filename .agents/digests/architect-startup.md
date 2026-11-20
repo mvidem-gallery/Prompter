@@ -9,8 +9,7 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-013` (`frontend`, **ready**): Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal
-- `T-014` (`frontend`, **pending**): Wire ui/app.py to unified single-window chat, live model switching, and per-widget scaling (waiting on T-013)
+- `T-014` (`frontend`, **ready**): Wire ui/app.py to unified single-window chat, live model switching, and per-widget scaling
 - `T-015` (`architect-ops`, **pending**): Update E2E smoke tests and README.md for unified window, expanded Gemini models, and widget scaling (waiting on T-014)
 
 ## Review SLA Queue (Backend)
