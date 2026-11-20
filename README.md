@@ -17,9 +17,18 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 Ecoute is structured around a modular separation between audio/transcription/AI services (`backend/`), the desktop GUI (`ui/` + `main.py`), and developer tooling (`scripts/`):
 
 - **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
-- **Desktop UI:** `customtkinter`
+- **Desktop UI:** `customtkinter`, `matplotlib` & `pillow` (for high-DPI dark-mode LaTeX formula rendering)
 - **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
 - **Tests:** Python `unittest` (compatible with `pytest`)
+
+### Key Features
+
+- **Gemini-Style Multi-Turn AI Chat (`ChatPane` & `ChatComposer`):** Interactive chat alongside live transcription with streaming responses, multi-turn conversation history, optional **Use transcript context** toggle, quick-action prompt chips, stop/regenerate/new-chat controls, and Markdown/JSON session export including chat turns.
+- **LaTeX Formula & Code Rendering (`FormulaRenderer`):** Inline (`$...$`) and block (`$$...$$`) LaTeX math expressions rendered to cached high-DPI dark-mode images via `matplotlib` + `pillow` (with automatic plain-text fallback), plus framed code blocks with one-click copy.
+- **Instrument Controls:**
+  - `HeaderBar`: segmented status pills (`Audio`, `Whisper`, `Gemini`), live audio activity indicator, and Settings modal trigger.
+  - `Toolbar`: pause/resume capture, manual response trigger, auto-respond toggle, response interval slider, microphone toggle, log drawer toggle, and session export.
+  - `TranscriptPane`: live transcript feed with search/filter and one-click copy.
 
 ### Folder Structure
 
@@ -38,31 +47,33 @@ ecoute/
 │   ├── providers/
 │   │   ├── base.py              # TranscriberProvider & ResponderProvider protocols
 │   │   ├── whisper_local.py     # Local faster-whisper transcription provider
-│   │   ├── gemini.py            # Gemini transcription & streaming responder
+│   │   ├── gemini.py            # Gemini transcription, streaming responder & chat
 │   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
 │   └── session/
-│       ├── store.py             # Transcript & Q&A history store
-│       └── exporter.py          # Markdown / JSON session export
+│       ├── store.py             # Transcript, Q&A & AI chat history store
+│       └── exporter.py          # Markdown / plain-text / JSON session export
 ├── ui/                          # Modular CustomTkinter desktop UI
 │   ├── theme.py                 # Centralized colors, typography, spacing, status styles
 │   ├── app.py                   # EcouteApp controller subscribing to backend events
+│   ├── rendering/
+│   │   └── formula_renderer.py  # LaTeX segmentation, matplotlib rendering & LRU cache
 │   └── components/
-│       ├── header.py
-│       ├── toolbar.py
-│       ├── transcript_pane.py
-│       ├── response_pane.py
-│       ├── settings_modal.py
-│       └── log_drawer.py
+│       ├── header.py            # Status pills, audio activity indicator, settings button
+│       ├── toolbar.py           # Capture, auto-respond, interval, mic & export controls
+│       ├── transcript_pane.py   # Live transcript view with search/filter
+│       ├── response_pane.py     # Auto-response view
+│       ├── chat_pane.py         # Gemini-style multi-turn chat feed
+│       ├── chat_composer.py     # Prompt input, quick-action chips & context toggle
+│       ├── settings_modal.py    # Audio device, model & prompt settings dialog
+│       └── log_drawer.py        # Collapsible structured log drawer
 ├── scripts/
 │   └── run_tests.py             # Unified syntax check & unittest runner
 ├── tests/
 │   ├── backend/                 # Backend unit tests (mocked audio/API clients)
-│   ├── frontend/                # UI state & component unit tests
-│   └── e2e/                     # End-to-end tests
+│   ├── frontend/                # UI state, formula renderer & component unit tests
+│   └── e2e/                     # End-to-end pipeline & AI chat smoke tests
 └── requirements.txt
 ```
-
-> **Migration note:** During the modular redesign rollout, legacy root modules (`AppLogger.py`, `AudioRecorder.py`, `AudioTranscriber.py`, `TranscriberModels.py`, `GeminiResponder.py`) remain in place so `main.py` stays functional until `ui/app.py` wiring is complete.
 
 ---
 

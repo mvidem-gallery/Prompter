@@ -11,3 +11,9 @@ changes:
     branch: architect-ops/e2e-tests
     status: active
     summary: "Add E2E smoke tests and fixtures in .agents/tests/e2e/ and update scripts/run_tests.py fallback; tests/e2e/ blocked on .antigravity/trio.yaml ownership."
+  - id: CHG-O-003
+    task_id: T-011
+    class: big
+    branch: architect-ops/chat-e2e-and-docs
+    status: active
+    summary: "Add E2E smoke tests for AI chat & LaTeX formula pipeline in tests/e2e/ and .agents/tests/e2e/, and update README.md."
