@@ -151,3 +151,11 @@ reviews:
     patch_id: f08578561b9e1a379035ffd358348b2c9ce0d386
     verdict: reviewed-ok
     summary: "Added FastAPI REST + WebSocket bridge (backend/server/), OpenAPI contract (.agents/contracts/openapi.yaml), dependencies in requirements.txt, and 36/36 passing backend tests."
+
+  - change_id: CHG-F-009
+    role: frontend
+    branch: frontend/react-ui-scaffold
+    commit_sha: dc8403b24e5fb9c2eb3a91f6140a740f08f4e69f
+    patch_id: 8fa18ed1eb3907e37d27187efac8a3b2abdaadee
+    verdict: reviewed-ok
+    summary: "Built React + TypeScript + Tailwind + KaTeX frontend (frontend/) aligned to OpenAPI contract, wired main.py via FastAPI + pywebview with --legacy-tk fallback, and verified Vite build and 56/56 frontend tests pass."
