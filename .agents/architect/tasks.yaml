@@ -344,7 +344,7 @@ tasks:
 
   - id: T-028
     owner: backend
-    status: ready
+    status: done
     title: "Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/"
     branch: backend/move-to-src
     depends_on: []

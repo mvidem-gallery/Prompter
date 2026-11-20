@@ -215,3 +215,11 @@ reviews:
     patch_id: f5cde6ef4a158c3b5cc6645829c92743aac7d488
     verdict: reviewed-ok
     summary: "Renamed Ecoute/EcouteApp to Prompter/PrompterApp in README.md, scripts/run_tests.py, tests/e2e/, and .agents/tests/e2e/; verified full test suite passes."
+
+  - change_id: CHG-009
+    role: backend
+    branch: backend/move-to-src
+    commit_sha: 677a9886997551ffce7a6516af2716b8047acbcd
+    patch_id: a6f8cb69fadc80037387aea71708941a70216d23
+    verdict: reviewed-ok
+    summary: "Moved backend/ and custom_speech_recognition/ into src/ and updated tests/backend/ sys.path setup; 40/40 backend tests pass."
