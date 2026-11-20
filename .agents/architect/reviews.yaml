@@ -127,3 +127,11 @@ reviews:
     patch_id: b2293bd67ec0bed1c873200e9c30a1ee457b61eb
     verdict: reviewed-ok
     summary: "Added layout_ratios (transcript_ratio, composer_height, log_height) with clamping helpers and JSON persistence to AppConfig; 29/29 backend tests pass."
+
+  - change_id: CHG-F-008
+    role: frontend
+    branch: frontend/formula-fix-and-drag-splitters
+    commit_sha: 26e7eac43422857df7a54a8cfc02ad3d163e98de
+    patch_id: 35ab5b7b35cb93c965e02285cd8a0681bbf11450
+    verdict: reviewed-ok
+    summary: "Added human-readable LaTeX macro normalization & Unicode fallback, SplitterHandle drag splitters with layout_ratios persistence, and LogDrawer hidden by default at startup."

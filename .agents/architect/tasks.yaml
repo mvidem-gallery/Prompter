@@ -203,7 +203,7 @@ tasks:
 
   - id: T-017
     owner: frontend
-    status: ready
+    status: done
     title: "Human-readable LaTeX normalization/fallback, cursor drag splitters, and hide LogDrawer by default"
     branch: frontend/formula-fix-and-drag-splitters
     depends_on: [T-016]
@@ -217,7 +217,7 @@ tasks:
 
   - id: T-018
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs"
     branch: architect-ops/formula-and-splitter-e2e
     depends_on: [T-017]
