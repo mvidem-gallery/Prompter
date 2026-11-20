@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/app-improvements` (active)
+- **Prompt Integration Branch:** `prompt/rename-to-prompter` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-024` (`architect-ops`, **ready**): Verify E2E and full test suite for app reliability and UX improvements
+- None
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-024`: Verify E2E and full test suite for app reliability and UX improvements
+- None
 
 ## Review SLA Queue (Backend)
 - None
