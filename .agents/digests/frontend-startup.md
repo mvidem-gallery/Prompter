@@ -4,12 +4,7 @@
 - **Unreviewed Changes:** `0/3` (4th forces `AWAITING_REVIEW`)
 
 ## Assigned Tasks
-- `T-029` [ready] (`frontend/move-to-src`): Move frontend/, ui/, and main.py into src/ and update tests/frontend/
-  - Acceptance: Move frontend/ -> src/frontend/, ui/ -> src/ui/, and main.py -> src/main.py.
-  - Acceptance: Ensure src/main.py adds its parent directory (src/) to sys.path at startup so python src/main.py runs cleanly from repo root without manual PYTHONPATH.
-  - Acceptance: Update tests/frontend/ (path setup and any path assertions for src/main.py and src/frontend/) so python -m unittest discover -s tests/frontend passes directly from repo root.
-  - Acceptance: Verify npm run build (or npm install && npm run build if needed) succeeds in src/frontend/.
-  - Acceptance: Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW.
+- None
 
 ## Flagged Changes (Fix Required)
 - None
