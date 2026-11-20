@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/react-frontend` (active)
+- **Prompt Integration Branch:** `prompt/app-improvements` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,7 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-021` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack
+- None
+
+## Ready to Launch in Parallel
+- None
 
 ## Review SLA Queue (Backend)
 - None
