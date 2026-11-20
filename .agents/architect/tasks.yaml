@@ -71,3 +71,69 @@ tasks:
       - "Add E2E smoke tests verifying config -> EventBus -> mocked AudioTranscriber -> mocked GeminiResponder -> SessionStore/exporter -> UI controller flow."
       - "Verify scripts/run_tests.py passes all backend, frontend, and e2e suites."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-007
+    owner: backend
+    status: ready
+    title: "Add multi-turn AI chat, streaming cancellation, transcript context, and matplotlib/pillow deps"
+    branch: backend/ai-chat-engine
+    depends_on: []
+    acceptance:
+      - "Add matplotlib and pillow to requirements.txt (approved by human)."
+      - "Extend backend/core/events.py (TOPIC_CHAT and chat event helpers) and backend/core/config.py (include_transcript_context, chat_system_prompt, max_chat_history)."
+      - "Extend backend/providers/base.py and backend/providers/gemini.py with multi-turn send_chat_message_stream(...) supporting conversation history, optional transcript context injection, and threading.Event cancellation."
+      - "Extend backend/session/store.py (ChatMessage dataclass, add_chat_message, clear_chat) and backend/session/exporter.py (include chat messages in Markdown and JSON exports)."
+      - "Add unit tests in tests/backend/ covering multi-turn chat streaming, cancellation, transcript context injection, and session serialization/export, and verify all backend tests pass."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-008
+    owner: frontend
+    status: ready
+    title: "Modernize ui/theme.py for Gemini-style dark UI and build ui/rendering/formula_renderer.py"
+    branch: frontend/theme-and-formula-renderer
+    depends_on: []
+    acceptance:
+      - "Update ui/theme.py with Gemini-inspired dark surface tokens (bg_app, bg_surface, bg_elevated, bg_bubble_user, bg_code, border_subtle, accent_gemini), typography, and spacing."
+      - "Create ui/rendering/__init__.py and ui/rendering/formula_renderer.py to segment text into prose, code blocks, inline math ($...$), and block math ($$...$$, \\[...\\])."
+      - "Render LaTeX math expressions to cached high-DPI dark-mode PIL/CTkImage via matplotlib.mathtext with graceful plain-text fallback when matplotlib is unavailable or LaTeX is malformed."
+      - "Add unit tests in tests/frontend/ verifying segmentation, caching, fallback behavior, and image rendering."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-009
+    owner: frontend
+    status: pending
+    title: "Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components"
+    branch: frontend/gemini-chat-components
+    depends_on: [T-008]
+    acceptance:
+      - "Create ui/components/chat_pane.py with Gemini-style message feed (user prompt bubbles, Gemini-badged assistant responses, embedded rendered formulas via FormulaRenderer, code blocks with copy button, regenerate/copy actions, streaming indicator)."
+      - "Create ui/components/chat_composer.py with Gemini-style rounded input bar (Enter to send, Shift+Enter for newline), Send/Stop button, quick-action prompt chips (Explain, Formula, Code, Summarize), and 'Use transcript context' toggle."
+      - "Upgrade ui/components/header.py, toolbar.py, transcript_pane.py, and settings_modal.py with modern real-app styling, audio activity indicator, transcript search/filter, and chat/context settings."
+      - "Keep ResponsePane compatible or cleanly aliased if needed until T-010 wires ui/app.py."
+      - "Add unit tests in tests/frontend/ for ChatPane, ChatComposer, and upgraded component view-models."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-010
+    owner: frontend
+    status: pending
+    title: "Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls"
+    branch: frontend/chat-app-wiring
+    depends_on: [T-007, T-009]
+    acceptance:
+      - "Update ui/app.py (EcouteApp) to host ChatPane + ChatComposer alongside TranscriptPane and upgraded instrument controls."
+      - "Wire user chat submission, streaming chunks via TOPIC_CHAT, mid-stream cancellation (Stop), regenerate last response, quick-action chips, and 'Use transcript context' toggle."
+      - "Wire live audio activity indicator, transcript search/filter, new chat / clear chat, and session export including chat history."
+      - "Add controller/integration tests in tests/frontend/ covering chat send/stream/cancel, formula rendering integration, and instrument controls."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-011
+    owner: architect-ops
+    status: pending
+    title: "Add E2E smoke tests for AI chat & formula pipeline and update README.md"
+    branch: architect-ops/chat-e2e-and-docs
+    depends_on: [T-010]
+    acceptance:
+      - "Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ verifying user chat input -> transcript context -> mocked GeminiResponder stream with LaTeX formulas -> SessionStore/exporter -> UI controller flow."
+      - "Update README.md with the Gemini-style AI chat, LaTeX formula rendering, and new instrument controls."
+      - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
