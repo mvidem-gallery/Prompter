@@ -369,7 +369,7 @@ tasks:
 
   - id: T-030
     owner: architect-ops
-    status: ready
+    status: done
     title: "Update scripts/run_tests.py, E2E tests, and README.md for src/ layout and verify full suite"
     branch: architect-ops/move-to-src
     depends_on: [T-028, T-029]

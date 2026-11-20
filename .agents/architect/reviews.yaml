@@ -231,3 +231,11 @@ reviews:
     patch_id: 2de4fdcb523c3d0e0db84d8770e42bfc29febbd9
     verdict: reviewed-ok
     summary: "Moved frontend/, ui/, and main.py into src/, added src/ sys.path setup to src/main.py, updated tests/frontend/; npm run build and 56/56 frontend tests pass."
+
+  - change_id: CHG-O-009
+    role: architect-ops
+    branch: architect-ops/move-to-src
+    commit_sha: 8bb6c7edd8d46d85a98ddca0404af9c5c3a591f9
+    patch_id: 9148efe65303789e2caae629ea84e11ae71785db
+    verdict: reviewed-ok
+    summary: "Updated scripts/run_tests.py, tests/e2e/, .agents/tests/e2e/, and README.md for src/ layout; all 5 suites (70 syntax, 40 backend, frontend-build, 56 frontend, 11 e2e) pass."
