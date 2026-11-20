@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #131314;
+    color: #e3e3e3;
+    overflow: hidden;
+  }
+}
+
+/* Custom sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3c4043;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5f6368;
+}
+
+/* KaTeX dark mode adjustments */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0.25rem;
+  margin: 0.5rem 0;
+}
+
+.katex {
+  font-size: 1.05em;
+  color: #e8eaed;
+}
+
+/* Markdown prose polish */
+.ecoute-markdown p {
+  margin-bottom: 0.5rem;
+}
+
+.ecoute-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.ecoute-markdown ul,
+.ecoute-markdown ol {
+  margin: 0.4rem 0 0.6rem 1.25rem;
+}
+
+.ecoute-markdown ul {
+  list-style-type: disc;
+}
+
+.ecoute-markdown ol {
+  list-style-type: decimal;
+}
+
+.ecoute-markdown blockquote {
+  border-left: 3px solid #8ab4f8;
+  padding-left: 0.75rem;
+  color: #bdc1c6;
+  margin: 0.5rem 0;
+}
+
+.ecoute-markdown table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  width: 100%;
+  font-size: 0.9em;
+}
+
+.ecoute-markdown th,
+.ecoute-markdown td {
+  border: 1px solid #3c4043;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+
+.ecoute-markdown th {
+  background-color: #282a2c;
+}

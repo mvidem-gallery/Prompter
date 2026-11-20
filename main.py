@@ -1,15 +1,20 @@
-"""Thin application entrypoint launching the modular Ecoute UI."""
+"""Application entrypoint launching the React + FastAPI + pywebview desktop UI (or legacy Tk)."""
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
+import socket
 import sys
-from typing import Sequence
-
-import customtkinter as ctk
+import threading
+import time
+from typing import Any, Sequence
 
 from backend.core.config import AppConfig
-from ui.app import DEFAULT_CONFIG_PATH, EcouteApp
+
+DEFAULT_CONFIG_PATH = Path("config.json")
+DEFAULT_SERVER_HOST = "127.0.0.1"
+DEFAULT_SERVER_PORT = 8765
 
 
 def resolve_model_mode(argv: Sequence[str]) -> str:
@@ -21,6 +26,27 @@ def resolve_model_mode(argv: Sequence[str]) -> str:
     if "--local" in argv:
         return "local"
     return "local"
+
+
+def should_use_legacy_tk(argv: Sequence[str]) -> bool:
+    """Return True when the user explicitly requests the legacy CustomTkinter UI."""
+    return "--legacy-tk" in argv
+
+
+def resolve_server_port(argv: Sequence[str], default: int = DEFAULT_SERVER_PORT) -> int | None:
+    """Parse an explicit --port <N> or --port=<N> CLI override if provided."""
+    for idx, arg in enumerate(argv):
+        if arg == "--port" and idx + 1 < len(argv):
+            try:
+                return int(argv[idx + 1])
+            except ValueError:
+                return default
+        if arg.startswith("--port="):
+            try:
+                return int(arg.split("=", 1)[1])
+            except ValueError:
+                return default
+    return None
 
 
 def _resolve_config_path(argv: Sequence[str]) -> Path:
@@ -45,14 +71,87 @@ def build_startup_config(argv: Sequence[str]) -> tuple[AppConfig, Path]:
     return config, config_path
 
 
+def _pick_available_port(host: str = DEFAULT_SERVER_HOST, preferred: int = DEFAULT_SERVER_PORT) -> int:
+    """Return preferred port if free on host, otherwise bind an ephemeral port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if probe.connect_ex((host, preferred)) != 0:
+            return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as ephemeral:
+        ephemeral.bind((host, 0))
+        return int(ephemeral.getsockname()[1])
+
+
+def _wait_for_server(server: Any, host: str, port: int, timeout: float = 10.0) -> None:
+    """Wait until uvicorn reports started or the local TCP port accepts connections."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if getattr(server, "started", False):
+            return
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if probe.connect_ex((host, port)) == 0:
+                return
+        time.sleep(0.05)
+
+
+def launch_legacy_tk(config: AppConfig, config_path: Path) -> None:
+    """Launch the legacy CustomTkinter desktop UI."""
+    import customtkinter as ctk
+    from ui.app import EcouteApp
+
+    root = ctk.CTk()
+    EcouteApp(root, config=config, config_path=config_path)
+    root.mainloop()
+
+
+def launch_webview_app(
+    config: AppConfig,
+    config_path: Path,
+    *,
+    host: str = DEFAULT_SERVER_HOST,
+    port: int | None = None,
+) -> None:
+    """Start the FastAPI backend server and open the React UI inside a pywebview window."""
+    import uvicorn
+    import webview
+
+    server_module = importlib.import_module("backend.server.app")
+    create_app = getattr(server_module, "create_app")
+    app = create_app(config=config, config_path=config_path)
+
+    chosen_port = port if port is not None else _pick_available_port(host=host)
+    uv_config = uvicorn.Config(app, host=host, port=chosen_port, log_level="warning")
+    server = uvicorn.Server(uv_config)
+
+    thread = threading.Thread(target=server.run, name="ecoute-fastapi", daemon=True)
+    thread.start()
+    _wait_for_server(server, host, chosen_port)
+
+    url = f"http://{host}:{chosen_port}"
+    try:
+        webview.create_window(
+            "Ecoute — AI Interview & Chat Assistant",
+            url,
+            width=1280,
+            height=840,
+            min_size=(900, 620),
+        )
+        webview.start()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=3.0)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Launch the Ecoute desktop application."""
     args = sys.argv if argv is None else argv
     config, config_path = build_startup_config(args)
 
-    root = ctk.CTk()
-    EcouteApp(root, config=config, config_path=config_path)
-    root.mainloop()
+    if should_use_legacy_tk(args):
+        launch_legacy_tk(config, config_path)
+        return
+
+    port = resolve_server_port(args)
+    launch_webview_app(config, config_path, port=port)
 
 
 if __name__ == "__main__":
