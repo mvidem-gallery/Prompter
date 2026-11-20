@@ -261,6 +261,50 @@ class TestGeminiProviders(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(responder.send_chat_message_stream("   "))
 
+    def test_gemini_responder_active_model_priority_and_set_active_model(self) -> None:
+        client = MagicMock()
+        called_models: list[str] = []
+
+        def stream_side_effect(model, contents, config):
+            called_models.append(model)
+            if model == "custom-model":
+                raise RuntimeError("503 UNAVAILABLE")
+            return iter([SimpleNamespace(text=f"Відповідь від {model}")])
+
+        client.models.generate_content_stream.side_effect = stream_side_effect
+
+        responder = GeminiResponder(
+            models=("m1", "m2", "m3"),
+            active_model="m3",
+            client=client,
+            types_module=_fake_types_module(),
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+        self.assertEqual(responder.active_model, "m3")
+        self.assertEqual(responder.models, ("m3", "m1", "m2"))
+
+        text, used_model, _ttft = responder.generate_response("Питання 1")
+        self.assertEqual(used_model, "m3")
+        self.assertEqual(text, "Відповідь від m3")
+        self.assertEqual(called_models, ["m3"])
+
+        # Runtime switch to a custom model that fails transiently -> falls back to m1
+        called_models.clear()
+        selected = responder.set_active_model("custom-model")
+        self.assertEqual(selected, "custom-model")
+        self.assertEqual(responder.models, ("custom-model", "m1", "m2", "m3"))
+
+        text2, used_model2, _ttft2 = responder.generate_response("Питання 2")
+        self.assertEqual(called_models, ["custom-model", "m1"])
+        self.assertEqual(used_model2, "m1")
+        self.assertEqual(text2, "Відповідь від m1")
+
+        # Runtime switch to m2 and reset to default
+        self.assertEqual(responder.set_active_model("m2"), "m2")
+        self.assertEqual(responder.models, ("m2", "m1", "m3"))
+        self.assertEqual(responder.set_active_model(None), "m1")
+        self.assertEqual(responder.models, ("m1", "m2", "m3"))
+
 
 if __name__ == "__main__":
     unittest.main()

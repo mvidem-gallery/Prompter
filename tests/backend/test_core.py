@@ -9,7 +9,15 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from backend.core.config import AppConfig, load_api_key
+from backend.core.config import (
+    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    DEFAULT_GEMINI_TRANSCRIBER_MODEL,
+    WIDGET_SCALE_MAX,
+    WIDGET_SCALE_MIN,
+    AppConfig,
+    load_api_key,
+)
 from backend.core.events import (
     EventBus,
     TOPIC_ALL,
@@ -164,6 +172,61 @@ class TestAppConfig(unittest.TestCase):
             self.assertFalse(loaded.include_transcript_context)
             self.assertEqual(loaded.chat_system_prompt, "Custom chat prompt")
             self.assertEqual(loaded.max_chat_history, 12)
+
+    def test_gemini_model_catalog_contains_expected_models(self) -> None:
+        expected = {
+            "gemini-2.5-pro",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-4-hydrogen",
+        }
+        self.assertTrue(expected.issubset(set(AVAILABLE_GEMINI_MODELS)))
+        self.assertIn(DEFAULT_GEMINI_TRANSCRIBER_MODEL, AVAILABLE_GEMINI_TRANSCRIBER_MODELS)
+        self.assertGreaterEqual(len(AVAILABLE_GEMINI_TRANSCRIBER_MODELS), 1)
+
+    def test_active_responder_model_and_widget_scales_clamping_and_persistence(self) -> None:
+        default_cfg = AppConfig()
+        self.assertIsNone(default_cfg.active_responder_model)
+        self.assertEqual(
+            set(default_cfg.widget_scales.keys()),
+            {"header", "toolbar", "transcript", "chat", "composer", "logs"},
+        )
+        self.assertTrue(all(v == 1.0 for v in default_cfg.widget_scales.values()))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "scales_config.json"
+            cfg = AppConfig(
+                active_responder_model="  gemini-2.5-pro  ",
+                widget_scales={
+                    "header": 0.2,
+                    "toolbar": 3.5,
+                    "transcript": 0.85,
+                    "chat": 1.45,
+                    "composer": float("nan"),
+                    "logs": "invalid",  # type: ignore[dict-item]
+                },
+            )
+            self.assertEqual(cfg.active_responder_model, "gemini-2.5-pro")
+            self.assertEqual(cfg.widget_scales["header"], WIDGET_SCALE_MIN)
+            self.assertEqual(cfg.widget_scales["toolbar"], WIDGET_SCALE_MAX)
+            self.assertEqual(cfg.widget_scales["transcript"], 0.85)
+            self.assertEqual(cfg.widget_scales["chat"], 1.45)
+            self.assertEqual(cfg.widget_scales["composer"], 1.0)
+            self.assertEqual(cfg.widget_scales["logs"], 1.0)
+
+            cfg.save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertEqual(loaded.active_responder_model, "gemini-2.5-pro")
+            self.assertEqual(loaded.widget_scales, cfg.widget_scales)
+
+            blank_cfg = AppConfig.from_dict({"active_responder_model": "   ", "widget_scales": {"chat": 9.9}})
+            self.assertIsNone(blank_cfg.active_responder_model)
+            self.assertEqual(blank_cfg.widget_scales["chat"], WIDGET_SCALE_MAX)
 
 
 class TestChatEvents(unittest.TestCase):

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Sequence
@@ -24,12 +25,65 @@ DEFAULT_GEMINI_INTERVIEW_PROMPT = (
     "Виводь лише розпізнаний текст без таймкодів, підписів спікерів чи додаткових коментарів. "
     "Якщо мовлення відсутнє або є лише шум чи тиша, не виводь нічого."
 )
+AVAILABLE_GEMINI_MODELS: tuple[str, ...] = (
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+)
+AVAILABLE_GEMINI_TRANSCRIBER_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+    "gemini-2.5-pro",
+)
 DEFAULT_RESPONDER_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-4-hydrogen",
 )
+WIDGET_SCALE_MIN = 0.75
+WIDGET_SCALE_MAX = 1.60
+DEFAULT_WIDGET_SCALES: dict[str, float] = {
+    "header": 1.0,
+    "toolbar": 1.0,
+    "transcript": 1.0,
+    "chat": 1.0,
+    "composer": 1.0,
+    "logs": 1.0,
+}
+
+
+def clamp_widget_scale(value: Any, default: float = 1.0) -> float:
+    """Clamp a widget scale factor to [WIDGET_SCALE_MIN, WIDGET_SCALE_MAX]."""
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        numeric = default
+    if math.isnan(numeric) or math.isinf(numeric):
+        numeric = default
+    return max(WIDGET_SCALE_MIN, min(WIDGET_SCALE_MAX, numeric))
+
+
+def normalize_widget_scales(raw: Any) -> dict[str, float]:
+    """Return a complete, clamped widget_scales mapping for all known widgets."""
+    scales = dict(DEFAULT_WIDGET_SCALES)
+    if isinstance(raw, dict):
+        for key in DEFAULT_WIDGET_SCALES:
+            if key in raw:
+                scales[key] = clamp_widget_scale(raw[key], DEFAULT_WIDGET_SCALES[key])
+    return scales
 DEFAULT_INTERVIEW_SYSTEM_PROMPT = (
     "Ти — швидкий асистент для технічної співбесіди в реальному часі. "
     "Тобі передається транскрипт реплік інтерв'юера («Співрозмовник»).\n"
@@ -85,10 +139,12 @@ class AppConfig:
     gemini_transcriber_model: str = DEFAULT_GEMINI_TRANSCRIBER_MODEL
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS
+    active_responder_model: str | None = None
     interview_system_prompt: str = DEFAULT_INTERVIEW_SYSTEM_PROMPT
     chat_system_prompt: str = DEFAULT_CHAT_SYSTEM_PROMPT
     include_transcript_context: bool = True
     max_chat_history: int = 20
+    widget_scales: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WIDGET_SCALES))
     response_interval: float = 1.0
     auto_respond: bool = True
     max_context_phrases: int = 8
@@ -105,9 +161,18 @@ class AppConfig:
     speaker_device_index: int | None = None
     sessions_dir: str = "sessions"
 
+    def __post_init__(self) -> None:
+        if isinstance(self.active_responder_model, str):
+            stripped = self.active_responder_model.strip()
+            self.active_responder_model = stripped if stripped else None
+        elif self.active_responder_model is not None:
+            self.active_responder_model = str(self.active_responder_model).strip() or None
+        self.widget_scales = normalize_widget_scales(self.widget_scales)
+
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["gemini_responder_models"] = list(self.gemini_responder_models)
+        data["widget_scales"] = normalize_widget_scales(self.widget_scales)
         return data
 
     @classmethod
@@ -119,6 +184,15 @@ class AppConfig:
                 continue
             if key == "gemini_responder_models" and isinstance(value, list):
                 filtered[key] = tuple(str(item) for item in value)
+            elif key == "widget_scales":
+                filtered[key] = normalize_widget_scales(value)
+            elif key == "active_responder_model":
+                if isinstance(value, str):
+                    filtered[key] = value.strip() or None
+                elif value is None:
+                    filtered[key] = None
+                else:
+                    filtered[key] = str(value).strip() or None
             else:
                 filtered[key] = value
         return cls(**filtered)
