@@ -119,3 +119,11 @@ reviews:
     patch_id: 2f04c8500ffe284688f9a826ed435d723478624e
     verdict: reviewed-ok
     summary: "Added E2E smoke tests for unified single-window chat, expanded Gemini models, and per-widget scaling in tests/e2e/ and .agents/tests/e2e/, updated README.md, and verified all suites pass."
+
+  - change_id: CHG-005
+    role: backend
+    branch: backend/layout-ratios
+    commit_sha: 7cd997245dda3cb32173e65fc7f6ba46a72ddcef
+    patch_id: b2293bd67ec0bed1c873200e9c30a1ee457b61eb
+    verdict: reviewed-ok
+    summary: "Added layout_ratios (transcript_ratio, composer_height, log_height) with clamping helpers and JSON persistence to AppConfig; 29/29 backend tests pass."

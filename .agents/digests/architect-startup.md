@@ -9,7 +9,9 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-015` (`architect-ops`, **ready**): Update E2E smoke tests and README.md for unified window, expanded Gemini models, and widget scaling
+- `T-016` (`backend`, **ready**): Add layout_ratios (transcript_ratio, composer_height, log_height) with clamping and persistence to AppConfig
+- `T-017` (`frontend`, **pending**): Human-readable LaTeX normalization/fallback, cursor drag splitters, and hide LogDrawer by default (waiting on T-016)
+- `T-018` (`architect-ops`, **pending**): Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs (waiting on T-017)
 
 ## Review SLA Queue (Backend)
 - None
