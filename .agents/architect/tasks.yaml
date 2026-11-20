@@ -394,7 +394,7 @@ tasks:
 
   - id: T-032
     owner: architect-ops
-    status: ready
+    status: done
     title: "Update scripts/run_tests.py, E2E tests, and README.md for root main.py and verify full suite"
     branch: architect-ops/move-main-to-root
     depends_on: [T-031]
