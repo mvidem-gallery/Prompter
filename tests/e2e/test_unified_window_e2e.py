@@ -21,6 +21,8 @@ from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     AppConfig,
+    DEFAULT_LAYOUT_RATIOS,
+    LAYOUT_RATIO_BOUNDS,
     WIDGET_SCALE_MIN,
 )
 from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_TRANSCRIPT
@@ -28,6 +30,7 @@ from backend.core.logging import LogManager
 from backend.providers.gemini import GeminiResponder
 from backend.session.store import SessionStore
 from tests.e2e.test_chat_formula_e2e import _build_fake_ctk_module, _build_fake_genai_types
+from ui.rendering.formula_renderer import FormulaRenderer, format_fallback, normalize_latex
 
 
 class UnifiedWindowE2ETests(unittest.TestCase):
@@ -220,6 +223,131 @@ class UnifiedWindowE2ETests(unittest.TestCase):
                 reloaded_after_reset = AppConfig.load(cfg_path)
                 for val in reloaded_after_reset.widget_scales.values():
                     self.assertAlmostEqual(val, 1.0)
+            finally:
+                app.on_close()
+
+    def test_human_readable_text_formula_normalization_and_fallback(self):
+        raw_latex = r"\text{Accuracy} = \frac{TP + TN}{\text{Total}}"
+        normalized = normalize_latex(raw_latex)
+        self.assertIn(r"\mathrm{Accuracy}", normalized)
+        self.assertIn(r"\mathrm{Total}", normalized)
+        self.assertNotIn(r"\text{", normalized)
+
+        fallback = format_fallback(raw_latex)
+        self.assertIn("Accuracy", fallback)
+        self.assertIn("Total", fallback)
+        self.assertNotIn(r"\text", fallback)
+        self.assertNotIn(r"\frac", fallback)
+
+        # Force fallback path (matplotlib unavailable) to verify human-readable fallback
+        fallback_renderer = FormulaRenderer()
+        with patch.object(FormulaRenderer, "is_matplotlib_available", return_value=False):
+            rendered_fb = fallback_renderer.render(raw_latex)
+        self.assertFalse(rendered_fb.is_rendered)
+        self.assertNotIn(r"\text", rendered_fb.fallback_text)
+        self.assertIn("Accuracy", rendered_fb.fallback_text)
+
+        # End-to-end chat flow with \text{...} formula through EcouteApp -> ChatPane
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _bus, log_mgr, _store, _cfg_path = self._create_app(tmp)
+            try:
+                mock_client = MagicMock()
+                mock_client.models.generate_content_stream.return_value = iter(
+                    [types.SimpleNamespace(text=f"Формула точності: $${raw_latex}$$")]
+                )
+                app.responder = GeminiResponder(
+                    client=mock_client,
+                    types_module=_build_fake_genai_types(),
+                    models=AVAILABLE_GEMINI_MODELS,
+                    log_manager=log_mgr,
+                )
+                self.assertTrue(app.send_chat_message("Покажи формулу Accuracy"))
+                self._wait_for_chat_idle(app)
+
+                messages = app.chat_pane.get_messages()
+                self.assertEqual(len(messages), 2)
+                self.assertIn(r"\text{Accuracy}", messages[1].content)
+            finally:
+                app.on_close()
+
+    def test_drag_splitters_and_layout_ratios_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _bus, _log_mgr, _store, cfg_path = self._create_app(tmp)
+            try:
+                # Verify splitter orientations and resize cursors
+                self.assertEqual(app.workspace_splitter.orientation, "horizontal")
+                self.assertEqual(app.workspace_splitter.cget("cursor"), "sb_h_double_arrow")
+                self.assertEqual(app.composer_splitter.orientation, "vertical")
+                self.assertEqual(app.composer_splitter.cget("cursor"), "sb_v_double_arrow")
+                self.assertEqual(app.log_splitter.orientation, "vertical")
+                self.assertEqual(app.log_splitter.cget("cursor"), "sb_v_double_arrow")
+
+                # 1. Drag horizontal workspace splitter right by +120px (default fake width=1000 -> +0.12)
+                start_ratio = app.config.layout_ratios["transcript_ratio"]
+                self.assertAlmostEqual(start_ratio, DEFAULT_LAYOUT_RATIOS["transcript_ratio"])
+                app.workspace_splitter._handle_press(types.SimpleNamespace(x_root=500, y_root=200))
+                app.workspace_splitter._handle_motion(types.SimpleNamespace(x_root=620, y_root=200))
+                app.workspace_splitter._handle_release(types.SimpleNamespace(x_root=620, y_root=200))
+                min_r, max_r = LAYOUT_RATIO_BOUNDS["transcript_ratio"]
+                self.assertGreater(app.config.layout_ratios["transcript_ratio"], start_ratio)
+                self.assertGreaterEqual(app.config.layout_ratios["transcript_ratio"], min_r)
+                self.assertLessEqual(app.config.layout_ratios["transcript_ratio"], max_r)
+
+                # 2. Drag vertical composer splitter up by 40px (delta=-40 -> invert=True -> +40px height)
+                start_comp_h = app.config.layout_ratios["composer_height"]
+                app.composer_splitter._handle_press(types.SimpleNamespace(x_root=500, y_root=400))
+                app.composer_splitter._handle_motion(types.SimpleNamespace(x_root=500, y_root=360))
+                app.composer_splitter._handle_release(types.SimpleNamespace(x_root=500, y_root=360))
+                self.assertAlmostEqual(
+                    app.config.layout_ratios["composer_height"],
+                    start_comp_h + 40.0,
+                )
+
+                # 3. Show logs and drag log splitter up by 50px (delta=-50 -> +50px height)
+                app.toggle_logs()
+                start_log_h = app.config.layout_ratios["log_height"]
+                app.log_splitter._handle_press(types.SimpleNamespace(x_root=500, y_root=600))
+                app.log_splitter._handle_motion(types.SimpleNamespace(x_root=500, y_root=550))
+                app.log_splitter._handle_release(types.SimpleNamespace(x_root=500, y_root=550))
+                self.assertAlmostEqual(
+                    app.config.layout_ratios["log_height"],
+                    start_log_h + 50.0,
+                )
+
+                # Verify persisted layout_ratios reload cleanly from disk
+                reloaded = AppConfig.load(cfg_path)
+                self.assertAlmostEqual(
+                    reloaded.layout_ratios["transcript_ratio"],
+                    app.config.layout_ratios["transcript_ratio"],
+                )
+                self.assertAlmostEqual(
+                    reloaded.layout_ratios["composer_height"],
+                    app.config.layout_ratios["composer_height"],
+                )
+                self.assertAlmostEqual(
+                    reloaded.layout_ratios["log_height"],
+                    app.config.layout_ratios["log_height"],
+                )
+            finally:
+                app.on_close()
+
+    def test_log_drawer_hidden_by_default_and_toggle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _bus, _log_mgr, _store, _cfg_path = self._create_app(tmp)
+            try:
+                self.assertFalse(app.log_drawer.is_visible)
+                self.assertFalse(app.log_drawer.visible)
+                self.assertFalse(app.log_splitter.visible)
+
+                app.toggle_logs()
+                self.assertTrue(app.log_drawer.is_visible)
+                self.assertTrue(app.log_drawer.visible)
+                self.assertTrue(app.log_splitter.visible)
+
+                app.toggle_logs()
+                self.assertFalse(app.log_drawer.is_visible)
+                self.assertFalse(app.log_drawer.visible)
+                self.assertFalse(app.log_splitter.visible)
             finally:
                 app.on_close()
 
