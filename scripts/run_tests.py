@@ -1,7 +1,8 @@
 """Unified test and syntax check runner for Ecoute.
 
-Discovers and runs Python syntax checks (py_compile) as well as unittest
-suites under tests/backend, tests/frontend, and (when present) tests/e2e.
+Discovers and runs Python syntax checks (py_compile), frontend TypeScript/Vite
+build checks (when frontend/package.json exists), and unittest suites under
+tests/backend, tests/frontend, and (when present) tests/e2e.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import py_compile
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -127,17 +129,70 @@ def run_unittest_suite(
     return "PASS", f"Executed {len(test_files)} test file(s)."
 
 
+def run_frontend_build(
+    root: Path,
+    verbose: bool = False,
+    fail_on_missing: bool = False,
+) -> tuple[str, str]:
+    """Run TypeScript typecheck and Vite production build when frontend/package.json exists."""
+    frontend_dir = root / "frontend"
+    pkg_json = frontend_dir / "package.json"
+    if not pkg_json.is_file():
+        status = "FAIL" if fail_on_missing else "SKIP"
+        return status, "frontend/package.json not found."
+
+    npm_exe = shutil.which("npm")
+    if npm_exe is None:
+        status = "FAIL" if fail_on_missing else "SKIP"
+        return status, "npm executable not found in PATH."
+
+    if not (frontend_dir / "node_modules").is_dir():
+        install_cmd = (
+            [npm_exe, "ci"]
+            if (frontend_dir / "package-lock.json").is_file()
+            else [npm_exe, "install"]
+        )
+        install_proc = subprocess.run(
+            install_cmd,
+            cwd=frontend_dir,
+            capture_output=not verbose,
+            text=True,
+        )
+        if install_proc.returncode != 0:
+            if not verbose and install_proc.stderr:
+                print(install_proc.stderr, file=sys.stderr)
+            return "FAIL", f"Frontend dependency install exited with code {install_proc.returncode}."
+
+    build_proc = subprocess.run(
+        [npm_exe, "run", "build"],
+        cwd=frontend_dir,
+        capture_output=not verbose,
+        text=True,
+    )
+    if build_proc.returncode != 0:
+        if not verbose and build_proc.stdout:
+            print(build_proc.stdout)
+        if not verbose and build_proc.stderr:
+            print(build_proc.stderr, file=sys.stderr)
+        return "FAIL", f"Frontend build exited with code {build_proc.returncode}."
+
+    dist_index = frontend_dir / "dist" / "index.html"
+    if not dist_index.is_file():
+        return "FAIL", "Frontend build completed without producing frontend/dist/index.html."
+    return "PASS", "Built frontend TypeScript/Vite bundle (frontend/dist/index.html)."
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments for the unified test runner."""
     parser = argparse.ArgumentParser(
-        description="Run Ecoute syntax checks and unittest suites."
+        description="Run Ecoute syntax checks, frontend build, and unittest suites."
     )
     parser.add_argument(
         "-s",
         "--suite",
-        choices=["all", "syntax", "backend", "frontend", "e2e"],
+        choices=["all", "syntax", "backend", "frontend-build", "frontend", "e2e"],
         default="all",
-        help="Suite to run (default: all -> syntax, backend, frontend, plus e2e if present).",
+        help="Suite to run (default: all -> syntax, backend, frontend-build, frontend, plus e2e if present).",
     )
     parser.add_argument(
         "-v",
@@ -158,7 +213,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
     if args.suite == "all":
-        selected = list(DEFAULT_SUITES)
+        selected = ["syntax", "backend"]
+        if (REPO_ROOT / "frontend" / "package.json").is_file():
+            selected.append("frontend-build")
+        selected.append("frontend")
         if (REPO_ROOT / resolve_e2e_dir(REPO_ROOT)).is_dir():
             selected.append("e2e")
     else:
@@ -169,6 +227,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n==> Running {target}...")
         if target == "syntax":
             status, detail = run_syntax_checks(REPO_ROOT, verbose=args.verbose)
+        elif target == "frontend-build":
+            status, detail = run_frontend_build(
+                REPO_ROOT,
+                verbose=args.verbose,
+                fail_on_missing=args.fail_on_missing,
+            )
         else:
             suite_rel = resolve_e2e_dir(REPO_ROOT) if target == "e2e" else TEST_SUITE_DIRS[target]
             status, detail = run_unittest_suite(

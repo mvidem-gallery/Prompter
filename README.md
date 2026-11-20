@@ -14,20 +14,21 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
 ## 🏗️ Architecture
 
-Ecoute is structured around a modular separation between audio/transcription/AI services (`backend/`), the desktop GUI (`ui/` + `main.py`), and developer tooling (`scripts/`):
+Ecoute is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`backend/`), the React + TypeScript + KaTeX desktop UI (`frontend/` + `main.py` via `pywebview`), and developer tooling (`scripts/`):
 
 - **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
-- **Desktop UI:** `customtkinter`, `matplotlib` & `pillow` (for high-DPI dark-mode LaTeX formula rendering)
+- **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `frontend/dist/` serving
+- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`frontend/`) hosted in a native `pywebview` window (`main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
 - **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
-- **Tests:** Python `unittest` (compatible with `pytest`)
+- **Tests:** Python `unittest` (compatible with `pytest`) + TypeScript/Vite build check (`tsc -b && vite build`)
 
 ### Key Features
 
 - **Unified Single-Window AI Chat (`ChatPane` & `ChatComposer`):** Voice-recognized speaker questions, live streaming AI hints, and typed multi-turn chat all render in one unified `ChatPane` feed with optional **Use transcript context** toggle, quick-action prompt chips, stop/regenerate/new-chat controls, a collapsible `TranscriptPane` toggle (`Сховати транскрипт` / `Показати транскрипт`), and Markdown/JSON session export.
 - **Expanded Gemini Model Catalog & Quick Switcher:** Curated `AVAILABLE_GEMINI_MODELS` (e.g., `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-hydrogen`) and `AVAILABLE_GEMINI_TRANSCRIBER_MODELS` with a quick model selector in the main window, dropdown + custom model entry in `SettingsModal`, and automatic fallback persisted via `active_responder_model`.
-- **Per-Widget UI Scaling (`WidgetScalePopover`):** Independent scaling (`0.75x`–`1.60x`) for `header`, `toolbar`, `transcript`, `chat`, `composer`, and `logs` via the `Aa Масштаб` popover, with one-click reset and automatic persistence in `config.json` (`widget_scales`).
-- **LaTeX Formula & Code Rendering (`FormulaRenderer`):** Inline (`$...$`) and block (`$$...$$`) LaTeX math expressions (including `\text{...}`, `\textrm{...}`, and `\operatorname{...}` normalization) rendered to cached high-DPI dark-mode images via `matplotlib` + `pillow`, with automatic human-readable Unicode fallback (`format_fallback`) when matplotlib is unavailable or an expression cannot be parsed, plus framed code blocks with one-click copy.
-- **Cursor-Based Pane Resizing (`SplitterHandle` & `layout_ratios`):** Draggable horizontal and vertical splitters (`sb_h_double_arrow` / `sb_v_double_arrow` resize cursors) between `TranscriptPane` and `ChatPane`, above `ChatComposer`, and above `LogDrawer`, with clamped pane sizes automatically persisted in `config.json` (`layout_ratios`).
+- **Per-Widget UI Scaling (`ScalePopover`):** Independent scaling (`0.75x`–`1.60x`) for `header`, `toolbar`, `transcript`, `chat`, `composer`, and `logs` via the `Aa Масштаб` popover, with one-click reset and automatic persistence in `config.json` (`widget_scales`).
+- **LaTeX Formula & Code Rendering (`KaTeX` + `highlight.js`):** Inline (`$...$`) and block (`$$...$$`) LaTeX math expressions rendered natively in the React UI with KaTeX (`remark-math` + `rehype-katex`), alongside syntax-highlighted code blocks (`rehype-highlight`) with one-click copy.
+- **Cursor-Based Pane Resizing (`layout_ratios`):** Draggable horizontal and vertical splitters between `TranscriptPane` and `ChatPane`, above `ChatComposer`, and above `LogDrawer`, with clamped pane sizes automatically persisted in `config.json` (`layout_ratios`).
 - **Instrument Controls:**
   - `HeaderBar`: segmented status pills (`Audio`, `Whisper`, `Gemini`), live audio activity indicator, and Settings modal trigger.
   - `Toolbar`: pause/resume capture, manual response trigger, auto-respond toggle, response interval slider, microphone toggle, log drawer toggle (with error count badge), and session export.
@@ -38,8 +39,8 @@ Ecoute is structured around a modular separation between audio/transcription/AI 
 
 ```text
 ecoute/
-├── main.py                      # Thin CLI / application entrypoint
-├── backend/                     # Core audio, transcription, AI & session services
+├── main.py                      # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
+├── backend/                     # Core audio, transcription, AI, session & server services
 │   ├── core/
 │   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
 │   │   ├── events.py            # Thread-safe EventBus & AppState / StatusStore
@@ -53,30 +54,25 @@ ecoute/
 │   │   ├── whisper_local.py     # Local faster-whisper transcription provider
 │   │   ├── gemini.py            # Gemini transcription, streaming responder & chat
 │   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
-│   └── session/
-│       ├── store.py             # Transcript, Q&A & AI chat history store
-│       └── exporter.py          # Markdown / plain-text / JSON session export
-├── ui/                          # Modular CustomTkinter desktop UI
-│   ├── theme.py                 # Centralized colors, typography, spacing, status styles
-│   ├── app.py                   # EcouteApp controller subscribing to backend events
-│   ├── rendering/
-│   │   └── formula_renderer.py  # LaTeX segmentation, matplotlib rendering & LRU cache
-│   └── components/
-│       ├── header.py            # Status pills, audio activity indicator, settings button
-│       ├── toolbar.py           # Capture, auto-respond, interval, mic & export controls
-│       ├── transcript_pane.py   # Collapsible live transcript view with search/filter
-│       ├── chat_pane.py         # Unified voice + live AI + multi-turn chat feed
-│       ├── chat_composer.py     # Prompt input, quick-action chips & context toggle
-│       ├── scale_popover.py    # Per-widget UI scaling popover (0.75x - 1.60x)
-│       ├── settings_modal.py    # Audio device, model catalog & prompt settings dialog
-│       ├── splitter.py          # Draggable horizontal/vertical pane splitter handles
-│       └── log_drawer.py        # Default-hidden collapsible structured log drawer
+│   ├── session/
+│   │   ├── store.py             # Transcript, Q&A & AI chat history store
+│   │   └── exporter.py          # Markdown / plain-text / JSON session export
+│   └── server/
+│       ├── app.py               # FastAPI REST endpoints & static frontend/dist serving
+│       ├── schemas.py           # Pydantic request/response schemas
+│       └── ws.py                # WebSocketHub broadcasting EventBus events
+├── frontend/                    # React + TypeScript + Tailwind + Vite + KaTeX UI
+│   ├── package.json             # Frontend dependencies & build scripts
+│   ├── vite.config.ts           # Vite config & dev proxy to FastAPI
+│   ├── src/                     # React components, hooks, REST/WS client & types
+│   └── dist/                    # Production static bundle served by FastAPI
+├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
 ├── scripts/
-│   └── run_tests.py             # Unified syntax check & unittest runner
+│   └── run_tests.py             # Unified syntax check, frontend build & unittest runner
 ├── tests/
-│   ├── backend/                 # Backend unit tests (mocked audio/API clients)
-│   ├── frontend/                # UI state, formula renderer & component unit tests
-│   └── e2e/                     # End-to-end pipeline, chat & unified window smoke tests
+│   ├── backend/                 # Backend & FastAPI server unit tests
+│   ├── frontend/                # Main entrypoint, React scaffold & legacy UI tests
+│   └── e2e/                     # End-to-end FastAPI, WebSocket, chat & launch smoke tests
 └── requirements.txt
 ```
 
@@ -87,6 +83,7 @@ ecoute/
 ### 📋 Prerequisites
 
 - **Python 3.10+**
+- **Node.js 18+ & npm** (for building the React + TypeScript + Vite frontend bundle)
 - **Windows OS** (required for WASAPI speaker loopback via `PyAudioWPatch`)
 - **FFmpeg** (required for audio decoding/processing)
 - *(Optional)* API keys for cloud providers:
@@ -121,7 +118,16 @@ choco install ffmpeg
    pip install -r requirements.txt
    ```
 
-4. *(Optional)* Configure API keys in `keys.py` (git-ignored) or environment variables:
+4. Install frontend dependencies and build the production React bundle (`frontend/dist/`):
+
+   ```powershell
+   Push-Location frontend
+   npm ci
+   npm run build
+   Pop-Location
+   ```
+
+5. *(Optional)* Configure API keys in `keys.py` (git-ignored) or environment variables:
 
    ```python
    # keys.py
@@ -131,7 +137,7 @@ choco install ffmpeg
 
 ### 🎬 Running Ecoute
 
-Start the desktop application:
+Start the desktop application (FastAPI + React UI inside a native `pywebview` window):
 
 ```powershell
 python main.py
@@ -143,22 +149,36 @@ To enable cloud API mode (`--api` / `--gemini`):
 python main.py --api
 ```
 
+Optional launch flags:
+
+```powershell
+# Bind the local FastAPI server to an explicit port
+python main.py --port 8765
+
+# Launch the legacy CustomTkinter desktop UI instead of pywebview
+python main.py --legacy-tk
+```
+
+For frontend UI development with hot-module reload, run `npm run dev` inside `frontend/` alongside the FastAPI backend.
+
 ---
 
 ## 🧪 Running Tests
 
-Use the unified test runner in `scripts/run_tests.py` to run syntax checks and `unittest` suites:
+Use the unified test runner in `scripts/run_tests.py` to run Python syntax checks, the frontend TypeScript/Vite build check, and `unittest` suites:
 
 ```powershell
-# Run syntax checks + tests/backend + tests/frontend (and tests/e2e if present)
+# Run syntax + backend + frontend-build + frontend + e2e
 python scripts/run_tests.py
 
 # Verbose output
 python scripts/run_tests.py -v
 
-# Run a specific suite: syntax | backend | frontend | e2e
+# Run a specific suite: syntax | backend | frontend-build | frontend | e2e
+python scripts/run_tests.py --suite frontend-build -v
 python scripts/run_tests.py --suite backend -v
 python scripts/run_tests.py --suite frontend -v
+python scripts/run_tests.py --suite e2e -v
 
 # Treat missing/empty test directories as failures (useful in CI)
 python scripts/run_tests.py --fail-on-missing
