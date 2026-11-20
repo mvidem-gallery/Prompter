@@ -166,7 +166,7 @@ tasks:
 
   - id: T-014
     owner: frontend
-    status: ready
+    status: done
     title: "Wire ui/app.py to unified single-window chat, live model switching, and per-widget scaling"
     branch: frontend/unified-window-wiring
     depends_on: [T-013]
@@ -179,7 +179,7 @@ tasks:
 
   - id: T-015
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Update E2E smoke tests and README.md for unified window, expanded Gemini models, and widget scaling"
     branch: architect-ops/unified-window-e2e
     depends_on: [T-014]

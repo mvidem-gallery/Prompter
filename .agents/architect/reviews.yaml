@@ -103,3 +103,11 @@ reviews:
     patch_id: cdfaa4fca9b9f72c96140eac3ee5ad45490c3c57
     verdict: reviewed-ok
     summary: "Unified voice+typed ChatPane (role='voice' with speaker badge), per-widget set_scale() across all main-window components, WidgetScalePopover, and expanded model SettingsModal (39/39 frontend tests passing)."
+
+  - change_id: CHG-F-007
+    role: frontend
+    branch: frontend/unified-window-wiring
+    commit_sha: 1d6bf6c4e8c9a01e927f039bba142d354ff81dcf
+    patch_id: 523f5bb4b7e4617387d5e58ff300642f0892a904
+    verdict: reviewed-ok
+    summary: "Wired ui/app.py to unified single-window ChatPane (routing TOPIC_TRANSCRIPT and TOPIC_RESPONSE without ResponsePane tabs), TranscriptPane toggle, live Gemini model switching, and per-widget scaling with config persistence (42/42 frontend tests passing)."
