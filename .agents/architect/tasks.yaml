@@ -299,7 +299,7 @@ tasks:
 
   - id: T-024
     owner: architect-ops
-    status: ready
+    status: done
     title: "Verify E2E and full test suite for app reliability and UX improvements"
     branch: architect-ops/app-improvements-e2e
     depends_on: [T-022, T-023]

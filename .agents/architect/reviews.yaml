@@ -183,3 +183,11 @@ reviews:
     patch_id: 388b49e1389303a495bb061920be1c618163403a
     verdict: reviewed-ok
     summary: "Added WS reconnect state sync, 100ms streaming Markdown throttle, transcript search match count & smart auto-scroll lock, desktop keyboard shortcuts, and fixed COR-O-001 in main.py; Vite build and 56/56 frontend tests pass."
+
+  - change_id: CHG-O-007
+    role: architect-ops
+    branch: architect-ops/app-improvements-e2e
+    commit_sha: a8fa9868d802e7ff49ecb7d8111db406c84171fb
+    patch_id: 1b6bdefaaf2afc0f50fca7852471862e17f0e8ff
+    verdict: reviewed-ok
+    summary: "Added TOPIC_SESSION WebSocket forwarding E2E test in tests/e2e/test_react_fastapi_e2e.py and .agents/tests/e2e/; verified all 5 run_tests.py suites (70 syntax, 40 backend, frontend-build, 56 frontend, 11 e2e) and 14 .agents/tests/e2e tests pass."
