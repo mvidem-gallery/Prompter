@@ -47,3 +47,19 @@ reviews:
     patch_id: 2ef96affc93964490dd3c71887e3d5a35c653e51
     verdict: reviewed-ok
     summary: "Added E2E smoke tests and fixtures in .agents/tests/e2e/ and updated scripts/run_tests.py (all 4 suites passing)."
+
+  - change_id: CHG-003
+    role: backend
+    branch: backend/ai-chat-engine
+    commit_sha: 23b6fa2ab6dcef4a5f49b32c42464f5fcb7122c3
+    patch_id: f87c10c0e8158ae0d4d1ab040fb3932ca49f3923
+    verdict: reviewed-ok
+    summary: "Clean multi-turn chat streaming with cooperative cancellation, transcript context injection, ChatMessage store/export, matplotlib/pillow deps, and 25/25 backend tests passing."
+
+  - change_id: CHG-F-003
+    role: frontend
+    branch: frontend/theme-and-formula-renderer
+    commit_sha: a7e2be34c4f12ade2509ab2e5f74f3a3fa39b158
+    patch_id: 23e902a64b15362edc31f65517656fbf5656fb6c
+    verdict: reviewed-ok
+    summary: "Modernized Gemini-style dark ui/theme.py and clean ui/rendering/formula_renderer.py with code-protected LaTeX segmentation, LRU cache, and graceful fallback."
