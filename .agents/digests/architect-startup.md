@@ -4,7 +4,7 @@
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
 
 ## Last Sub-Run Exit Signals
-- `backend`: _no exit.json_
+- `backend`: **AWAITING_REVIEW** (task `T-012`) — Implemented T-012 on backend/models-and-widget-scales (CHG-004): expanded Gemini model catalog in backend/core/config.py, added active_responder_model and clamped widget_scales to AppConfig, updated GeminiResponder with active_model priority and set_active_model(), and verified 28/28 backend unit tests pass.
 - `frontend`: _no exit.json_
 - `architect-ops`: _no exit.json_
 
