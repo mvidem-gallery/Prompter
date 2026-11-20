@@ -115,7 +115,7 @@ tasks:
 
   - id: T-010
     owner: frontend
-    status: ready
+    status: done
     title: "Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls"
     branch: frontend/chat-app-wiring
     depends_on: [T-007, T-009]
@@ -128,7 +128,7 @@ tasks:
 
   - id: T-011
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Add E2E smoke tests for AI chat & formula pipeline and update README.md"
     branch: architect-ops/chat-e2e-and-docs
     depends_on: [T-010]
