@@ -35,27 +35,31 @@ from backend.providers import GeminiResponder, create_transcriber
 from backend.session.exporter import export_session
 from backend.session.store import SessionStore
 from ui.components import (
+    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     ActionToolbar,
     ChatComposer,
     ChatPane,
     HeaderBar,
     LogDrawer,
     QuickActionChip,
-    ResponsePane,
     SettingsData,
     SettingsModal,
     TranscriptPane,
+    WidgetScalePopover,
 )
 from ui.rendering import FormulaRenderer
 from ui.theme import (
     APPEARANCE_MODE,
     COLORS,
     COLOR_THEME,
+    DEFAULT_WIDGET_SCALES,
     FONTS,
     SPACING,
     WINDOW_MIN_SIZE,
     WINDOW_SIZE,
     WINDOW_TITLE,
+    clamp_widget_scale,
 )
 
 DEFAULT_CONFIG_PATH = Path("config.json")
@@ -104,12 +108,14 @@ class EcouteApp:
         self._refresh_after_id: Any = None
         self._audio_activity_after_id: Any = None
         self._settings_modal: SettingsModal | None = None
+        self._scale_popover: WidgetScalePopover | None = None
 
         self.formula_renderer = FormulaRenderer()
         self._chat_streaming = False
         self._chat_cancel_event: threading.Event | None = None
         self._active_chat_message_id: str | None = None
-        self._active_right_tab: str = "chat"
+        self._active_live_response_id: str | None = None
+        self.transcript_visible: bool = True
 
         self._subscribe_events()
         self._build_ui()
@@ -178,65 +184,88 @@ class EcouteApp:
             pady=(0, SPACING["md"]),
         )
 
-        workspace = ctk.CTkFrame(self.root, fg_color="transparent")
-        workspace.grid(
+        self.workspace = ctk.CTkFrame(self.root, fg_color="transparent")
+        self.workspace.grid(
             row=2,
             column=0,
             sticky="nsew",
             padx=SPACING["xxl"],
             pady=(0, SPACING["lg"]),
         )
-        workspace.grid_columnconfigure(0, weight=4)
-        workspace.grid_columnconfigure(1, weight=6)
-        workspace.grid_rowconfigure(0, weight=1)
+        self.workspace.grid_columnconfigure(0, weight=4)
+        self.workspace.grid_columnconfigure(1, weight=6)
+        self.workspace.grid_rowconfigure(0, weight=1)
 
         self.transcript_pane = TranscriptPane(
-            workspace,
+            self.workspace,
             on_copy=self._copy_text_to_clipboard,
             on_filter_change=self.on_transcript_filter_change,
         )
         self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["sm"]))
 
-        right_panel = ctk.CTkFrame(workspace, fg_color="transparent")
-        right_panel.grid(row=0, column=1, sticky="nsew", padx=(SPACING["sm"], 0))
-        right_panel.grid_columnconfigure(0, weight=1)
-        right_panel.grid_rowconfigure(0, weight=0)
-        right_panel.grid_rowconfigure(1, weight=1)
-        right_panel.grid_rowconfigure(2, weight=0)
+        self.right_panel = ctk.CTkFrame(self.workspace, fg_color="transparent")
+        self.right_panel.grid(row=0, column=1, sticky="nsew", padx=(SPACING["sm"], 0))
+        self.right_panel.grid_columnconfigure(0, weight=1)
+        self.right_panel.grid_rowconfigure(0, weight=0)
+        self.right_panel.grid_rowconfigure(1, weight=1)
+        self.right_panel.grid_rowconfigure(2, weight=0)
 
-        tab_bar = ctk.CTkFrame(right_panel, fg_color="transparent")
-        tab_bar.grid(row=0, column=0, sticky="ew", pady=(0, SPACING["xs"]))
+        controls_bar = ctk.CTkFrame(self.right_panel, fg_color="transparent")
+        controls_bar.grid(row=0, column=0, sticky="ew", pady=(0, SPACING["xs"]))
+        controls_bar.grid_columnconfigure(0, weight=1)
 
-        self.chat_tab_button = ctk.CTkButton(
-            tab_bar,
-            text="✦ Gemini Chat",
-            width=128,
-            height=28,
-            corner_radius=SPACING["chip_radius"],
-            font=FONTS["label_bold"],
-            fg_color=COLORS["accent_gemini_muted"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["accent_gemini"],
-            command=lambda: self.switch_right_tab("chat"),
-        )
-        self.chat_tab_button.pack(side="left", padx=(0, SPACING["xs"]))
-
-        self.live_tab_button = ctk.CTkButton(
-            tab_bar,
-            text="Live-підказка",
-            width=120,
+        self.transcript_toggle_button = ctk.CTkButton(
+            controls_bar,
+            text="◧ Сховати транскрипт",
+            width=155,
             height=28,
             corner_radius=SPACING["chip_radius"],
             font=FONTS["label"],
             fg_color=COLORS["bg_surface"],
             hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["text_muted"],
-            command=lambda: self.switch_right_tab("live"),
+            text_color=COLORS["text_secondary"],
+            command=self.toggle_transcript_pane,
         )
-        self.live_tab_button.pack(side="left")
+        self.transcript_toggle_button.pack(side="left")
+
+        right_controls = ctk.CTkFrame(controls_bar, fg_color="transparent")
+        right_controls.pack(side="right")
+
+        ctk.CTkLabel(
+            right_controls,
+            text="Модель:",
+            font=FONTS["label"],
+            text_color=COLORS["text_muted"],
+        ).pack(side="left", padx=(0, SPACING["xs"]))
+
+        self.model_var = ctk.StringVar(value=self._get_active_gemini_model())
+        self.model_selector = ctk.CTkOptionMenu(
+            right_controls,
+            values=self._get_available_gemini_models(),
+            variable=self.model_var,
+            width=190,
+            height=28,
+            font=FONTS["label"],
+            command=self.set_active_model,
+        )
+        self.model_selector.pack(side="left", padx=(0, SPACING["xs"]))
+
+        self.scale_button = ctk.CTkButton(
+            right_controls,
+            text="Aa Масштаб",
+            width=105,
+            height=28,
+            corner_radius=SPACING["chip_radius"],
+            font=FONTS["label"],
+            fg_color=COLORS["bg_surface"],
+            hover_color=COLORS["btn_secondary_hover"],
+            text_color=COLORS["text_secondary"],
+            command=self.open_scale_popover,
+        )
+        self.scale_button.pack(side="left")
 
         self.chat_pane = ChatPane(
-            right_panel,
+            self.right_panel,
             formula_renderer=self.formula_renderer,
             on_copy_message=self._copy_chat_message,
             on_copy_code=self._copy_code_block,
@@ -246,7 +275,7 @@ class EcouteApp:
         self.chat_pane.grid(row=1, column=0, sticky="nsew", pady=(0, SPACING["sm"]))
 
         self.chat_composer = ChatComposer(
-            right_panel,
+            self.right_panel,
             use_transcript_context=self.config.include_transcript_context,
             on_send=self.send_chat_message,
             on_stop=self.stop_chat_generation,
@@ -254,10 +283,6 @@ class EcouteApp:
             on_context_toggle=self.on_chat_context_toggle,
         )
         self.chat_composer.grid(row=2, column=0, sticky="ew")
-
-        self.response_pane = ResponsePane(right_panel)
-        self.response_pane.grid(row=1, column=0, rowspan=2, sticky="nsew")
-        self.response_pane.grid_remove()
 
         self.log_drawer = LogDrawer(
             self.root,
@@ -272,6 +297,7 @@ class EcouteApp:
             padx=SPACING["xxl"],
             pady=(0, SPACING["xl"]),
         )
+        self._apply_initial_widget_scales()
 
     def _initialize_pipeline(self) -> None:
         try:
@@ -309,14 +335,18 @@ class EcouteApp:
             self.transcriber = transcriber
 
             self.log_manager.set_status("gemini", "Підключення...", "busy")
+            active_model = self._get_active_gemini_model()
+            ordered_models = self._build_ordered_models(active_model)
             responder = GeminiResponder(
-                models=self.config.gemini_responder_models,
+                models=ordered_models,
                 response_interval=self.config.response_interval,
                 system_prompt=self.config.interview_system_prompt,
                 chat_system_prompt=self.config.chat_system_prompt,
                 log_manager=self.log_manager,
                 event_bus=self.event_bus,
             )
+            if hasattr(responder, "set_active_model"):
+                responder.set_active_model(active_model)
             responder.set_auto_respond(self.config.auto_respond)
             self.responder = responder
 
@@ -345,8 +375,6 @@ class EcouteApp:
         self.toolbar.set_pipeline_ready(True)
         if self.transcriber is not None and not self.transcriber.get_transcript():
             self.transcript_pane.clear()
-        if self.responder is not None:
-            self.response_pane.set_status(self.responder.get_status())
 
     def _schedule_ui_refresh(self) -> None:
         self.process_pending_events()
@@ -403,32 +431,17 @@ class EcouteApp:
                     ts = datetime.fromisoformat(ts_raw) if isinstance(ts_raw, str) and ts_raw else None
                     if speaker and text:
                         self.session_store.add_transcript(speaker, text, timestamp=ts)
+                        ts_label = ts.strftime("%H:%M:%S") if ts is not None else ""
+                        self.chat_pane.add_voice_message(
+                            text,
+                            speaker=speaker,
+                            timestamp=ts_label,
+                        )
                 if entries or transcript_text:
                     level = float(payload.get("audio_level", 0.85))
                     self._pulse_audio_activity(level)
             elif event.topic == TOPIC_RESPONSE:
-                text = str(payload.get("text", ""))
-                model_name = str(payload.get("model_name", ""))
-                is_final = bool(payload.get("is_final", False))
-                cleared = bool(payload.get("cleared", False))
-                ttft = float(payload.get("ttft_seconds", 0.0))
-                elapsed = float(payload.get("elapsed_seconds", 0.0))
-
-                if text:
-                    self.response_pane.set_text(text)
-                if cleared:
-                    self.response_pane.set_status(f"Очищено ({model_name})" if model_name else "Очищено")
-                elif is_final:
-                    self.response_pane.set_status(f"{model_name} • {ttft:.1f}/{elapsed:.1f} с")
-                    if text:
-                        self.session_store.add_response(
-                            text=text,
-                            model_name=model_name,
-                            ttft_seconds=ttft,
-                            elapsed_seconds=elapsed,
-                        )
-                elif model_name:
-                    self.response_pane.set_status(f"{model_name} • старт {ttft:.1f} с...")
+                self._handle_live_response_event(payload)
             elif event.topic == TOPIC_CHAT:
                 self._handle_chat_event(payload)
 
@@ -463,41 +476,184 @@ class EcouteApp:
         self._drain_queue(self.speaker_queue)
         self._drain_queue(self.mic_queue)
         self.transcript_pane.clear()
-        self.response_pane.clear()
+        self._active_live_response_id = None
         self._reset_audio_activity()
 
-    def switch_right_tab(self, tab: str) -> None:
-        """Switch right workspace view between Gemini Chat and Live Hint."""
-        target = "live" if tab == "live" else "chat"
-        self._active_right_tab = target
-        if target == "chat":
-            self.response_pane.grid_remove()
-            self.chat_pane.grid(row=1, column=0, sticky="nsew", pady=(0, SPACING["sm"]))
-            self.chat_composer.grid(row=2, column=0, sticky="ew")
-            self.chat_tab_button.configure(
-                fg_color=COLORS["accent_gemini_muted"],
-                text_color=COLORS["accent_gemini"],
-                font=FONTS["label_bold"],
+    def _handle_live_response_event(self, payload: dict[str, Any]) -> None:
+        """Route live AI hints (TOPIC_RESPONSE) directly into the unified ChatPane."""
+        text = str(payload.get("text", ""))
+        model_name = str(payload.get("model_name", ""))
+        is_final = bool(payload.get("is_final", False))
+        cleared = bool(payload.get("cleared", False))
+        ttft = float(payload.get("ttft_seconds", 0.0))
+        elapsed = float(payload.get("elapsed_seconds", 0.0))
+
+        if cleared:
+            if self._active_live_response_id is not None:
+                self.chat_pane.finish_streaming(message_id=self._active_live_response_id)
+                self._active_live_response_id = None
+            return
+
+        if text:
+            if self._active_live_response_id is None:
+                self._active_live_response_id = f"live-{uuid.uuid4().hex[:8]}"
+            self.chat_pane.set_assistant_message(
+                text,
+                message_id=self._active_live_response_id,
+                streaming=not is_final,
             )
-            self.live_tab_button.configure(
-                fg_color=COLORS["bg_surface"],
-                text_color=COLORS["text_muted"],
-                font=FONTS["label"],
-            )
+
+        if is_final:
+            if text:
+                self.session_store.add_response(
+                    text=text,
+                    model_name=model_name,
+                    ttft_seconds=ttft,
+                    elapsed_seconds=elapsed,
+                )
+            self._active_live_response_id = None
+
+    def toggle_transcript_pane(self, visible: bool | None = None) -> bool:
+        """Show or collapse the side TranscriptPane for pure single-window chat mode."""
+        target = (not self.transcript_visible) if visible is None else bool(visible)
+        self.transcript_visible = target
+        if target:
+            self.workspace.grid_columnconfigure(0, weight=4)
+            self.workspace.grid_columnconfigure(1, weight=6)
+            self.transcript_pane.grid(row=0, column=0, sticky="nsew", padx=(0, SPACING["sm"]))
+            self.right_panel.grid(row=0, column=1, sticky="nsew", padx=(SPACING["sm"], 0))
+            self.transcript_toggle_button.configure(text="◧ Сховати транскрипт")
         else:
-            self.chat_pane.grid_remove()
-            self.chat_composer.grid_remove()
-            self.response_pane.grid(row=1, column=0, rowspan=2, sticky="nsew")
-            self.chat_tab_button.configure(
-                fg_color=COLORS["bg_surface"],
-                text_color=COLORS["text_muted"],
-                font=FONTS["label"],
-            )
-            self.live_tab_button.configure(
-                fg_color=COLORS["accent_gemini_muted"],
-                text_color=COLORS["accent_gemini"],
-                font=FONTS["label_bold"],
-            )
+            self.transcript_pane.grid_remove()
+            self.workspace.grid_columnconfigure(0, weight=0)
+            self.workspace.grid_columnconfigure(1, weight=1)
+            self.right_panel.grid(row=0, column=1, sticky="nsew", padx=0)
+            self.transcript_toggle_button.configure(text="◧ Показати транскрипт")
+        return self.transcript_visible
+
+    def _get_available_gemini_models(self) -> list[str]:
+        models = list(AVAILABLE_GEMINI_MODELS)
+        active = getattr(self.config, "active_responder_model", None)
+        if isinstance(active, str) and active.strip() and active.strip() not in models:
+            models.insert(0, active.strip())
+        return models
+
+    def _get_active_gemini_model(self) -> str:
+        active = getattr(self.config, "active_responder_model", None)
+        if isinstance(active, str) and active.strip():
+            return active.strip()
+        if self.config.gemini_responder_models:
+            return self.config.gemini_responder_models[0]
+        return AVAILABLE_GEMINI_MODELS[0]
+
+    def _build_ordered_models(self, primary_model: str) -> tuple[str, ...]:
+        ordered = [primary_model]
+        for model in list(self.config.gemini_responder_models) + list(DEFAULT_RESPONDER_MODELS):
+            if model and model not in ordered:
+                ordered.append(model)
+        return tuple(ordered)
+
+    def set_active_model(self, model_name: str, *, persist: bool = True) -> str:
+        """Switch the active Gemini responder model at runtime and persist to config."""
+        clean = (model_name or "").strip()
+        if not clean:
+            return self._get_active_gemini_model()
+
+        self.config.active_responder_model = clean
+        self.config.gemini_responder_models = self._build_ordered_models(clean)
+
+        if hasattr(self, "model_selector"):
+            values = self._get_available_gemini_models()
+            self.model_selector.configure(values=values)
+        if hasattr(self, "model_var"):
+            self.model_var.set(clean)
+
+        if self.responder is not None:
+            if hasattr(self.responder, "set_active_model"):
+                self.responder.set_active_model(clean)
+            else:
+                self.responder.models = self.config.gemini_responder_models
+                self.responder.active_model = clean
+
+        if persist:
+            self.config.save(self.config_path)
+        self.log_manager.log_info("Модель", f"Активна модель Gemini: {clean}")
+        return clean
+
+    def _scale_targets(self) -> dict[str, Any]:
+        return {
+            "header": self.header_bar,
+            "toolbar": self.toolbar,
+            "transcript": self.transcript_pane,
+            "chat": self.chat_pane,
+            "composer": self.chat_composer,
+            "logs": self.log_drawer,
+        }
+
+    def _get_widget_scales(self) -> dict[str, float]:
+        raw = getattr(self.config, "widget_scales", None)
+        scales = dict(DEFAULT_WIDGET_SCALES)
+        if isinstance(raw, dict):
+            for key in DEFAULT_WIDGET_SCALES:
+                if key in raw:
+                    scales[key] = clamp_widget_scale(raw[key])
+        return scales
+
+    def _apply_initial_widget_scales(self) -> None:
+        scales = self._get_widget_scales()
+        self.config.widget_scales = dict(scales)
+        for key, target in self._scale_targets().items():
+            target.set_scale(scales[key])
+
+    def set_widget_scale(self, widget_key: str, scale: float, *, persist: bool = True) -> float:
+        """Apply and persist scale for a single main-window widget."""
+        targets = self._scale_targets()
+        if widget_key not in targets:
+            raise KeyError(f"Unknown widget scale key: {widget_key}")
+        applied = targets[widget_key].set_scale(clamp_widget_scale(scale))
+        scales = self._get_widget_scales()
+        scales[widget_key] = applied
+        self.config.widget_scales = scales
+        if persist:
+            self.config.save(self.config_path)
+        return applied
+
+    def reset_widget_scales(
+        self,
+        scales: dict[str, float] | None = None,
+        *,
+        persist: bool = True,
+    ) -> dict[str, float]:
+        """Reset all per-widget scales to 1.0 (or provided defaults) and persist."""
+        updated: dict[str, float] = {}
+        for key, target in self._scale_targets().items():
+            raw_val = (scales or {}).get(key, DEFAULT_WIDGET_SCALES[key])
+            updated[key] = target.set_scale(clamp_widget_scale(raw_val))
+        self.config.widget_scales = updated
+        if persist:
+            self.config.save(self.config_path)
+        return dict(updated)
+
+    def _on_scale_popover_close(self) -> None:
+        self._scale_popover = None
+
+    def open_scale_popover(self) -> WidgetScalePopover:
+        """Open (or focus) the floating per-widget scale popover."""
+        if self._scale_popover is not None and not getattr(self._scale_popover, "destroyed", False):
+            try:
+                self._scale_popover.focus_set()
+                return self._scale_popover
+            except Exception:
+                self._scale_popover = None
+
+        self._scale_popover = WidgetScalePopover(
+            self.root,
+            initial_scales=self._get_widget_scales(),
+            on_scale_change=self.set_widget_scale,
+            on_reset=self.reset_widget_scales,
+            on_close=self._on_scale_popover_close,
+        )
+        return self._scale_popover
 
     def _get_transcript_context_for_chat(self) -> str | None:
         if not self.chat_composer.is_context_enabled():
@@ -517,7 +673,6 @@ class EcouteApp:
         if not clean_text or self._chat_streaming:
             return False
 
-        self.switch_right_tab("chat")
         user_msg_id = f"user-{uuid.uuid4().hex[:8]}"
         assistant_msg_id = f"asst-{uuid.uuid4().hex[:8]}"
 
@@ -810,11 +965,7 @@ class EcouteApp:
         )
 
     def copy_response(self) -> None:
-        text = ""
-        if self._active_right_tab == "chat":
-            text = self.chat_pane.get_last_assistant_text()
-        if not text:
-            text = self.response_pane.get_text()
+        text = self.chat_pane.get_last_assistant_text()
         if text:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
@@ -868,15 +1019,19 @@ class EcouteApp:
             else:
                 audio_device = f"[{self.config.speaker_device_index}] Device {self.config.speaker_device_index}"
 
-        primary_gemini = (
-            self.config.gemini_responder_models[0]
-            if self.config.gemini_responder_models
-            else DEFAULT_RESPONDER_MODELS[0]
+        primary_gemini = self._get_active_gemini_model()
+        transcriber_model = str(
+            getattr(
+                self.config,
+                "gemini_transcriber_model",
+                AVAILABLE_GEMINI_TRANSCRIBER_MODELS[0],
+            )
         )
         return SettingsData(
             stt_mode=self.config.transcription_mode,
             whisper_model=self.config.whisper_model_size,
             gemini_model=primary_gemini,
+            gemini_transcriber_model=transcriber_model,
             audio_device=audio_device,
             language=self.config.transcription_language,
             auto_respond=self.config.auto_respond,
@@ -894,19 +1049,31 @@ class EcouteApp:
             self.root,
             initial_settings=initial,
             available_devices=available_devices,
+            available_gemini_models=self._get_available_gemini_models(),
+            available_transcriber_models=AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
             on_save=self.apply_settings,
         )
 
     def apply_settings(self, data: SettingsData) -> None:
         """Apply updated SettingsData to AppConfig, active pipeline, and persist to disk."""
+        prev_transcriber_model = getattr(
+            self.config,
+            "gemini_transcriber_model",
+            AVAILABLE_GEMINI_TRANSCRIBER_MODELS[0],
+        )
         pipeline_changed = (
             data.stt_mode != self.config.transcription_mode
             or data.whisper_model != self.config.whisper_model_size
             or data.language != self.config.transcription_language
+            or (
+                data.stt_mode == "gemini"
+                and data.gemini_transcriber_model != prev_transcriber_model
+            )
         )
 
         self.config.transcription_mode = data.stt_mode
         self.config.whisper_model_size = data.whisper_model
+        self.config.gemini_transcriber_model = data.gemini_transcriber_model
         self.config.transcription_language = data.language
         self.config.auto_respond = data.auto_respond
         self.config.response_interval = float(data.response_interval)
@@ -917,10 +1084,7 @@ class EcouteApp:
             self.config.chat_system_prompt = data.chat_system_prompt
         self.config.max_chat_history = max(2, int(data.max_chat_history))
 
-        ordered_models = [data.gemini_model] + [
-            m for m in DEFAULT_RESPONDER_MODELS if m != data.gemini_model
-        ]
-        self.config.gemini_responder_models = tuple(ordered_models)
+        self.set_active_model(data.gemini_model, persist=False)
 
         if data.audio_device == "default":
             new_device_idx = None
