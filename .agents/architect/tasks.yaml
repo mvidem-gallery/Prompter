@@ -229,7 +229,7 @@ tasks:
 
   - id: T-019
     owner: backend
-    status: pending
+    status: ready
     title: "Add FastAPI REST + WebSocket server bridge (backend/server/) and OpenAPI contract"
     branch: backend/fastapi-ws-bridge
     depends_on: []
@@ -244,7 +244,7 @@ tasks:
 
   - id: T-020
     owner: frontend
-    status: pending
+    status: ready
     title: "Build React + TypeScript + Tailwind + KaTeX frontend (frontend/) and wire main.py via pywebview"
     branch: frontend/react-ui-scaffold
     depends_on: [T-019]
@@ -259,7 +259,7 @@ tasks:
 
   - id: T-021
     owner: architect-ops
-    status: pending
+    status: ready
     title: "Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack"
     branch: architect-ops/react-e2e-and-docs
     depends_on: [T-020]
