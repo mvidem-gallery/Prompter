@@ -77,7 +77,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between border-b border-gemini-border/70 px-5 py-3.5">
           <div className="flex items-center gap-2 text-base font-semibold text-gemini-text">
             <Settings className="h-4 w-4 text-gemini-accent" />
-            <span>Налаштування Ecoute</span>
+            <span>Налаштування Prompter</span>
           </div>
           <button
             type="button"

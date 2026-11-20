@@ -54,7 +54,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </div>
           <div>
             <h1 className="text-[1.05em] font-semibold leading-tight text-gemini-text">
-              Ecoute
+              Prompter
             </h1>
             <p className="text-[0.72em] text-gemini-muted">
               AI Interview &amp; Chat Assistant

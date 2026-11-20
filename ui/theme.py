@@ -1,4 +1,4 @@
-"""Centralized design tokens, typography, spacing, and status styles for Ecoute UI."""
+"""Centralized design tokens, typography, spacing, and status styles for Prompter UI."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ DEFAULT_WIDGET_SCALES: dict[str, float] = {
     "logs": 1.0,
 }
 
-WINDOW_TITLE = "Ecoute — AI Assistant & Live Transcript"
+WINDOW_TITLE = "Prompter — AI Assistant & Live Transcript"
 WINDOW_SIZE = "1360x820"
 WINDOW_MIN_SIZE: Tuple[int, int] = (980, 620)
 

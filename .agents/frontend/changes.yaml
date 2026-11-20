@@ -49,3 +49,8 @@ changes:
     branch: frontend/ux-and-sync-improvements
     status: active
     summary: "Add WS reconnect state sync, streaming Markdown throttle, smart auto-scroll lock, desktop keyboard shortcuts, and fix COR-O-001 in main.py"
+  - id: CHG-F-011
+    class: big
+    branch: frontend/rename-to-prompter
+    status: active
+    summary: "Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/ (with EcouteApp alias)"

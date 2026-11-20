@@ -1,4 +1,4 @@
-"""Controller and integration tests for ui.app.EcouteApp and main.py."""
+"""Controller and integration tests for ui.app.PrompterApp and main.py."""
 
 from __future__ import annotations
 
@@ -194,7 +194,7 @@ class AppControllerTests(unittest.TestCase):
         store = SessionStore(event_bus=bus)
         cfg = config or AppConfig(sessions_dir=str(Path(tmp_dir) / "sessions"))
         root = self._fake_ctk.CTk()
-        app = self.app_mod.EcouteApp(
+        app = self.app_mod.PrompterApp(
             root=root,
             config=cfg,
             config_path=Path(tmp_dir) / "config.json",
