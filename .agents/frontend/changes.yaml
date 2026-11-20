@@ -9,3 +9,8 @@ changes:
     branch: frontend/app-wiring
     status: active
     summary: "Wire ui/app.py and main.py to modular backend/ and ui/components/"
+  - id: CHG-F-003
+    class: big
+    branch: frontend/theme-and-formula-renderer
+    status: active
+    summary: "Modernize ui/theme.py for Gemini-style dark UI and build ui/rendering/formula_renderer.py"
