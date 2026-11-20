@@ -10,10 +10,14 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-033` (`backend`, **ready**): Add backend file context upload/management API and Gemini prompt/multimodal injection
+- `T-034` (`frontend`, **ready**): Add file attachment button, drag-and-drop, and context file chips in ChatComposer and App
+- `T-035` (`architect-ops`, **ready**): Add E2E test for chat file context API and verify full test suite (waiting on T-033, T-034)
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-033`: Add backend file context upload/management API and Gemini prompt/multimodal injection
+- `frontend` -> `T-034`: Add file attachment button, drag-and-drop, and context file chips in ChatComposer and App
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
