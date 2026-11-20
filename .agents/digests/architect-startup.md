@@ -9,10 +9,8 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-007` (`backend`, **ready**): Add multi-turn AI chat, streaming cancellation, transcript context, and matplotlib/pillow deps
-- `T-008` (`frontend`, **ready**): Modernize ui/theme.py for Gemini-style dark UI and build ui/rendering/formula_renderer.py
-- `T-009` (`frontend`, **pending**): Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components (waiting on T-008)
-- `T-010` (`frontend`, **pending**): Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls (waiting on T-007, T-009)
+- `T-009` (`frontend`, **ready**): Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components
+- `T-010` (`frontend`, **pending**): Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls (waiting on T-009)
 - `T-011` (`architect-ops`, **pending**): Add E2E smoke tests for AI chat & formula pipeline and update README.md (waiting on T-010)
 
 ## Review SLA Queue (Backend)
