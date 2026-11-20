@@ -382,7 +382,7 @@ tasks:
 
   - id: T-031
     owner: frontend
-    status: ready
+    status: done
     title: "Move src/main.py back to repo root main.py and update tests/frontend/"
     branch: frontend/move-main-to-root
     depends_on: []
