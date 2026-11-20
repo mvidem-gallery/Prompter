@@ -344,7 +344,7 @@ tasks:
 
   - id: T-028
     owner: backend
-    status: todo
+    status: ready
     title: "Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/"
     branch: backend/move-to-src
     depends_on: []
@@ -356,7 +356,7 @@ tasks:
 
   - id: T-029
     owner: frontend
-    status: todo
+    status: ready
     title: "Move frontend/, ui/, and main.py into src/ and update tests/frontend/"
     branch: frontend/move-to-src
     depends_on: []
@@ -369,7 +369,7 @@ tasks:
 
   - id: T-030
     owner: architect-ops
-    status: todo
+    status: ready
     title: "Update scripts/run_tests.py, E2E tests, and README.md for src/ layout and verify full suite"
     branch: architect-ops/move-to-src
     depends_on: [T-028, T-029]
