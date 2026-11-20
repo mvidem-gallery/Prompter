@@ -65,7 +65,7 @@ class UnifiedWindowE2ETests(unittest.TestCase):
         )
         cfg.save(cfg_path)
         root = self._fake_ctk.CTk()
-        app = self.app_mod.EcouteApp(
+        app = self.app_mod.PrompterApp(
             root=root,
             config=cfg,
             config_path=cfg_path,
@@ -247,7 +247,7 @@ class UnifiedWindowE2ETests(unittest.TestCase):
         self.assertNotIn(r"\text", rendered_fb.fallback_text)
         self.assertIn("Accuracy", rendered_fb.fallback_text)
 
-        # End-to-end chat flow with \text{...} formula through EcouteApp -> ChatPane
+        # End-to-end chat flow with \text{...} formula through PrompterApp -> ChatPane
         with tempfile.TemporaryDirectory() as tmp:
             app, _bus, log_mgr, _store, _cfg_path = self._create_app(tmp)
             try:

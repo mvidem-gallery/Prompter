@@ -1,4 +1,4 @@
-"""Unified test and syntax check runner for Ecoute.
+"""Unified test and syntax check runner for Prompter.
 
 Discovers and runs Python syntax checks (py_compile), frontend TypeScript/Vite
 build checks (when frontend/package.json exists), and unittest suites under
@@ -185,7 +185,7 @@ def run_frontend_build(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments for the unified test runner."""
     parser = argparse.ArgumentParser(
-        description="Run Ecoute syntax checks, frontend build, and unittest suites."
+        description="Run Prompter syntax checks, frontend build, and unittest suites."
     )
     parser.add_argument(
         "-s",

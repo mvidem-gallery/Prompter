@@ -1,1 +1,1 @@
-"""End-to-end test suite for Ecoute."""
+"""End-to-end test suite for Prompter."""
