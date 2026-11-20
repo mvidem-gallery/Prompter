@@ -4,13 +4,16 @@
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
 
 ## Last Sub-Run Exit Signals
-- `backend`: **AWAITING_REVIEW** (task `T-005`) — Removed deprecated root legacy modules (AppLogger.py, AudioRecorder.py, AudioTranscriber.py, TranscriberModels.py, GeminiResponder.py) and tiny.en.pt on backend/cleanup-legacy. All 20 backend tests and 18 frontend tests pass. Logged COR-001 in .agents/backend/corrections.yaml for Architect to update protected .antigravity/trio.yaml ownership and test commands.
+- `backend`: _no exit.json_
 - `frontend`: **AWAITING_REVIEW** (task `T-004`) — Implemented ui/app.py (EcouteApp) bridging EventBus, AppConfig, audio recorders/transcriber, providers, and SessionStore/exporter with ui/components/*, replaced main.py with a thin entrypoint, added controller/integration tests in tests/frontend/test_app_controller.py (18 frontend + 20 backend tests passing), and registered CHG-F-002 as Big.
-- `architect-ops`: **BLOCKED_HUMAN** (task `T-006`) — Added E2E smoke tests and fixtures in .agents/tests/e2e/ and updated scripts/run_tests.py (all 4 suites pass: syntax, backend, frontend, e2e). Blocked on writing tests/e2e/ due to Trio ownership in .antigravity/trio.yaml; drafted .agents/architect-ops/questions/draft-t006-tests-e2e-ownership.md.
+- `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-005` (`backend`, **ready**): Remove deprecated root legacy modules and unused assets, update .antigravity/trio.yaml test commands
-- `T-006` (`architect-ops`, **ready**): Add E2E smoke tests in tests/e2e/ and .agents/tests/e2e/ for redesigned pipeline
+- `T-007` (`backend`, **ready**): Add multi-turn AI chat, streaming cancellation, transcript context, and matplotlib/pillow deps
+- `T-008` (`frontend`, **ready**): Modernize ui/theme.py for Gemini-style dark UI and build ui/rendering/formula_renderer.py
+- `T-009` (`frontend`, **pending**): Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components (waiting on T-008)
+- `T-010` (`frontend`, **pending**): Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls (waiting on T-007, T-009)
+- `T-011` (`architect-ops`, **pending**): Add E2E smoke tests for AI chat & formula pipeline and update README.md (waiting on T-010)
 
 ## Review SLA Queue (Backend)
 - None
@@ -19,14 +22,14 @@
 - None
 
 ## Draft Questions & Proposals to Promote
-- No draft questions
+- Question draft: `.agents/architect-ops/draft-t006-tests-e2e-ownership.md`
 - No draft proposals
 
 ## Open Human Questions
-- None
+- `.agents/architect/questions/QUESTION-0001.md`
 
 ## Active Disputes Requiring Attention
 - None
 
 ## Correction Requests Targeting Architect
-- None
+- `COR-001` from `backend` on `.antigravity/trio.yaml`: ownership.backend and commands.backend_test still reference removed root legacy modules (AppLogger.py, AudioRecorder.py, AudioTranscriber.py, TranscriberModels.py, GeminiResponder.py); .antigravity/trio.yaml is protected for role 'backend'. -> Remove the 5 deleted root modules from ownership.backend and update commands.backend_test to 'python -m unittest discover -s tests/backend' and commands.frontend_test to 'python -m unittest discover -s tests/frontend'.
