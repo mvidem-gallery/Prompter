@@ -63,3 +63,11 @@ reviews:
     patch_id: 23e902a64b15362edc31f65517656fbf5656fb6c
     verdict: reviewed-ok
     summary: "Modernized Gemini-style dark ui/theme.py and clean ui/rendering/formula_renderer.py with code-protected LaTeX segmentation, LRU cache, and graceful fallback."
+
+  - change_id: CHG-F-004
+    role: frontend
+    branch: frontend/gemini-chat-components
+    commit_sha: c12308fe8af669343fe2ac5452d32accb6eb572e
+    patch_id: b2b9a66c427ea69ca585018b574f015727b26184
+    verdict: reviewed-ok
+    summary: "Clean Gemini-style ChatPane, ChatComposer, and upgraded HeaderBar/ActionToolbar/TranscriptPane/SettingsModal decoupled from backend, with 30 frontend tests passing."
