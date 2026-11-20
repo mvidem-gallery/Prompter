@@ -143,3 +143,11 @@ reviews:
     patch_id: d68f5d65f6591df8858e90be31afa4d0d8c51701
     verdict: reviewed-ok
     summary: "Added E2E tests for human-readable \\text{} formula normalization/fallback, drag splitters with layout_ratios persistence, and default-hidden LogDrawer; updated README.md and verified all test suites pass."
+
+  - change_id: CHG-006
+    role: backend
+    branch: backend/fastapi-ws-bridge
+    commit_sha: 9f1f98bbd8de913a1aa7f46818a4d3f1a3870b95
+    patch_id: f08578561b9e1a379035ffd358348b2c9ce0d386
+    verdict: reviewed-ok
+    summary: "Added FastAPI REST + WebSocket bridge (backend/server/), OpenAPI contract (.agents/contracts/openapi.yaml), dependencies in requirements.txt, and 36/36 passing backend tests."

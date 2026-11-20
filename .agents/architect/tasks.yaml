@@ -229,7 +229,7 @@ tasks:
 
   - id: T-019
     owner: backend
-    status: ready
+    status: done
     title: "Add FastAPI REST + WebSocket server bridge (backend/server/) and OpenAPI contract"
     branch: backend/fastapi-ws-bridge
     depends_on: []
