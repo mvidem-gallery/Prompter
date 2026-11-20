@@ -10,7 +10,9 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-019` (`backend`, **ready**): Add FastAPI REST + WebSocket server bridge (backend/server/) and OpenAPI contract
+- `T-020` (`frontend`, **ready**): Build React + TypeScript + Tailwind + KaTeX frontend (frontend/) and wire main.py via pywebview (waiting on T-019)
+- `T-021` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack (waiting on T-020)
 
 ## Review SLA Queue (Backend)
 - None
