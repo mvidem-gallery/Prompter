@@ -42,7 +42,9 @@ class TestMainEntrypoint(unittest.TestCase):
 
     def test_launch_webview_app_starts_uvicorn_and_webview(self) -> None:
         fake_server_mod = types.ModuleType("backend.server.app")
+        fake_runtime = object()
         fake_asgi_app = object()
+        fake_server_mod.ServerRuntime = MagicMock(return_value=fake_runtime)  # type: ignore[attr-defined]
         fake_server_mod.create_app = MagicMock(return_value=fake_asgi_app)  # type: ignore[attr-defined]
 
         fake_uvicorn = types.ModuleType("uvicorn")
@@ -66,7 +68,8 @@ class TestMainEntrypoint(unittest.TestCase):
             cfg, cfg_path = main_mod.build_startup_config(["main.py"])
             main_mod.launch_webview_app(cfg, cfg_path, port=8777)
 
-        fake_server_mod.create_app.assert_called_once_with(config=cfg, config_path=cfg_path)
+        fake_server_mod.ServerRuntime.assert_called_once_with(config=cfg, config_path=cfg_path)
+        fake_server_mod.create_app.assert_called_once_with(runtime=fake_runtime)
         fake_uvicorn.Config.assert_called_once_with(
             fake_asgi_app, host="127.0.0.1", port=8777, log_level="warning"
         )

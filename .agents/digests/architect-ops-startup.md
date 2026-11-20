@@ -2,11 +2,9 @@
 - **approved_contract_sha:** `null`
 
 ## Assigned Tasks
-- `T-021` [ready] (`architect-ops/react-e2e-and-docs`): Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack
-  - Acceptance: Update scripts/run_tests.py to also run frontend TypeScript/Vite build check when frontend/package.json exists.
-  - Acceptance: Add E2E tests in tests/e2e/ and .agents/tests/e2e/ verifying FastAPI + WebSocket + built frontend/dist serving and main.py --legacy-tk / default launch.
-  - Acceptance: Update README.md with Node.js/npm setup, frontend build, and pywebview desktop launch instructions.
-  - Acceptance: Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites.
+- `T-024` [ready] (`architect-ops/app-improvements-e2e`): Verify E2E and full test suite for app reliability and UX improvements
+  - Acceptance: Add or update E2E tests in tests/e2e/ and .agents/tests/e2e/ verifying /ws forwards TOPIC_SESSION events and frontend/dist builds cleanly.
+  - Acceptance: Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass.
   - Acceptance: Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW.
 
 ## Active Architect Rulings

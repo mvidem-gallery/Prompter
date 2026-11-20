@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 
 import main as main_mod
 from backend.core.config import AVAILABLE_GEMINI_MODELS, AppConfig
-from backend.core.events import EventBus, TOPIC_TRANSCRIPT
+from backend.core.events import EventBus, TOPIC_SESSION, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
 from backend.providers.base import StreamChunk
 from backend.server.app import ServerRuntime, create_app
@@ -288,6 +288,45 @@ class ReactFastApiE2ETests(unittest.TestCase):
                 stop_resp = client.post("/api/recording/stop")
                 self.assertEqual(stop_resp.status_code, 200)
                 self.assertFalse(stop_resp.json()["recording"])
+
+    def test_ws_forwards_topic_session_events(self) -> None:
+        """Verify /ws forwards TOPIC_SESSION events (chat_message_added, chat_cleared, session_cleared)."""
+        self.assertTrue(
+            (FRONTEND_DIST / "index.html").is_file(),
+            "frontend/dist/index.html must exist before running E2E tests",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime, _cfg_path, _responder = self._make_runtime(tmp)
+            app = create_app(runtime=runtime, frontend_dist_dir=FRONTEND_DIST)
+
+            def _wait_for_session_event(ws, expected_type: str, timeout_s: float = 3.0) -> dict:
+                deadline = time.time() + timeout_s
+                while time.time() < deadline:
+                    evt = ws.receive_json()
+                    payload = evt.get("payload", {})
+                    if evt.get("topic") == TOPIC_SESSION and payload.get("type") == expected_type:
+                        return evt
+                self.fail(f"Timed out waiting for TOPIC_SESSION event type={expected_type!r}")
+
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws") as ws:
+                    send_resp = client.post(
+                        "/api/chat/send",
+                        json={"message": "Тест синхронізації сесії", "include_transcript_context": False},
+                    )
+                    self.assertEqual(send_resp.status_code, 200)
+                    added_evt = _wait_for_session_event(ws, "chat_message_added")
+                    self.assertEqual(added_evt["payload"]["role"], "user")
+
+                    clear_chat_resp = client.post("/api/chat/clear")
+                    self.assertEqual(clear_chat_resp.status_code, 200)
+                    chat_cleared_evt = _wait_for_session_event(ws, "chat_cleared")
+                    self.assertIn("session_id", chat_cleared_evt["payload"])
+
+                    clear_session_resp = client.post("/api/session/clear")
+                    self.assertEqual(clear_session_resp.status_code, 200)
+                    session_cleared_evt = _wait_for_session_event(ws, "session_cleared")
+                    self.assertIn("session_id", session_cleared_evt["payload"])
 
     def test_main_cli_default_webview_vs_legacy_tk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

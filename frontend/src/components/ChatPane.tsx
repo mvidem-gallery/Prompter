@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowDown, Check, Copy, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { useSmartAutoScroll } from "../hooks/useSmartAutoScroll";
 import type { ChatMessage } from "../types/api";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -18,12 +19,14 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   onRegenerate,
   onClearChat,
 }) => {
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, generating]);
+  const {
+    containerRef,
+    bottomRef,
+    showJumpToLatest,
+    handleScroll,
+    scrollToBottom,
+  } = useSmartAutoScroll([messages, generating], messages.length > 0);
 
   const handleCopyMessage = async (id: string, text: string) => {
     try {
@@ -60,7 +63,12 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
         )}
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={containerRef}
+          onScroll={handleScroll}
+          className="h-full space-y-5 overflow-y-auto px-4 py-4"
+        >
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-gemini-accent/20 to-gemini-purple/20 text-gemini-accent">
@@ -124,7 +132,10 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
 
                   <div className="text-[0.95em] text-gemini-text">
                     {msg.text ? (
-                      <MarkdownRenderer content={msg.text} />
+                      <MarkdownRenderer
+                        content={msg.text}
+                        streaming={isLastAssistant && generating}
+                      />
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-gemini-muted">
                         <span className="h-2 w-2 animate-ping rounded-full bg-gemini-accent" />
@@ -172,7 +183,20 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
             );
           })
         )}
-        <div ref={bottomRef} />
+          <div ref={bottomRef} />
+        </div>
+
+        {showJumpToLatest && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-gemini-border bg-gemini-elevated/95 px-3 py-1.5 text-[0.78em] font-medium text-gemini-text shadow-lg backdrop-blur transition hover:border-gemini-accent/60 hover:bg-gemini-hover"
+            title="Прокрутити до останнього"
+          >
+            <ArrowDown className="h-3.5 w-3.5 text-gemini-accent" />
+            <span>До останнього</span>
+          </button>
+        )}
       </div>
     </section>
   );

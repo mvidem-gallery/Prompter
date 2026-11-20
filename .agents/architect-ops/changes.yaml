@@ -35,3 +35,9 @@ changes:
     branch: architect-ops/react-e2e-and-docs
     status: active
     summary: "Non-breaking test runner, E2E, and doc update: add frontend-build check to scripts/run_tests.py, add React+FastAPI+pywebview E2E tests, and update README.md."
+  - id: CHG-O-007
+    task_id: T-024
+    class: medium
+    branch: architect-ops/app-improvements-e2e
+    status: active
+    summary: "Non-breaking E2E test update: verify /ws forwards TOPIC_SESSION events (chat_message_added, chat_cleared, session_cleared) and full test suite passes."
