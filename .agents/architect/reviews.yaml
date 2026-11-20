@@ -87,3 +87,11 @@ reviews:
     patch_id: 88514b9fa1713dbb8e3c212a1a54cbb29f1df412
     verdict: reviewed-ok
     summary: "Added E2E smoke tests for AI chat & LaTeX formula pipeline in tests/e2e/ and .agents/tests/e2e/, updated README.md, and verified all test suites pass."
+
+  - change_id: CHG-004
+    role: backend
+    branch: backend/models-and-widget-scales
+    commit_sha: 3f6c33035afb7038af72bda067f64ad802b8fd10
+    patch_id: 4b077ee4b452cacdbd35a25a760e61e6ae7dff35
+    verdict: reviewed-ok
+    summary: "Expanded Gemini model catalog in backend/core/config.py, added active_responder_model and clamped widget_scales to AppConfig, and added set_active_model() in GeminiResponder (28/28 backend tests passing)."

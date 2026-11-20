@@ -140,7 +140,7 @@ tasks:
 
   - id: T-012
     owner: backend
-    status: ready
+    status: done
     title: "Expand Gemini model catalog, add active_responder_model and per-widget scales to AppConfig"
     branch: backend/models-and-widget-scales
     depends_on: []
@@ -152,7 +152,7 @@ tasks:
 
   - id: T-013
     owner: frontend
-    status: pending
+    status: ready
     title: "Unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal"
     branch: frontend/unified-chat-and-scaling
     depends_on: [T-012]
