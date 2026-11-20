@@ -64,3 +64,8 @@ changes:
     branch: frontend/move-main-to-root
     status: active
     summary: "Non-breaking entrypoint relocation: move src/main.py to root main.py with src/ sys.path bootstrap and update tests/frontend/"
+  - id: CHG-F-014
+    class: big
+    branch: frontend/chat-file-context
+    status: active
+    summary: "Add file attachment button, drag-and-drop upload, context file chips, API client methods, and /ws context_files_updated wiring"

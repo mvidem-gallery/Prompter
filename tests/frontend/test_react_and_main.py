@@ -116,6 +116,50 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "src/frontend/dist/index.html must exist (run npm run build in src/frontend/)",
         )
 
+    def test_context_file_types_client_composer_and_app_wiring(self) -> None:
+        types_src = (FRONTEND_DIR / "src" / "types" / "api.ts").read_text(encoding="utf-8")
+        self.assertIn("interface ContextFileMeta", types_src)
+        for field in ("id:", "name:", "mime_type:", "size_bytes:", "enabled:"):
+            self.assertIn(field, types_src)
+        self.assertIn("context_files?: ContextFileMeta[]", types_src)
+
+        client_src = (FRONTEND_DIR / "src" / "api" / "client.ts").read_text(encoding="utf-8")
+        for method in (
+            "uploadContextFiles",
+            "toggleContextFile",
+            "removeContextFile",
+            "clearContextFiles",
+        ):
+            self.assertIn(method, client_src)
+        self.assertIn("/api/context/files", client_src)
+
+        composer_src = (FRONTEND_DIR / "src" / "components" / "ChatComposer.tsx").read_text(
+            encoding="utf-8"
+        )
+        for token in (
+            "Paperclip",
+            'type="file"',
+            "multiple",
+            "onDrop",
+            "onDragOver",
+            "Clear all",
+            "onToggleContextFile",
+            "onRemoveContextFile",
+            "onClearContextFiles",
+        ):
+            self.assertIn(token, composer_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "contextFiles",
+            "context_files_updated",
+            "handleUploadContextFiles",
+            "handleToggleContextFile",
+            "handleRemoveContextFile",
+            "handleClearContextFiles",
+        ):
+            self.assertIn(token, app_src)
+
 
 if __name__ == "__main__":
     unittest.main()
