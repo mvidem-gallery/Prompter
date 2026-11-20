@@ -277,6 +277,8 @@ class GeminiResponder:
         message: str,
         history: Sequence[dict[str, Any] | Any] | None = None,
         transcript_context: str | None = None,
+        context_files: Sequence[Any] | None = None,
+        types_module: Any | None = None,
     ) -> list[dict[str, Any]]:
         contents: list[dict[str, Any]] = []
         if history:
@@ -292,16 +294,62 @@ class GeminiResponder:
                 role = "model" if raw_role in ("assistant", "model") else "user"
                 contents.append({"role": role, "parts": [{"text": raw_text}]})
 
+        text_file_blocks: list[str] = []
+        multimodal_parts: list[Any] = []
+        if context_files:
+            resolved_types = types_module
+            for ctx_file in context_files:
+                if isinstance(ctx_file, dict):
+                    enabled = bool(ctx_file.get("enabled", True))
+                    is_multimodal = bool(ctx_file.get("is_multimodal", False))
+                    file_name = str(ctx_file.get("name", "file"))
+                    mime_type = str(ctx_file.get("mime_type", "application/octet-stream"))
+                    text_content = ctx_file.get("text_content")
+                    raw_bytes = ctx_file.get("raw_bytes")
+                else:
+                    enabled = bool(getattr(ctx_file, "enabled", True))
+                    is_multimodal = bool(getattr(ctx_file, "is_multimodal", False))
+                    file_name = str(getattr(ctx_file, "name", "file"))
+                    mime_type = str(getattr(ctx_file, "mime_type", "application/octet-stream"))
+                    text_content = getattr(ctx_file, "text_content", None)
+                    raw_bytes = getattr(ctx_file, "raw_bytes", None)
+
+                if not enabled:
+                    continue
+
+                if is_multimodal and raw_bytes is not None:
+                    if resolved_types is None:
+                        try:
+                            from google.genai import types as genai_types
+
+                            resolved_types = genai_types
+                        except Exception:
+                            resolved_types = None
+                    if resolved_types is not None and hasattr(resolved_types, "Part"):
+                        multimodal_parts.append(
+                            resolved_types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+                        )
+                    else:
+                        multimodal_parts.append({"inline_data": {"mime_type": mime_type, "data": raw_bytes}})
+                elif text_content is not None:
+                    text_file_blocks.append(f"[Attached File: {file_name}]\n{text_content}\n[/Attached File]")
+
         clean_message = message.strip()
         clean_context = (transcript_context or "").strip()
+        user_sections: list[str] = []
+        if text_file_blocks:
+            user_sections.append("\n\n".join(text_file_blocks))
         if clean_context:
-            user_text = (
-                f"Контекст транскрипту співрозмовника:\n{clean_context}\n\n"
-                f"Запит користувача:\n{clean_message}"
-            )
+            user_sections.append(f"Контекст транскрипту співрозмовника:\n{clean_context}")
+        if user_sections:
+            user_sections.append(f"Запит користувача:\n{clean_message}")
+            user_text = "\n\n".join(user_sections)
         else:
             user_text = clean_message
-        contents.append({"role": "user", "parts": [{"text": user_text}]})
+
+        user_parts: list[Any] = [{"text": user_text}]
+        user_parts.extend(multimodal_parts)
+        contents.append({"role": "user", "parts": user_parts})
         return contents
 
     def _stream_contents(
@@ -425,14 +473,17 @@ class GeminiResponder:
         transcript_context: str | None = None,
         cancel_event: threading.Event | None = None,
         system_prompt: str | None = None,
+        context_files: Sequence[Any] | None = None,
     ) -> Iterator[StreamChunk]:
-        """Stream a multi-turn chat response with optional transcript context and cancellation."""
+        """Stream a multi-turn chat response with optional transcript/file context and cancellation."""
         if not message or not message.strip():
             raise ValueError("Повідомлення чату не може бути порожнім.")
         contents = self._build_chat_contents(
             message=message,
             history=history,
             transcript_context=transcript_context,
+            context_files=context_files,
+            types_module=self._types,
         )
         return self._stream_contents(
             contents=contents,

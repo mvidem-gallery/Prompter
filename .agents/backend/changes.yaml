@@ -44,3 +44,8 @@ changes:
     branch: backend/move-to-src
     status: active
     summary: "Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/ sys.path setup for repo-root test discovery"
+  - id: CHG-010
+    class: big
+    branch: backend/chat-file-context
+    status: active
+    summary: "Add ContextFileStore, /api/context/files REST endpoints, /ws context_files_updated events, GET /api/state context_files, and Gemini text/multimodal context injection"
