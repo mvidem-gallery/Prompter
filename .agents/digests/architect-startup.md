@@ -1,4 +1,5 @@
 # Architect Startup Digest
+- **Prompt Integration Branch:** `prompt/react-frontend` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -9,7 +10,7 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-018` (`architect-ops`, **ready**): Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs
+- None
 
 ## Review SLA Queue (Backend)
 - None
@@ -18,14 +19,14 @@
 - None
 
 ## Draft Questions & Proposals to Promote
-- No draft questions
+- Question draft: `.agents/architect-ops/draft-t006-tests-e2e-ownership.md`
 - No draft proposals
 
 ## Open Human Questions
-- None
+- `.agents/architect/questions/QUESTION-0001.md`
 
 ## Active Disputes Requiring Attention
 - None
 
 ## Correction Requests Targeting Architect
-- None
+- `COR-001` from `backend` on `.antigravity/trio.yaml`: ownership.backend and commands.backend_test still reference removed root legacy modules (AppLogger.py, AudioRecorder.py, AudioTranscriber.py, TranscriberModels.py, GeminiResponder.py); .antigravity/trio.yaml is protected for role 'backend'. -> Remove the 5 deleted root modules from ownership.backend and update commands.backend_test to 'python -m unittest discover -s tests/backend' and commands.frontend_test to 'python -m unittest discover -s tests/frontend'.
