@@ -217,7 +217,7 @@ tasks:
 
   - id: T-018
     owner: architect-ops
-    status: ready
+    status: done
     title: "Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs"
     branch: architect-ops/formula-and-splitter-e2e
     depends_on: [T-017]

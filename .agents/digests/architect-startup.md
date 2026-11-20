@@ -9,8 +9,7 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-017` (`frontend`, **ready**): Human-readable LaTeX normalization/fallback, cursor drag splitters, and hide LogDrawer by default
-- `T-018` (`architect-ops`, **pending**): Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs (waiting on T-017)
+- `T-018` (`architect-ops`, **ready**): Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs
 
 ## Review SLA Queue (Backend)
 - None
