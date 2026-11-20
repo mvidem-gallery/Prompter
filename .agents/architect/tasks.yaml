@@ -191,7 +191,7 @@ tasks:
 
   - id: T-016
     owner: backend
-    status: ready
+    status: done
     title: "Add layout_ratios (transcript_ratio, composer_height, log_height) with clamping and persistence to AppConfig"
     branch: backend/layout-ratios
     depends_on: []
@@ -203,7 +203,7 @@ tasks:
 
   - id: T-017
     owner: frontend
-    status: pending
+    status: ready
     title: "Human-readable LaTeX normalization/fallback, cursor drag splitters, and hide LogDrawer by default"
     branch: frontend/formula-fix-and-drag-splitters
     depends_on: [T-016]
