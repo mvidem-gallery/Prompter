@@ -66,8 +66,8 @@ def _build_fake_ctk_module() -> types.ModuleType:
             self.destroyed = True
 
     class _Root(_Widget):
-        def __init__(self):
-            super().__init__()
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
             self.clipboard = ""
             self.protocols = {}
             self._after_seq = 0
@@ -230,9 +230,16 @@ class AppControllerTests(unittest.TestCase):
             )
             app.process_pending_events()
 
+            self.assertFalse(hasattr(app, "response_pane"))
             self.assertIn("Розкажіть про GIL", app.transcript_pane.get_text())
-            self.assertEqual(app.response_pane.get_text(), "GIL — це...")
-            self.assertIn("старт 0.4 с", app.response_pane.status_label.config["text"])
+            messages = app.chat_pane.get_messages()
+            self.assertEqual(len(messages), 2)
+            self.assertEqual(messages[0].role, "voice")
+            self.assertEqual(messages[0].speaker, "Співрозмовник")
+            self.assertIn("Розкажіть про GIL", messages[0].content)
+            self.assertEqual(messages[1].role, "assistant")
+            self.assertEqual(messages[1].content, "GIL — це...")
+            self.assertTrue(messages[1].is_streaming)
             self.assertEqual(len(store.snapshot().responses), 0)
 
             bus.publish(
@@ -248,9 +255,10 @@ class AppControllerTests(unittest.TestCase):
             app.process_pending_events()
 
             self.assertEqual(
-                app.response_pane.get_text(),
+                app.chat_pane.get_last_assistant_text(),
                 "GIL — це глобальний замок інтерпретатора.",
             )
+            self.assertFalse(app.chat_pane.get_messages()[1].is_streaming)
             snap = store.snapshot()
             self.assertEqual(len(snap.transcripts), 1)
             self.assertEqual(len(snap.responses), 1)
@@ -521,4 +529,99 @@ class AppControllerTests(unittest.TestCase):
             self.assertTrue(app.chat_composer.is_context_enabled())
             self.assertEqual(app.config.chat_system_prompt, "New chat prompt")
             self.assertEqual(app.config.max_chat_history, 40)
+            app.on_close()
+
+    def test_unified_voice_and_typed_chat_with_transcript_pane_toggle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, bus, _, _, _ = self._create_app(tmp)
+            mock_responder = MagicMock()
+            mock_responder.send_chat_message_stream.return_value = iter(
+                [
+                    StreamChunk(
+                        text="Так, це черга подій.",
+                        model_name="gemini-2.5-flash",
+                        ttft_seconds=0.1,
+                        is_final=True,
+                    )
+                ]
+            )
+            app.responder = mock_responder
+
+            bus.publish(
+                TOPIC_TRANSCRIPT,
+                {
+                    "transcript": "Співрозмовник: [Як працює asyncio?]",
+                    "entries": [
+                        {
+                            "speaker": "Співрозмовник",
+                            "text": "Як працює asyncio?",
+                            "timestamp": "2026-11-20T12:00:00",
+                        }
+                    ],
+                },
+            )
+            app.process_pending_events()
+
+            self.assertTrue(app.send_chat_message("Поясни коротко"))
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                app.process_pending_events()
+                if not app._chat_streaming:
+                    break
+                time.sleep(0.02)
+
+            roles = [m.role for m in app.chat_pane.get_messages()]
+            self.assertEqual(roles, ["voice", "user", "assistant"])
+            self.assertEqual(app.chat_pane.get_messages()[0].timestamp, "12:00:00")
+
+            self.assertTrue(app.transcript_visible)
+            self.assertFalse(app.toggle_transcript_pane())
+            self.assertFalse(app.transcript_pane.visible)
+            self.assertIn("Показати", app.transcript_toggle_button.config["text"])
+
+            self.assertTrue(app.toggle_transcript_pane())
+            self.assertTrue(app.transcript_pane.visible)
+            self.assertIn("Сховати", app.transcript_toggle_button.config["text"])
+            app.on_close()
+
+    def test_live_gemini_model_switching_updates_responder_and_persists_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            mock_responder = MagicMock()
+            app.responder = mock_responder
+
+            selected = app.set_active_model("gemini-4-hydrogen")
+            self.assertEqual(selected, "gemini-4-hydrogen")
+            self.assertEqual(app.model_var.get(), "gemini-4-hydrogen")
+            self.assertEqual(app.config.active_responder_model, "gemini-4-hydrogen")
+            self.assertEqual(app.config.gemini_responder_models[0], "gemini-4-hydrogen")
+            mock_responder.set_active_model.assert_called_once_with("gemini-4-hydrogen")
+
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["gemini_responder_models"][0], "gemini-4-hydrogen")
+            app.on_close()
+
+    def test_per_widget_scaling_controls_apply_and_persist_widget_scales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+
+            applied_chat = app.set_widget_scale("chat", 1.25)
+            applied_header = app.set_widget_scale("header", 0.50)  # clamped to 0.75
+            self.assertAlmostEqual(applied_chat, 1.25)
+            self.assertAlmostEqual(applied_header, 0.75)
+            self.assertAlmostEqual(app.chat_pane.scale, 1.25)
+            self.assertAlmostEqual(app.header_bar.scale, 0.75)
+
+            popover = app.open_scale_popover()
+            self.assertIsNotNone(popover)
+            self.assertAlmostEqual(popover.get_scales()["chat"], 1.25)
+
+            popover.reset_all()
+            self.assertAlmostEqual(app.chat_pane.scale, 1.0)
+            self.assertAlmostEqual(app.header_bar.scale, 1.0)
+            for key in ("header", "toolbar", "transcript", "chat", "composer", "logs"):
+                self.assertAlmostEqual(app.config.widget_scales[key], 1.0)
+
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["gemini_responder_models"][0], app.config.gemini_responder_models[0])
             app.on_close()

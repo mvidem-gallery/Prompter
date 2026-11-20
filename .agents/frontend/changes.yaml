@@ -29,3 +29,8 @@ changes:
     branch: frontend/unified-chat-and-scaling
     status: active
     summary: "Add unified voice+typed ChatPane, per-widget set_scale(), WidgetScalePopover, and expanded model SettingsModal"
+  - id: CHG-F-007
+    class: big
+    branch: frontend/unified-window-wiring
+    status: active
+    summary: "Wire ui/app.py to unified single-window chat, TranscriptPane toggle, live model switching, and per-widget scaling"
