@@ -95,3 +95,11 @@ reviews:
     patch_id: 4b077ee4b452cacdbd35a25a760e61e6ae7dff35
     verdict: reviewed-ok
     summary: "Expanded Gemini model catalog in backend/core/config.py, added active_responder_model and clamped widget_scales to AppConfig, and added set_active_model() in GeminiResponder (28/28 backend tests passing)."
+
+  - change_id: CHG-F-006
+    role: frontend
+    branch: frontend/unified-chat-and-scaling
+    commit_sha: 2f405dab9d0e58ab44c19f06c56fce8c5da09735
+    patch_id: cdfaa4fca9b9f72c96140eac3ee5ad45490c3c57
+    verdict: reviewed-ok
+    summary: "Unified voice+typed ChatPane (role='voice' with speaker badge), per-widget set_scale() across all main-window components, WidgetScalePopover, and expanded model SettingsModal (39/39 frontend tests passing)."
