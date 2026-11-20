@@ -1,5 +1,15 @@
-import React, { useState } from "react";
-import { ArrowUp, Code2, FileText, Lightbulb, Sigma, Square } from "lucide-react";
+import React, { useRef, useState } from "react";
+import {
+  ArrowUp,
+  Code2,
+  FileText,
+  Lightbulb,
+  Paperclip,
+  Sigma,
+  Square,
+  X,
+} from "lucide-react";
+import type { ContextFileMeta } from "../types/api";
 
 interface ChatComposerProps {
   scale: number;
@@ -9,6 +19,29 @@ interface ChatComposerProps {
   onSend: (text: string) => void;
   onCancel: () => void;
   inputRef?: React.RefObject<HTMLTextAreaElement>;
+  contextFiles?: ContextFileMeta[];
+  uploadingFiles?: boolean;
+  onUploadFiles?: (files: File[]) => void;
+  onToggleContextFile?: (id: string, enabled: boolean) => void;
+  onRemoveContextFile?: (id: string) => void;
+  onClearContextFiles?: () => void;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatFileTypeBadge(name: string, mimeType: string): string {
+  const dotIdx = name.lastIndexOf(".");
+  if (dotIdx > 0 && dotIdx < name.length - 1) {
+    return name.slice(dotIdx + 1).toUpperCase().slice(0, 6);
+  }
+  if (mimeType.includes("/")) {
+    return mimeType.split("/")[1].toUpperCase().slice(0, 6);
+  }
+  return "FILE";
 }
 
 const QUICK_CHIPS = [
@@ -42,8 +75,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   onSend,
   onCancel,
   inputRef,
+  contextFiles = [],
+  uploadingFiles = false,
+  onUploadFiles,
+  onToggleContextFile,
+  onRemoveContextFile,
+  onClearContextFiles,
 }) => {
   const [text, setText] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dragDepthRef = useRef(0);
 
   const submit = () => {
     const trimmed = text.trim();
@@ -63,13 +105,72 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     setText((prev) => (prev.trim() ? `${promptPrefix}\n${prev}` : `${promptPrefix} `));
   };
 
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (selected.length > 0 && onUploadFiles) {
+      onUploadFiles(selected);
+    }
+    e.target.value = "";
+  };
+
+  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer?.types?.includes("Files")) {
+      dragDepthRef.current += 1;
+      setIsDragging(true);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    const dropped = Array.from(e.dataTransfer?.files ?? []);
+    if (dropped.length > 0 && onUploadFiles) {
+      onUploadFiles(dropped);
+    }
+  };
+
   return (
     <div
       style={{ fontSize: `${13.5 * scale}px` }}
-      className="flex h-full flex-col justify-between rounded-2xl border border-gemini-border/80 bg-gemini-surface px-3.5 py-2.5 shadow-lg"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`relative flex h-full flex-col justify-between rounded-2xl border px-3.5 py-2 shadow-lg transition ${
+        isDragging
+          ? "border-gemini-accent bg-gemini-accent/10 ring-2 ring-gemini-accent/40"
+          : "border-gemini-border/80 bg-gemini-surface"
+      }`}
     >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        onChange={handleFileInputChange}
+        className="hidden"
+        aria-label="Attach context files"
+      />
+
       {/* Top row: Quick chips + transcript context toggle */}
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {QUICK_CHIPS.map(({ label, icon: Icon, prompt }) => (
             <button
@@ -95,15 +196,90 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         </label>
       </div>
 
-      {/* Input + Send/Stop */}
+      {/* Attached context file chips */}
+      {contextFiles.length > 0 && (
+        <div className="mb-1 flex max-h-14 flex-wrap items-center gap-1.5 overflow-y-auto py-0.5">
+          {contextFiles.map((file) => {
+            const typeBadge = formatFileTypeBadge(file.name, file.mime_type);
+            const sizeBadge = formatFileSize(file.size_bytes);
+            return (
+              <div
+                key={file.id}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.75em] transition ${
+                  file.enabled
+                    ? "border-gemini-accent/50 bg-gemini-elevated text-gemini-text"
+                    : "border-gemini-border/50 bg-gemini-bg/50 text-gemini-muted opacity-65"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleContextFile?.(file.id, !file.enabled)}
+                  title={
+                    file.enabled
+                      ? "Включено в контекст (натисніть, щоб вимкнути)"
+                      : "Вимкнено з контексту (натисніть, щоб увімкнути)"
+                  }
+                  className="inline-flex items-center gap-1.5 text-left"
+                >
+                  <span
+                    className={`max-w-[140px] truncate ${file.enabled ? "" : "line-through"}`}
+                  >
+                    {file.name}
+                  </span>
+                  <span className="rounded bg-gemini-bg/80 px-1 py-0 text-[0.85em] text-gemini-muted">
+                    {typeBadge} · {sizeBadge}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemoveContextFile?.(file.id)}
+                  title={`Видалити ${file.name}`}
+                  aria-label={`Remove ${file.name}`}
+                  className="ml-0.5 rounded-full p-0.5 text-gemini-muted transition hover:bg-gemini-danger/20 hover:text-gemini-danger"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            );
+          })}
+
+          {contextFiles.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onClearContextFiles?.()}
+              className="rounded-full border border-gemini-border/60 px-2 py-0.5 text-[0.72em] text-gemini-muted transition hover:border-gemini-danger/50 hover:text-gemini-danger"
+              title="Очистити всі прикріплені файли"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Input + Attach + Send/Stop */}
       <div className="flex min-h-0 flex-1 items-end gap-2">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploadingFiles}
+          title="Прикріпити файли контексту (текст, код, PDF, зображення)"
+          aria-label="Attach files"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gemini-border/70 bg-gemini-elevated/80 text-gemini-muted transition hover:border-gemini-accent/60 hover:text-gemini-text disabled:cursor-wait disabled:opacity-50"
+        >
+          <Paperclip className="h-4 w-4" />
+        </button>
+
         <textarea
           ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Запитайте Gemini... (Enter — надіслати, Shift+Enter — новий рядок, Ctrl+K — фокус)"
-          className="h-full max-h-full min-h-[38px] w-full resize-none bg-transparent py-1 text-[0.95em] text-gemini-text placeholder-gemini-muted outline-none"
+          placeholder={
+            isDragging
+              ? "Відпустіть файли, щоб додати до контексту..."
+              : "Запитайте Gemini... (Enter — надіслати, Shift+Enter — новий рядок, Ctrl+K — фокус)"
+          }
+          className="h-full max-h-full min-h-[32px] w-full resize-none bg-transparent py-1 text-[0.95em] text-gemini-text placeholder-gemini-muted outline-none"
         />
 
         {generating ? (

@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
+from email.parser import BytesParser
+from email.policy import default as email_default_policy
+import inspect
 from pathlib import Path
 import queue
 import threading
@@ -12,7 +15,7 @@ import time
 from typing import Any, Callable
 import uuid
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +35,7 @@ from backend.core.events import (
     AppEvent,
     EventBus,
     TOPIC_RESPONSE,
+    TOPIC_SESSION,
     TOPIC_TRANSCRIPT,
     emit_chat_chunk,
     emit_chat_cleared,
@@ -49,12 +53,17 @@ from backend.server.schemas import (
     ChatSendResponse,
     ConfigUpdateRequest,
     ConfigUpdateResponse,
+    ContextFileMeta,
+    ContextFilesResponse,
+    ContextFileToggleRequest,
+    ContextFileToggleResponse,
     HealthResponse,
     RecordingActionResponse,
     SessionClearResponse,
     StateResponse,
 )
 from backend.server.ws import WebSocketHub
+from backend.session.context_files import ContextFile, ContextFileError, ContextFileStore
 from backend.session.exporter import export_json, export_markdown, export_text
 from backend.session.store import SessionStore
 
@@ -77,6 +86,37 @@ def _drain_queue(q: queue.Queue[Any]) -> None:
             q.get_nowait()
         except queue.Empty:
             break
+
+
+async def _parse_multipart_files(
+    request: Request,
+    field_name: str = "files",
+) -> list[tuple[str, bytes, str | None]]:
+    """Parse uploaded files from a multipart/form-data request using Python stdlib."""
+    content_type = request.headers.get("content-type", "")
+    if "multipart/form-data" not in content_type.lower():
+        raise HTTPException(status_code=400, detail="Очікується multipart/form-data запит.")
+    body = await request.body()
+    raw_message = (
+        f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin-1")
+        + body
+    )
+    msg = BytesParser(policy=email_default_policy).parsebytes(raw_message)
+    if not msg.is_multipart():
+        raise HTTPException(status_code=400, detail="Некоректний multipart/form-data запит.")
+
+    uploaded: list[tuple[str, bytes, str | None]] = []
+    for part in msg.iter_parts():
+        if part.get_content_disposition() != "form-data":
+            continue
+        if part.get_param("name", header="content-disposition") != field_name:
+            continue
+        filename = part.get_filename()
+        if not filename:
+            continue
+        payload = part.get_payload(decode=True)
+        uploaded.append((filename, payload if payload is not None else b"", part.get_content_type()))
+    return uploaded
 
 
 def _safe_list_devices() -> AudioDevicesResponse:
@@ -125,6 +165,7 @@ class ServerRuntime:
         event_bus: EventBus | None = None,
         log_manager: LogManager | None = None,
         session_store: SessionStore | None = None,
+        context_file_store: ContextFileStore | None = None,
         ws_hub: WebSocketHub | None = None,
         responder: Any | None = None,
         speaker_recorder_factory: Callable[[AppConfig, LogManager], Any] | None = None,
@@ -139,6 +180,7 @@ class ServerRuntime:
         self.event_bus = event_bus or EventBus()
         self.log_manager = log_manager or LogManager(event_bus=self.event_bus)
         self.session_store = session_store or SessionStore(event_bus=self.event_bus)
+        self.context_files = context_file_store or ContextFileStore()
         self.ws_hub = ws_hub or WebSocketHub()
 
         self._speaker_recorder_factory = speaker_recorder_factory or (
@@ -283,6 +325,7 @@ class ServerRuntime:
             transcripts=[t.to_dict() for t in snap.transcripts],
             responses=[r.to_dict() for r in snap.responses],
             chat_messages=[m.to_dict() for m in snap.chat_messages],
+            context_files=[ContextFileMeta(**item) for item in self.context_files.list_meta()],
             logs=logs,
             audio_devices=self._device_lister(),
         )
@@ -522,6 +565,7 @@ class ServerRuntime:
                 if m.role in ("user", "assistant") and m.text
             ]
             transcript_context = self._build_transcript_context(include_transcript_context)
+            enabled_context_files = self.context_files.get_enabled_files()
 
             user_msg_id = uuid.uuid4().hex[:12]
             assistant_msg_id = uuid.uuid4().hex[:12]
@@ -550,6 +594,7 @@ class ServerRuntime:
                 clean_text,
                 history_snapshot,
                 transcript_context,
+                enabled_context_files,
                 cancel_event,
                 assistant_msg_id,
             ),
@@ -568,18 +613,22 @@ class ServerRuntime:
         message: str,
         history: list[dict[str, str]],
         transcript_context: str | None,
+        context_files: list[ContextFile],
         cancel_event: threading.Event,
         assistant_msg_id: str,
     ) -> None:
         t0 = time.time()
         try:
-            for chunk in responder.send_chat_message_stream(
-                message=message,
-                history=history,
-                transcript_context=transcript_context,
-                cancel_event=cancel_event,
-                system_prompt=self.config.chat_system_prompt,
-            ):
+            stream_kwargs: dict[str, Any] = {
+                "message": message,
+                "history": history,
+                "transcript_context": transcript_context,
+                "cancel_event": cancel_event,
+                "system_prompt": self.config.chat_system_prompt,
+            }
+            if context_files or self._accepts_kwarg(responder.send_chat_message_stream, "context_files"):
+                stream_kwargs["context_files"] = context_files
+            for chunk in responder.send_chat_message_stream(**stream_kwargs):
                 if chunk.is_final:
                     elapsed = time.time() - t0
                     self.session_store.add_chat_message(
@@ -666,14 +715,82 @@ class ServerRuntime:
         emit_chat_cleared(self.event_bus)
         return ChatActionResponse(ok=True, message="Історію чату очищено.")
 
+    @staticmethod
+    def _accepts_kwarg(fn: Any, kwarg_name: str) -> bool:
+        try:
+            params = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            return False
+        if kwarg_name in params:
+            return True
+        return any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+    def _emit_context_files_updated(self) -> list[ContextFileMeta]:
+        files_meta = self.context_files.list_meta()
+        self.event_bus.publish(
+            TOPIC_SESSION,
+            {
+                "type": "context_files_updated",
+                "files": files_meta,
+                "context_files": files_meta,
+            },
+        )
+        return [ContextFileMeta(**item) for item in files_meta]
+
+    def list_context_files(self) -> ContextFilesResponse:
+        """Return metadata for all attached chat context files."""
+        return ContextFilesResponse(
+            ok=True,
+            files=[ContextFileMeta(**item) for item in self.context_files.list_meta()],
+        )
+
+    def upload_context_files(
+        self,
+        uploaded: list[tuple[str, bytes, str | None]],
+    ) -> ContextFilesResponse:
+        """Validate and store uploaded context files, emitting a session update."""
+        if not uploaded:
+            raise HTTPException(status_code=400, detail="Не передано жодного файлу для завантаження.")
+        for filename, data, content_type in uploaded:
+            try:
+                self.context_files.add_file(filename=filename, data=data, content_type=content_type)
+            except ContextFileError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        files = self._emit_context_files_updated()
+        return ContextFilesResponse(ok=True, files=files)
+
+    def toggle_context_file(self, file_id: str, enabled: bool) -> ContextFileToggleResponse:
+        """Enable or mute an attached context file by ID."""
+        updated = self.context_files.set_enabled(file_id=file_id, enabled=enabled)
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Контекстний файл не знайдено.")
+        self._emit_context_files_updated()
+        return ContextFileToggleResponse(ok=True, file=ContextFileMeta(**updated.to_meta_dict()))
+
+    def delete_context_file(self, file_id: str) -> ContextFilesResponse:
+        """Remove a single attached context file by ID."""
+        if not self.context_files.remove_file(file_id=file_id):
+            raise HTTPException(status_code=404, detail="Контекстний файл не знайдено.")
+        files = self._emit_context_files_updated()
+        return ContextFilesResponse(ok=True, files=files)
+
+    def clear_context_files(self) -> ContextFilesResponse:
+        """Remove all attached context files."""
+        self.context_files.clear()
+        files = self._emit_context_files_updated()
+        return ContextFilesResponse(ok=True, files=files)
+
     def clear_session(self) -> SessionClearResponse:
-        """Reset the active session (transcripts, responses, chat)."""
+        """Reset the active session (transcripts, responses, chat, context files)."""
         with self._lock:
             if self.chat_streaming:
                 raise HTTPException(status_code=409, detail="Спочатку зупиніть поточну генерацію.")
             if self.transcriber is not None and hasattr(self.transcriber, "clear_transcript_data"):
                 self.transcriber.clear_transcript_data()
+        had_files = self.context_files.clear() > 0
         self.session_store.clear()
+        if had_files:
+            self._emit_context_files_updated()
         return SessionClearResponse(ok=True, session_id=self.session_store.session_id)
 
     def export_session_response(self, fmt: str) -> Response:
@@ -792,6 +909,27 @@ def create_app(
     @app.post("/api/chat/clear", response_model=ChatActionResponse)
     def post_chat_clear() -> ChatActionResponse:
         return active_runtime.clear_chat()
+
+    @app.post("/api/context/files", response_model=ContextFilesResponse)
+    async def post_context_files(request: Request) -> ContextFilesResponse:
+        uploaded = await _parse_multipart_files(request, field_name="files")
+        return active_runtime.upload_context_files(uploaded)
+
+    @app.get("/api/context/files", response_model=ContextFilesResponse)
+    def get_context_files() -> ContextFilesResponse:
+        return active_runtime.list_context_files()
+
+    @app.patch("/api/context/files/{file_id}", response_model=ContextFileToggleResponse)
+    def patch_context_file(file_id: str, body: ContextFileToggleRequest) -> ContextFileToggleResponse:
+        return active_runtime.toggle_context_file(file_id=file_id, enabled=body.enabled)
+
+    @app.delete("/api/context/files/{file_id}", response_model=ContextFilesResponse)
+    def delete_context_file(file_id: str) -> ContextFilesResponse:
+        return active_runtime.delete_context_file(file_id=file_id)
+
+    @app.delete("/api/context/files", response_model=ContextFilesResponse)
+    def delete_all_context_files() -> ContextFilesResponse:
+        return active_runtime.clear_context_files()
 
     @app.post("/api/session/clear", response_model=SessionClearResponse)
     def post_session_clear() -> SessionClearResponse:
