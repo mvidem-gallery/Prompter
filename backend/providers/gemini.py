@@ -142,13 +142,15 @@ class GeminiResponder:
         event_bus: EventBus | None = None,
         client: Any = None,
         types_module: Any = None,
+        active_model: str | None = None,
     ) -> None:
         self._log_manager = log_manager
         self._event_bus = event_bus
         self.system_prompt = system_prompt
         self.chat_system_prompt = chat_system_prompt
 
-        if not models:
+        fallback_models = tuple(str(m).strip() for m in models if str(m).strip())
+        if not fallback_models:
             raise ValueError("Список моделей Gemini не може бути порожнім.")
 
         if client is not None:
@@ -165,7 +167,9 @@ class GeminiResponder:
                 raise ValueError("GEMINI_API_KEY не знайдено у файлі keys.py або змінних середовища.")
             self.client, self._types = _create_genai_client(resolved_key)
 
-        self.models = tuple(models)
+        self._fallback_models = fallback_models
+        self._preferred_model: str | None = self._normalize_model_name(active_model)
+        self.models = self._ordered_models(self._preferred_model)
         self.active_model = self.models[0]
         self.response_interval = max(0.0, float(response_interval))
         self.auto_respond = True
@@ -181,8 +185,33 @@ class GeminiResponder:
             self._log_manager,
             "INFO",
             "Gemini",
-            f"Асистент ініціалізований (швидка модель: {self.models[0]}).",
+            f"Асистент ініціалізований (активна модель: {self.active_model}).",
         )
+
+    @staticmethod
+    def _normalize_model_name(model_name: str | None) -> str | None:
+        if isinstance(model_name, str):
+            cleaned = model_name.strip()
+            return cleaned if cleaned else None
+        return None
+
+    def _ordered_models(self, preferred: str | None) -> tuple[str, ...]:
+        if not preferred:
+            return self._fallback_models
+        return (preferred,) + tuple(m for m in self._fallback_models if m != preferred)
+
+    def set_active_model(self, model_name: str | None) -> str:
+        """Prioritize model_name ahead of fallback models (or reset to defaults if empty/None)."""
+        preferred = self._normalize_model_name(model_name)
+        with self._lock:
+            self._preferred_model = preferred
+            self.models = self._ordered_models(preferred)
+            self.active_model = self.models[0]
+            self._status = f"Готовий ({self.active_model})"
+            selected = self.active_model
+        emit_status(self._log_manager, "gemini", f"Готовий ({selected})", "ok")
+        emit_log(self._log_manager, "INFO", "Gemini", f"Активну модель змінено на {selected}.")
+        return selected
 
     def get_response(self) -> str:
         with self._lock:
@@ -293,8 +322,10 @@ class GeminiResponder:
             return
 
         last_error: Exception | None = None
+        with self._lock:
+            models_to_try = self.models
 
-        for model_name in self.models:
+        for model_name in models_to_try:
             try:
                 t0 = time.time()
                 emit_log(self._log_manager, "INFO", "Gemini", f"{log_label} до {model_name}...")
@@ -352,7 +383,8 @@ class GeminiResponder:
 
                 full_text = "".join(parts).strip()
                 if full_text:
-                    self.active_model = model_name
+                    with self._lock:
+                        self.active_model = model_name
                     ttft = first_chunk_time if first_chunk_time is not None else (time.time() - t0)
                     yield StreamChunk(
                         text=full_text,

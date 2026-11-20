@@ -14,3 +14,8 @@ changes:
     branch: backend/ai-chat-engine
     status: active
     summary: "Add multi-turn AI chat streaming, cancellation, transcript context, chat session persistence/export, and matplotlib/pillow deps"
+  - id: CHG-004
+    class: big
+    branch: backend/models-and-widget-scales
+    status: active
+    summary: "Expand Gemini model catalog, add active_responder_model and clamped widget_scales to AppConfig, and support runtime model prioritization in GeminiResponder"
