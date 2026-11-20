@@ -159,3 +159,11 @@ reviews:
     patch_id: 8fa18ed1eb3907e37d27187efac8a3b2abdaadee
     verdict: reviewed-ok
     summary: "Built React + TypeScript + Tailwind + KaTeX frontend (frontend/) aligned to OpenAPI contract, wired main.py via FastAPI + pywebview with --legacy-tk fallback, and verified Vite build and 56/56 frontend tests pass."
+
+  - change_id: CHG-O-006
+    role: architect-ops
+    branch: architect-ops/react-e2e-and-docs
+    commit_sha: 5dcf51680a1cd3d3cefde179d1bdeb959b3e942a
+    patch_id: db142ee740b79e722427b853cc682399b4bdc77e
+    verdict: reviewed-ok
+    summary: "Updated scripts/run_tests.py with frontend-build check, added React+FastAPI+WebSocket+pywebview E2E tests, updated README.md, and verified all 5 suites pass."

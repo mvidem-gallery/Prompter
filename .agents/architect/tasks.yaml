@@ -259,7 +259,7 @@ tasks:
 
   - id: T-021
     owner: architect-ops
-    status: ready
+    status: done
     title: "Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack"
     branch: architect-ops/react-e2e-and-docs
     depends_on: [T-020]
