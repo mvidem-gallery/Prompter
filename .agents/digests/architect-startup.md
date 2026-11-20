@@ -10,10 +10,11 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-031` (`frontend`, **ready**): Move src/main.py back to repo root main.py and update tests/frontend/
+- `T-032` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for root main.py and verify full suite (waiting on T-031)
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-031`: Move src/main.py back to repo root main.py and update tests/frontend/
 
 ## Review SLA Queue (Backend)
 - None
