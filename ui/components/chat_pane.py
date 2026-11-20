@@ -112,7 +112,8 @@ class ChatPane(ctk.CTkFrame):
             )
             self.new_chat_button.grid(row=0, column=1, sticky="e")
 
-        self.feed = ctk.CTkScrollableFrame(
+        scrollable_cls = getattr(ctk, "CTkScrollableFrame", ctk.CTkFrame)
+        self.feed = scrollable_cls(
             self,
             fg_color=COLORS["bg_app"],
             corner_radius=SPACING["corner_radius"],

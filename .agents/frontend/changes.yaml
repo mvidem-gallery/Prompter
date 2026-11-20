@@ -19,3 +19,8 @@ changes:
     branch: frontend/gemini-chat-components
     status: active
     summary: "Build Gemini-style ChatPane, ChatComposer, and upgraded instrument UI components"
+  - id: CHG-F-005
+    class: big
+    branch: frontend/chat-app-wiring
+    status: active
+    summary: "Wire ui/app.py to multi-turn AI chat, formula rendering, and instrument controls"

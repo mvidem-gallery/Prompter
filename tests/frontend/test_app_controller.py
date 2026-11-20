@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
+import time
 import types
 import unittest
 from unittest.mock import MagicMock, patch
@@ -14,6 +16,7 @@ from unittest.mock import MagicMock, patch
 from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_STATUS, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
+from backend.providers.base import StreamChunk
 from backend.session.store import SessionStore
 
 
@@ -348,3 +351,174 @@ class AppControllerTests(unittest.TestCase):
             self.assertEqual(resolved, cfg_path)
             self.assertEqual(cfg.transcription_mode, "gemini")
             self.assertTrue(cfg.mic_enabled)
+
+    def test_chat_send_stream_formula_rendering_and_session_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, store, _ = self._create_app(tmp)
+            store.add_transcript("Співрозмовник", "Що таке формула Ейнштейна?")
+
+            mock_responder = MagicMock()
+            mock_responder.send_chat_message_stream.return_value = iter([
+                StreamChunk(
+                    text="Енергія визначається як $E = mc^2$.",
+                    model_name="gemini-4-hydrogen",
+                    ttft_seconds=0.2,
+                    is_final=False,
+                ),
+                StreamChunk(
+                    text="Енергія визначається як $E = mc^2$.\n\n$$E^2 = (pc)^2 + (m_0 c^2)^2$$",
+                    model_name="gemini-4-hydrogen",
+                    ttft_seconds=0.2,
+                    is_final=True,
+                ),
+            ])
+            app.responder = mock_responder
+
+            sent = app.send_chat_message("Поясни формулу")
+            self.assertTrue(sent)
+
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                app.process_pending_events()
+                if not app._chat_streaming:
+                    break
+                time.sleep(0.02)
+
+            self.assertFalse(app._chat_streaming)
+            self.assertFalse(app.chat_composer.is_streaming())
+            messages = app.chat_pane.get_messages()
+            self.assertEqual(len(messages), 2)
+            self.assertEqual(messages[0].role, "user")
+            self.assertEqual(messages[1].role, "assistant")
+            self.assertIn("$E = mc^2$", messages[1].content)
+
+            call_kwargs = mock_responder.send_chat_message_stream.call_args.kwargs
+            self.assertIn("Що таке формула Ейнштейна?", call_kwargs["transcript_context"])
+
+            md_path = app.export_session_to_file(Path(tmp) / "chat_export.md")
+            json_path = app.export_session_to_file(Path(tmp) / "chat_export.json")
+            self.assertIn("Поясни формулу", md_path.read_text(encoding="utf-8"))
+            exported = json.loads(json_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(exported["chat_messages"]), 2)
+            app.on_close()
+
+    def test_chat_cancellation_regenerate_quick_actions_and_new_chat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, store, _ = self._create_app(tmp)
+            stream_started = threading.Event()
+            stream_release = threading.Event()
+
+            def _slow_stream(**kwargs):
+                cancel_event = kwargs["cancel_event"]
+                stream_started.set()
+                yield StreamChunk(
+                    text="Часткова відповідь...",
+                    model_name="gemini-4-hydrogen",
+                    ttft_seconds=0.1,
+                    is_final=False,
+                )
+                stream_release.wait(timeout=2.0)
+                yield StreamChunk(
+                    text="Часткова відповідь...",
+                    model_name="gemini-4-hydrogen",
+                    ttft_seconds=0.1,
+                    is_final=True,
+                    cancelled=cancel_event.is_set(),
+                )
+
+            mock_responder = MagicMock()
+            mock_responder.send_chat_message_stream.side_effect = _slow_stream
+            app.responder = mock_responder
+
+            app.send_chat_message("Розкажи про БПФ")
+            self.assertTrue(stream_started.wait(timeout=1.0))
+            app.process_pending_events()
+            self.assertTrue(app.chat_composer.is_streaming())
+
+            app.stop_chat_generation()
+            stream_release.set()
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                app.process_pending_events()
+                if not app._chat_streaming and len(store.snapshot().chat_messages) >= 2:
+                    break
+                time.sleep(0.02)
+
+            self.assertFalse(app.chat_composer.is_streaming())
+            self.assertTrue(store.snapshot().chat_messages[-1].cancelled)
+
+            mock_responder.send_chat_message_stream.side_effect = None
+            mock_responder.send_chat_message_stream.return_value = iter([
+                StreamChunk(
+                    text="Повна відповідь про БПФ.",
+                    model_name="gemini-4-hydrogen",
+                    ttft_seconds=0.1,
+                    is_final=True,
+                ),
+            ])
+
+            regen_ok = app.regenerate_chat_response()
+            self.assertTrue(regen_ok)
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                app.process_pending_events()
+                if not app._chat_streaming:
+                    break
+                time.sleep(0.02)
+
+            self.assertEqual(app.chat_pane.get_last_assistant_text(), "Повна відповідь про БПФ.")
+
+            app.chat_composer.set_text("def foo(): pass")
+            app.on_quick_action(self.components.DEFAULT_QUICK_ACTIONS[0])
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                app.process_pending_events()
+                if not app._chat_streaming:
+                    break
+                time.sleep(0.02)
+            self.assertIn("def foo(): pass", app.chat_pane.get_messages()[-2].content)
+
+            app.new_chat()
+            self.assertEqual(len(app.chat_pane.get_messages()), 0)
+            self.assertEqual(len(store.snapshot().chat_messages), 0)
+            app.on_close()
+
+    def test_instrument_controls_audio_activity_transcript_filter_and_chat_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, bus, _, _, _ = self._create_app(tmp)
+
+            app.on_chat_context_toggle(False)
+            self.assertFalse(app.config.include_transcript_context)
+
+            bus.publish(
+                TOPIC_TRANSCRIPT,
+                {
+                    "transcript": "Співрозмовник: [Python GIL]\nВи: [Asyncio loop]",
+                    "entries": [{"speaker": "Співрозмовник", "text": "Python GIL"}],
+                    "audio_level": 0.9,
+                },
+            )
+            app.process_pending_events()
+            self.assertIn("90%", app.header_bar.audio_activity_label.config["text"])
+
+            app.transcript_pane.set_filter("Asyncio")
+            self.assertEqual(app.transcript_pane.get_filtered_text(), "Ви: [Asyncio loop]")
+
+            bus.publish(
+                TOPIC_STATUS,
+                {"component": "audio", "text": "Пауза", "kind": "idle", "active": False},
+            )
+            app.process_pending_events()
+            self.assertIn("Тиша", app.header_bar.audio_activity_label.config["text"])
+
+            new_settings = self.components.SettingsData(
+                include_transcript_context=True,
+                chat_system_prompt="New chat prompt",
+                max_chat_history=40,
+            )
+            app.apply_settings(new_settings)
+            self.assertTrue(app.config.include_transcript_context)
+            self.assertTrue(app.chat_composer.is_context_enabled())
+            self.assertEqual(app.config.chat_system_prompt, "New chat prompt")
+            self.assertEqual(app.config.max_chat_history, 40)
+            app.on_close()

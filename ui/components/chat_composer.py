@@ -124,7 +124,8 @@ class ChatComposer(ctk.CTkFrame):
             btn.grid(row=0, column=idx, padx=(0, SPACING["sm"]))
             self.chip_buttons[chip.key] = btn
 
-        self.context_toggle = ctk.CTkSwitch(
+        switch_cls = getattr(ctk, "CTkSwitch", ctk.CTkCheckBox)
+        self.context_toggle = switch_cls(
             top_bar,
             text="Use transcript context",
             variable=self.use_context_var,
