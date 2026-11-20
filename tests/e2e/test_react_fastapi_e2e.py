@@ -99,6 +99,7 @@ class _StubResponder:
         transcript_context=None,
         cancel_event: threading.Event | None = None,
         system_prompt: str | None = None,
+        context_files=None,
     ):
         self.calls.append(
             {
@@ -106,6 +107,7 @@ class _StubResponder:
                 "history": list(history or []),
                 "transcript_context": transcript_context,
                 "system_prompt": system_prompt,
+                "context_files": [getattr(cf, "name", str(cf)) for cf in (context_files or [])],
             }
         )
         yield StreamChunk(
@@ -331,6 +333,108 @@ class ReactFastApiE2ETests(unittest.TestCase):
                     self.assertEqual(clear_session_resp.status_code, 200)
                     session_cleared_evt = _wait_for_session_event(ws, "session_cleared")
                     self.assertIn("session_id", session_cleared_evt["payload"])
+
+    def test_chat_file_context_api_and_state(self) -> None:
+        """Verify POST/PATCH/DELETE /api/context/files, /ws updates, GET /api/state, and chat injection."""
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime, _cfg_path, responder = self._make_runtime(tmp)
+            app = create_app(runtime=runtime, frontend_dist_dir=FRONTEND_DIST)
+
+            def _wait_for_context_event(ws, expected_count: int, timeout_s: float = 3.0) -> dict:
+                deadline = time.time() + timeout_s
+                while time.time() < deadline:
+                    evt = ws.receive_json()
+                    payload = evt.get("payload", {})
+                    if (
+                        evt.get("topic") == TOPIC_SESSION
+                        and payload.get("type") == "context_files_updated"
+                        and len(payload.get("context_files", [])) == expected_count
+                    ):
+                        return evt
+                self.fail(f"Timed out waiting for context_files_updated with {expected_count} files")
+
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws") as ws:
+                    # 1. Upload text + PNG context files
+                    upload_resp = client.post(
+                        "/api/context/files",
+                        files=[
+                            ("files", ("notes.md", b"# Project Notes\nE=mc^2", "text/markdown")),
+                            ("files", ("diagram.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png")),
+                        ],
+                    )
+                    self.assertEqual(upload_resp.status_code, 200)
+                    upload_data = upload_resp.json()
+                    self.assertTrue(upload_data["ok"])
+                    self.assertEqual(len(upload_data["files"]), 2)
+                    notes_file = next(f for f in upload_data["files"] if f["name"] == "notes.md")
+                    png_file = next(f for f in upload_data["files"] if f["name"] == "diagram.png")
+                    self.assertTrue(notes_file["enabled"])
+                    self.assertTrue(png_file["enabled"])
+
+                    evt_uploaded = _wait_for_context_event(ws, expected_count=2)
+                    self.assertEqual(len(evt_uploaded["payload"]["context_files"]), 2)
+
+                    # 2. Verify GET /api/state reflects uploaded context_files
+                    state = client.get("/api/state").json()
+                    self.assertEqual(len(state["context_files"]), 2)
+                    self.assertEqual(
+                        {f["name"] for f in state["context_files"]},
+                        {"notes.md", "diagram.png"},
+                    )
+
+                    # 3. Mute diagram.png via PATCH /api/context/files/{id}
+                    patch_resp = client.patch(
+                        f"/api/context/files/{png_file['id']}",
+                        json={"enabled": False},
+                    )
+                    self.assertEqual(patch_resp.status_code, 200)
+                    self.assertFalse(patch_resp.json()["file"]["enabled"])
+                    _wait_for_context_event(ws, expected_count=2)
+
+                    state_after_patch = client.get("/api/state").json()
+                    png_state = next(
+                        f for f in state_after_patch["context_files"] if f["id"] == png_file["id"]
+                    )
+                    self.assertFalse(png_state["enabled"])
+
+                    # 4. Chat send injects only enabled context files (notes.md)
+                    send_resp = client.post(
+                        "/api/chat/send",
+                        json={"message": "Summarize attached notes", "include_transcript_context": False},
+                    )
+                    self.assertEqual(send_resp.status_code, 200)
+                    deadline = time.time() + 3.0
+                    while time.time() < deadline:
+                        evt = ws.receive_json()
+                        if (
+                            evt.get("topic") == "chat"
+                            and evt.get("payload", {}).get("type") == "chunk"
+                            and evt.get("payload", {}).get("is_final")
+                        ):
+                            break
+                    self.assertEqual(len(responder.calls), 1)
+                    self.assertEqual(responder.calls[0]["context_files"], ["notes.md"])
+
+                    # 5. Delete notes.md via DELETE /api/context/files/{id}
+                    del_resp = client.delete(f"/api/context/files/{notes_file['id']}")
+                    self.assertEqual(del_resp.status_code, 200)
+                    self.assertEqual(len(del_resp.json()["files"]), 1)
+                    self.assertEqual(del_resp.json()["files"][0]["id"], png_file["id"])
+                    _wait_for_context_event(ws, expected_count=1)
+
+                    state_after_del = client.get("/api/state").json()
+                    self.assertEqual(len(state_after_del["context_files"]), 1)
+                    self.assertEqual(state_after_del["context_files"][0]["id"], png_file["id"])
+
+                    # 6. Clear remaining context files
+                    clear_resp = client.delete("/api/context/files")
+                    self.assertEqual(clear_resp.status_code, 200)
+                    self.assertEqual(clear_resp.json()["files"], [])
+                    _wait_for_context_event(ws, expected_count=0)
+
+                    state_after_clear = client.get("/api/state").json()
+                    self.assertEqual(state_after_clear["context_files"], [])
 
     def test_main_cli_default_webview_vs_legacy_tk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
