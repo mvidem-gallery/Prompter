@@ -10,14 +10,11 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-028` (`backend`, **ready**): Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/
 - `T-029` (`frontend`, **ready**): Move frontend/, ui/, and main.py into src/ and update tests/frontend/
-- `T-030` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for src/ layout and verify full suite (waiting on T-028, T-029)
+- `T-030` (`architect-ops`, **ready**): Update scripts/run_tests.py, E2E tests, and README.md for src/ layout and verify full suite (waiting on T-029)
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-028`: Move backend/ and custom_speech_recognition/ into src/ and update tests/backend/
 - `frontend` -> `T-029`: Move frontend/, ui/, and main.py into src/ and update tests/frontend/
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
