@@ -226,3 +226,46 @@ tasks:
       - "Update README.md documenting cursor-based pane resizing and default-hidden log drawer."
       - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-019
+    owner: backend
+    status: pending
+    title: "Add FastAPI REST + WebSocket server bridge (backend/server/) and OpenAPI contract"
+    branch: backend/fastapi-ws-bridge
+    depends_on: []
+    acceptance:
+      - "Add fastapi, uvicorn, websockets, pywebview, and httpx to requirements.txt (human-approved)."
+      - "Create backend/server/{__init__.py,app.py,ws.py,schemas.py} bridging EventBus, AppConfig, SessionStore, AudioRecorder, AudioTranscriber, and GeminiResponder."
+      - "Implement REST endpoints: GET /api/health, GET /api/state, PUT /api/config, POST /api/recording/start, POST /api/recording/stop, POST /api/chat/send, POST /api/chat/cancel, POST /api/chat/regenerate, POST /api/chat/clear, POST /api/session/clear, GET /api/session/export."
+      - "Implement WebSocket /ws streaming EventBus topics (transcript, response, chat, status, log) as JSON frames, and serve frontend/dist static files when present."
+      - "Write .agents/contracts/openapi.yaml documenting the REST and WebSocket contract."
+      - "Add unit and API tests in tests/backend/test_server.py (using FastAPI TestClient with mocked audio/LLM providers) and verify all tests/backend/ pass."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-020
+    owner: frontend
+    status: pending
+    title: "Build React + TypeScript + Tailwind + KaTeX frontend (frontend/) and wire main.py via pywebview"
+    branch: frontend/react-ui-scaffold
+    depends_on: [T-019]
+    acceptance:
+      - "Scaffold frontend/ with Vite, React, TypeScript, Tailwind CSS, lucide-react, react-markdown, remark-math, rehype-katex, katex, and syntax highlighting."
+      - "Implement typed REST client + reconnecting WebSocket hook matching backend/server/ and .agents/contracts/openapi.yaml."
+      - "Build Gemini-style unified chat UI with native KaTeX math, syntax-highlighted code blocks with 1-click copy, streaming, stop/regenerate, live transcript context toggle, collapsible TranscriptPane, draggable SplitPanes persisted to layout_ratios, quick Gemini model switcher, SettingsModal, ScalePopover, hidden-by-default LogDrawer, and MD/JSON session export."
+      - "Run npm install && npm run build in frontend/ and verify production build succeeds cleanly."
+      - "Update main.py to launch FastAPI + pywebview window by default, retaining --legacy-tk flag for fallback to ui/app.py."
+      - "Keep existing tests/frontend/ passing and add tests covering main.py CLI/server launch and frontend build."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-021
+    owner: architect-ops
+    status: pending
+    title: "Update scripts/run_tests.py, E2E tests, and README.md for React + FastAPI + pywebview stack"
+    branch: architect-ops/react-e2e-and-docs
+    depends_on: [T-020]
+    acceptance:
+      - "Update scripts/run_tests.py to also run frontend TypeScript/Vite build check when frontend/package.json exists."
+      - "Add E2E tests in tests/e2e/ and .agents/tests/e2e/ verifying FastAPI + WebSocket + built frontend/dist serving and main.py --legacy-tk / default launch."
+      - "Update README.md with Node.js/npm setup, frontend build, and pywebview desktop launch instructions."
+      - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
