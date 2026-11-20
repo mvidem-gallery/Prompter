@@ -188,3 +188,41 @@ tasks:
       - "Update README.md documenting the unified single-window chat, expanded Gemini model catalog, and per-widget scale controls."
       - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-016
+    owner: backend
+    status: ready
+    title: "Add layout_ratios (transcript_ratio, composer_height, log_height) with clamping and persistence to AppConfig"
+    branch: backend/layout-ratios
+    depends_on: []
+    acceptance:
+      - "Add layout_ratios: dict[str, float] to AppConfig in backend/core/config.py with defaults (transcript_ratio: 0.38, composer_height: 120.0, log_height: 150.0) and clamping helpers."
+      - "Ensure AppConfig.load/save persists layout_ratios cleanly alongside widget_scales."
+      - "Add unit tests in tests/backend/test_core.py verifying layout_ratios defaults, clamping, and JSON round-trip persistence."
+      - "Register as Medium or Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-017
+    owner: frontend
+    status: pending
+    title: "Human-readable LaTeX normalization/fallback, cursor drag splitters, and hide LogDrawer by default"
+    branch: frontend/formula-fix-and-drag-splitters
+    depends_on: [T-016]
+    acceptance:
+      - "Update ui/rendering/formula_renderer.py to normalize common LaTeX macros (\\text{...} -> \\mathrm{...}, \\textbf, \\textit, \\dfrac, \\tfrac, \\implies, \\iff, \\to, etc.) before matplotlib.mathtext rendering, and upgrade format_fallback() to humanize LaTeX to Unicode instead of raw $...$."
+      - "Create ui/components/splitter.py (SplitterHandle) with sb_h_double_arrow / sb_v_double_arrow cursors and drag callbacks."
+      - "Update ui/app.py to wire draggable splitters between TranscriptPane <-> ChatPane, ChatPane <-> ChatComposer, and Workspace <-> LogDrawer, persisting layout_ratios to AppConfig."
+      - "Ensure LogDrawer is completely hidden by default at startup in ui/app.py (call grid_remove() when initially_visible=False)."
+      - "Add unit tests in tests/frontend/ verifying \\text{H} normalization & Unicode fallback, SplitterHandle drag math, and LogDrawer hidden-by-default startup state."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-018
+    owner: architect-ops
+    status: pending
+    title: "Update E2E smoke tests and README.md for human-readable formulas, drag splitters, and hidden logs"
+    branch: architect-ops/formula-and-splitter-e2e
+    depends_on: [T-017]
+    acceptance:
+      - "Update tests/e2e/ and .agents/tests/e2e/ to verify \\text{...} formula normalization/rendering, cursor splitter layout_ratios persistence, and LogDrawer hidden-by-default."
+      - "Update README.md documenting cursor-based pane resizing and default-hidden log drawer."
+      - "Verify scripts/run_tests.py passes all syntax, backend, frontend, and e2e suites."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
