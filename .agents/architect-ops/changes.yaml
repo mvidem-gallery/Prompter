@@ -17,3 +17,9 @@ changes:
     branch: architect-ops/chat-e2e-and-docs
     status: active
     summary: "Add E2E smoke tests for AI chat & LaTeX formula pipeline in tests/e2e/ and .agents/tests/e2e/, and update README.md."
+  - id: CHG-O-004
+    task_id: T-015
+    class: medium
+    branch: architect-ops/unified-window-e2e
+    status: active
+    summary: "Non-breaking test and doc update: add E2E smoke tests for unified window, expanded Gemini models, and widget scaling, and update README.md."

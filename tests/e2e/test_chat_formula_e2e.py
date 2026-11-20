@@ -83,8 +83,8 @@ def _build_fake_ctk_module() -> types.ModuleType:
             self.destroyed = True
 
     class _Root(_Widget):
-        def __init__(self):
-            super().__init__()
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
             self.clipboard = ""
             self.protocols = {}
             self._after_seq = 0
@@ -168,6 +168,23 @@ def _build_fake_ctk_module() -> types.ModuleType:
         def get(self):
             return self._value
 
+    class _OptionMenu(_Widget):
+        def __init__(self, master=None, **kwargs):
+            super().__init__(master, **kwargs)
+            self._variable = kwargs.get("variable")
+            values = kwargs.get("values") or []
+            self._value = values[0] if values else ""
+
+        def set(self, value):
+            self._value = value
+            if self._variable is not None:
+                self._variable.set(value)
+
+        def get(self):
+            if self._variable is not None:
+                return self._variable.get()
+            return self._value
+
     class _Toplevel(_Root):
         def resizable(self, _w, _h):
             pass
@@ -176,6 +193,9 @@ def _build_fake_ctk_module() -> types.ModuleType:
             pass
 
         def grab_set(self):
+            pass
+
+        def focus_set(self):
             pass
 
     fake.set_appearance_mode = lambda _mode: None
@@ -189,7 +209,7 @@ def _build_fake_ctk_module() -> types.ModuleType:
     fake.CTkCheckBox = _Widget
     fake.CTkSwitch = _Widget
     fake.CTkEntry = _Entry
-    fake.CTkOptionMenu = _Widget
+    fake.CTkOptionMenu = _OptionMenu
     fake.CTkSlider = _Slider
     fake.CTkTextbox = _Textbox
     fake.CTkToplevel = _Toplevel
@@ -328,15 +348,16 @@ class ChatFormulaPipelineE2ETests(unittest.TestCase):
             self.assertIn("Поясніть формулу енергії та гаусів інтеграл.", sent_contents[0]["parts"][0]["text"])
             self.assertIn("Поясни детально з формулами", sent_contents[0]["parts"][0]["text"])
 
-            # 4. Verify ChatPane messages & FormulaRenderer segmentation/caching
+            # 4. Verify ChatPane messages (unified voice + user + assistant) & FormulaRenderer caching
             pane_messages = app.chat_pane.get_messages()
-            self.assertEqual(len(pane_messages), 2)
-            self.assertEqual(pane_messages[0].role, "user")
-            self.assertEqual(pane_messages[1].role, "assistant")
-            self.assertFalse(pane_messages[1].is_streaming)
-            self.assertIn("E = mc^2", pane_messages[1].content)
+            self.assertEqual(len(pane_messages), 3)
+            self.assertEqual(pane_messages[0].role, "voice")
+            self.assertEqual(pane_messages[1].role, "user")
+            self.assertEqual(pane_messages[2].role, "assistant")
+            self.assertFalse(pane_messages[2].is_streaming)
+            self.assertIn("E = mc^2", pane_messages[2].content)
 
-            segments = app.chat_pane.formula_renderer.segment(pane_messages[1].content)
+            segments = app.chat_pane.formula_renderer.segment(pane_messages[2].content)
             kinds = {seg.kind for seg in segments}
             self.assertIn(SegmentKind.PROSE, kinds)
             self.assertIn(SegmentKind.INLINE_MATH, kinds)

@@ -23,12 +23,14 @@ Ecoute is structured around a modular separation between audio/transcription/AI 
 
 ### Key Features
 
-- **Gemini-Style Multi-Turn AI Chat (`ChatPane` & `ChatComposer`):** Interactive chat alongside live transcription with streaming responses, multi-turn conversation history, optional **Use transcript context** toggle, quick-action prompt chips, stop/regenerate/new-chat controls, and Markdown/JSON session export including chat turns.
+- **Unified Single-Window AI Chat (`ChatPane` & `ChatComposer`):** Voice-recognized speaker questions, live streaming AI hints, and typed multi-turn chat all render in one unified `ChatPane` feed with optional **Use transcript context** toggle, quick-action prompt chips, stop/regenerate/new-chat controls, a collapsible `TranscriptPane` toggle (`Сховати транскрипт` / `Показати транскрипт`), and Markdown/JSON session export.
+- **Expanded Gemini Model Catalog & Quick Switcher:** Curated `AVAILABLE_GEMINI_MODELS` (e.g., `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-hydrogen`) and `AVAILABLE_GEMINI_TRANSCRIBER_MODELS` with a quick model selector in the main window, dropdown + custom model entry in `SettingsModal`, and automatic fallback persisted via `active_responder_model`.
+- **Per-Widget UI Scaling (`WidgetScalePopover`):** Independent scaling (`0.75x`–`1.60x`) for `header`, `toolbar`, `transcript`, `chat`, `composer`, and `logs` via the `Aa Масштаб` popover, with one-click reset and automatic persistence in `config.json` (`widget_scales`).
 - **LaTeX Formula & Code Rendering (`FormulaRenderer`):** Inline (`$...$`) and block (`$$...$$`) LaTeX math expressions rendered to cached high-DPI dark-mode images via `matplotlib` + `pillow` (with automatic plain-text fallback), plus framed code blocks with one-click copy.
 - **Instrument Controls:**
   - `HeaderBar`: segmented status pills (`Audio`, `Whisper`, `Gemini`), live audio activity indicator, and Settings modal trigger.
   - `Toolbar`: pause/resume capture, manual response trigger, auto-respond toggle, response interval slider, microphone toggle, log drawer toggle, and session export.
-  - `TranscriptPane`: live transcript feed with search/filter and one-click copy.
+  - `TranscriptPane`: collapsible live transcript feed with search/filter and one-click copy.
 
 ### Folder Structure
 
@@ -60,18 +62,18 @@ ecoute/
 │   └── components/
 │       ├── header.py            # Status pills, audio activity indicator, settings button
 │       ├── toolbar.py           # Capture, auto-respond, interval, mic & export controls
-│       ├── transcript_pane.py   # Live transcript view with search/filter
-│       ├── response_pane.py     # Auto-response view
-│       ├── chat_pane.py         # Gemini-style multi-turn chat feed
+│       ├── transcript_pane.py   # Collapsible live transcript view with search/filter
+│       ├── chat_pane.py         # Unified voice + live AI + multi-turn chat feed
 │       ├── chat_composer.py     # Prompt input, quick-action chips & context toggle
-│       ├── settings_modal.py    # Audio device, model & prompt settings dialog
+│       ├── scale_popover.py    # Per-widget UI scaling popover (0.75x - 1.60x)
+│       ├── settings_modal.py    # Audio device, model catalog & prompt settings dialog
 │       └── log_drawer.py        # Collapsible structured log drawer
 ├── scripts/
 │   └── run_tests.py             # Unified syntax check & unittest runner
 ├── tests/
 │   ├── backend/                 # Backend unit tests (mocked audio/API clients)
 │   ├── frontend/                # UI state, formula renderer & component unit tests
-│   └── e2e/                     # End-to-end pipeline & AI chat smoke tests
+│   └── e2e/                     # End-to-end pipeline, chat & unified window smoke tests
 └── requirements.txt
 ```
 
