@@ -35,6 +35,24 @@ def export_markdown(session: SessionData) -> str:
             lines.append(resp.text)
             lines.append("")
 
+    lines.extend(["", "## AI Чат", ""])
+    if not session.chat_messages:
+        lines.append("_Повідомлень чату ще немає._")
+    else:
+        for msg in session.chat_messages:
+            ts = msg.timestamp.strftime("%H:%M:%S")
+            role_label = "Користувач" if msg.role == "user" else "Асистент"
+            meta_parts: list[str] = []
+            if msg.model_name:
+                meta_parts.append(msg.model_name)
+            if msg.cancelled:
+                meta_parts.append("скасовано")
+            meta = f" ({', '.join(meta_parts)})" if meta_parts else ""
+            lines.append(f"### [{ts}] {role_label}{meta}")
+            lines.append("")
+            lines.append(msg.text)
+            lines.append("")
+
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -61,6 +79,19 @@ def export_text(session: SessionData) -> str:
             ts = resp.timestamp.strftime("%H:%M:%S")
             lines.append(f"[{idx}] {resp.model_name} ({ts}):")
             lines.append(resp.text)
+            lines.append("-" * 30)
+
+    lines.extend(["", "=" * 50, "AI ЧАТ:"])
+    if not session.chat_messages:
+        lines.append("(порожньо)")
+    else:
+        for msg in session.chat_messages:
+            ts = msg.timestamp.strftime("%H:%M:%S")
+            role_label = "Користувач" if msg.role == "user" else "Асистент"
+            meta = f" ({msg.model_name})" if msg.model_name else ""
+            suffix = " [скасовано]" if msg.cancelled else ""
+            lines.append(f"[{ts}] {role_label}{meta}{suffix}:")
+            lines.append(msg.text)
             lines.append("-" * 30)
 
     return "\n".join(lines).rstrip() + "\n"

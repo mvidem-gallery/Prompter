@@ -75,6 +75,45 @@ class ResponseEntry:
         )
 
 
+@dataclass(frozen=True)
+class ChatMessage:
+    """Single message in a multi-turn AI chat conversation."""
+
+    role: str
+    text: str
+    model_name: str = ""
+    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    ttft_seconds: float = 0.0
+    elapsed_seconds: float = 0.0
+    cancelled: bool = False
+    message_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "role": self.role,
+            "text": self.text,
+            "model_name": self.model_name,
+            "timestamp": self.timestamp.isoformat(),
+            "ttft_seconds": self.ttft_seconds,
+            "elapsed_seconds": self.elapsed_seconds,
+            "cancelled": self.cancelled,
+            "message_id": self.message_id,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ChatMessage:
+        return cls(
+            role=str(data.get("role", "user")),
+            text=str(data.get("text", "")),
+            model_name=str(data.get("model_name", "")),
+            timestamp=_parse_dt(data.get("timestamp")),
+            ttft_seconds=float(data.get("ttft_seconds", 0.0)),
+            elapsed_seconds=float(data.get("elapsed_seconds", 0.0)),
+            cancelled=bool(data.get("cancelled", False)),
+            message_id=str(data.get("message_id") or uuid.uuid4().hex[:12]),
+        )
+
+
 @dataclass
 class SessionData:
     """Serializable snapshot of an interview session."""
@@ -83,6 +122,7 @@ class SessionData:
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     transcripts: list[TranscriptEntry] = field(default_factory=list)
     responses: list[ResponseEntry] = field(default_factory=list)
+    chat_messages: list[ChatMessage] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -91,6 +131,7 @@ class SessionData:
             "created_at": self.created_at.isoformat(),
             "transcripts": [entry.to_dict() for entry in self.transcripts],
             "responses": [entry.to_dict() for entry in self.responses],
+            "chat_messages": [msg.to_dict() for msg in self.chat_messages],
             "metadata": dict(self.metadata),
         }
 
@@ -101,6 +142,7 @@ class SessionData:
             created_at=_parse_dt(data.get("created_at")),
             transcripts=[TranscriptEntry.from_dict(item) for item in data.get("transcripts", [])],
             responses=[ResponseEntry.from_dict(item) for item in data.get("responses", [])],
+            chat_messages=[ChatMessage.from_dict(item) for item in data.get("chat_messages", [])],
             metadata=dict(data.get("metadata", {})),
         )
 
@@ -130,6 +172,7 @@ class SessionStore:
                 created_at=self._session.created_at,
                 transcripts=list(self._session.transcripts),
                 responses=list(self._session.responses),
+                chat_messages=list(self._session.chat_messages),
                 metadata=dict(self._session.metadata),
             )
 
@@ -170,6 +213,42 @@ class SessionStore:
         if self._event_bus is not None:
             self._event_bus.publish(TOPIC_SESSION, {"type": "response_added", **entry.to_dict()})
         return entry
+
+    def add_chat_message(
+        self,
+        role: str,
+        text: str,
+        model_name: str = "",
+        ttft_seconds: float = 0.0,
+        elapsed_seconds: float = 0.0,
+        cancelled: bool = False,
+        message_id: str | None = None,
+        timestamp: datetime | None = None,
+    ) -> ChatMessage:
+        """Append a chat message to the active session and emit TOPIC_SESSION."""
+        entry = ChatMessage(
+            role=role,
+            text=text,
+            model_name=model_name,
+            timestamp=timestamp or datetime.now(timezone.utc),
+            ttft_seconds=ttft_seconds,
+            elapsed_seconds=elapsed_seconds,
+            cancelled=cancelled,
+            message_id=message_id or uuid.uuid4().hex[:12],
+        )
+        with self._lock:
+            self._session.chat_messages.append(entry)
+        if self._event_bus is not None:
+            self._event_bus.publish(TOPIC_SESSION, {"type": "chat_message_added", **entry.to_dict()})
+        return entry
+
+    def clear_chat(self) -> None:
+        """Clear all chat messages in the active session while keeping transcripts."""
+        with self._lock:
+            self._session.chat_messages.clear()
+            session_id = self._session.session_id
+        if self._event_bus is not None:
+            self._event_bus.publish(TOPIC_SESSION, {"type": "chat_cleared", "session_id": session_id})
 
     def clear(self, new_session_id: str | None = None) -> None:
         with self._lock:

@@ -40,6 +40,12 @@ DEFAULT_INTERVIEW_SYSTEM_PROMPT = (
     "2. Будь максимально лаконічним: пряма відповідь + 2–4 короткі тези, без води.\n"
     "3. Якщо питання неповне — дай коротку підказку за поточним контекстом."
 )
+DEFAULT_CHAT_SYSTEM_PROMPT = (
+    "Ти — інтелектуальний AI-асистент для технічної співбесіди та навчання. "
+    "Відповідай чітко, структуровано та українською мовою (технічні терміни й назви технологій залишай в оригіналі). "
+    "За потреби використовуй блоки коду та LaTeX-формули ($...$ для вбудованих і $$...$$ для блокових формул). "
+    "Якщо надано контекст транскрипту співбесіди, враховуй його у відповіді."
+)
 
 
 def load_api_key(
@@ -80,6 +86,9 @@ class AppConfig:
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS
     interview_system_prompt: str = DEFAULT_INTERVIEW_SYSTEM_PROMPT
+    chat_system_prompt: str = DEFAULT_CHAT_SYSTEM_PROMPT
+    include_transcript_context: bool = True
+    max_chat_history: int = 20
     response_interval: float = 1.0
     auto_respond: bool = True
     max_context_phrases: int = 8

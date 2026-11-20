@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Iterator, Protocol, runtime_checkable
+import threading
+from typing import Any, Callable, Iterator, Protocol, Sequence, runtime_checkable
 
 from backend.core.logging import LogManager
 
@@ -16,6 +17,7 @@ class StreamChunk:
     model_name: str
     ttft_seconds: float
     is_final: bool = False
+    cancelled: bool = False
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,17 @@ class ResponderProvider(Protocol):
 
     def stream_response(self, transcript: str) -> Iterator[StreamChunk]:
         """Yield incremental StreamChunk updates for a transcript."""
+        ...
+
+    def send_chat_message_stream(
+        self,
+        message: str,
+        history: Sequence[dict[str, Any] | Any] | None = None,
+        transcript_context: str | None = None,
+        cancel_event: threading.Event | None = None,
+        system_prompt: str | None = None,
+    ) -> Iterator[StreamChunk]:
+        """Yield incremental StreamChunk updates for a multi-turn chat message."""
         ...
 
 
