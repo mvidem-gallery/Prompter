@@ -30,3 +30,13 @@ Project architecture, stack, and precedents.
 ### Migration Precedent
 - While `T-001` (`backend/`) is in progress, keep root legacy modules functional so `main.py` is not broken before `ui/app.py` wires to `backend/`.
 - Root legacy modules (`AppLogger.py`, `AudioRecorder.py`, `AudioTranscriber.py`, `TranscriberModels.py`, `GeminiResponder.py`) and unused assets (`tiny.en.pt`) will be removed in the cleanup phase after `ui/app.py` is wired and verified.
+
+## Approved AI Chat, Formula Rendering & Gemini-Style UI Upgrade (2026-11-20)
+
+### Human-Approved Additions
+- **New Dependencies (`requirements.txt`):** `matplotlib`, `pillow` (used via `matplotlib.mathtext` for local, high-DPI dark-mode LaTeX formula rendering to `CTkImage` without external LaTeX or WebView).
+- **Visual Preference:** The AI chat interface must look and feel like **Gemini Chat** (clean dark surface hierarchy, pill-shaped/rounded composer bar with inline action chips & send/stop button, Gemini sparkle/assistant badge with left-aligned rich responses, right-aligned compact user prompt bubbles, code blocks with copy action, inline & block rendered math formulas, and subtle streaming indicator).
+- **Operational Scope:**
+  - Multi-turn interactive AI chat with streaming, cancellation, regeneration, and optional live transcript context injection.
+  - Complex LaTeX formula rendering (`$...$`, `$$...$$`, `\[...\]`) directly inside the chat feed.
+  - Modern desktop app shell with rich instrument controls (audio source & mic toggle, live audio activity indicator, model/mode quick switcher, transcript search/filter, quick prompt chips, session export including chat history).
