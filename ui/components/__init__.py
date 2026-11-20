@@ -1,4 +1,4 @@
-"""Modular UI components for Ecoute."""
+"""Modular UI components for Prompter."""
 
 from ui.components.chat_composer import (
     DEFAULT_QUICK_ACTIONS,

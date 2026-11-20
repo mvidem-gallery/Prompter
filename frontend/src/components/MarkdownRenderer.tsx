@@ -128,7 +128,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
     const normalized = normalizeMathDelimiters(activeContent);
 
     return (
-      <div className={`ecoute-markdown break-words leading-relaxed ${className}`}>
+      <div className={`prompter-markdown break-words leading-relaxed ${className}`}>
         <ReactMarkdown
           remarkPlugins={[remarkMath]}
           rehypePlugins={[rehypeKatex, rehypeHighlight]}

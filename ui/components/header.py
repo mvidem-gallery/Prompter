@@ -54,7 +54,7 @@ class HeaderBar(ctk.CTkFrame):
     def __init__(
         self,
         master: ctk.CTkBaseClass,
-        title: str = "Ecoute — AI Assistant",
+        title: str = "Prompter — AI Assistant",
         subtitle: str = "  •  живий транскрипт і Gemini чат",
         status_specs: Sequence[StatusSpec] = DEFAULT_STATUS_SPECS,
         on_settings_click: Callable[[], None] | None = None,

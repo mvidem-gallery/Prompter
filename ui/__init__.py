@@ -1,1 +1,1 @@
-"""Modular UI package for Ecoute."""
+"""Modular UI package for Prompter."""

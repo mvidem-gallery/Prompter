@@ -105,7 +105,7 @@ export const apiClient = {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     return {
       content,
-      filename: `ecoute-session-${stamp}.${format}`,
+      filename: `prompter-session-${stamp}.${format}`,
     };
   },
 };
