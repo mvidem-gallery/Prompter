@@ -1,4 +1,4 @@
-"""FastAPI REST + WebSocket server bridge for Ecoute."""
+"""FastAPI REST + WebSocket server bridge for Prompter."""
 
 from __future__ import annotations
 
@@ -423,14 +423,14 @@ class ServerRuntime:
                     args=(self._speaker_queue,),
                     kwargs={"mic_queue": self._mic_queue, "stop_event": stop_ev},
                     daemon=True,
-                    name="ecoute-transcriber",
+                    name="prompter-transcriber",
                 )
                 respond_thread = threading.Thread(
                     target=responder.respond_to_transcriber,
                     args=(transcriber,),
                     kwargs={"stop_event": stop_ev},
                     daemon=True,
-                    name="ecoute-responder",
+                    name="prompter-responder",
                 )
                 self._worker_threads = [transcribe_thread, respond_thread]
                 transcribe_thread.start()
@@ -730,9 +730,9 @@ def create_app(
             active_runtime.shutdown()
 
     app = FastAPI(
-        title="Ecoute Backend API",
+        title="Prompter Backend API",
         version="1.0.0",
-        description="REST and WebSocket bridge for Ecoute real-time transcription and Gemini AI chat.",
+        description="REST and WebSocket bridge for Prompter real-time transcription and Gemini AI chat.",
         lifespan=lifespan,
     )
     app.state.runtime = active_runtime

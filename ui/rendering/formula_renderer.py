@@ -1,4 +1,4 @@
-"""Text segmentation and LaTeX formula rendering for Ecoute's Gemini-style UI."""
+"""Text segmentation and LaTeX formula rendering for Prompter's Gemini-style UI."""
 
 from __future__ import annotations
 

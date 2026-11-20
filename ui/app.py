@@ -74,7 +74,7 @@ DEFAULT_CONFIG_PATH = Path("config.json")
 _DEVICE_INDEX_RE = re.compile(r"^\[(\d+)\]\s+")
 
 
-class EcouteApp:
+class PrompterApp:
     """Main application controller wiring EventBus, audio/AI pipeline, and UI widgets."""
 
     def __init__(
@@ -134,7 +134,7 @@ class EcouteApp:
 
         self.log_manager.log_info(
             "Система",
-            f"Запуск Ecoute (режим розпізнавання: {self.config.transcription_mode}).",
+            f"Запуск Prompter (режим розпізнавання: {self.config.transcription_mode}).",
         )
         if auto_start:
             threading.Thread(target=self._initialize_pipeline, daemon=True).start()
@@ -1328,3 +1328,6 @@ class EcouteApp:
                 pass
 
         self.root.destroy()
+
+
+EcouteApp = PrompterApp

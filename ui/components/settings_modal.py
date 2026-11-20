@@ -138,7 +138,7 @@ class SettingsModal(ctk.CTkToplevel):
         if settings.gemini_transcriber_model not in transcriber_models:
             transcriber_models.insert(0, settings.gemini_transcriber_model)
 
-        self.title("Налаштування Ecoute")
+        self.title("Налаштування Prompter")
         self.geometry("560x760")
         self.resizable(False, False)
         self.transient(master)

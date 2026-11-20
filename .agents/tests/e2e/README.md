@@ -1,8 +1,8 @@
 # E2E Smoke Tests
 
-Cross-boundary end-to-end smoke tests and fixtures for the redesigned Ecoute pipeline:
+Cross-boundary end-to-end smoke tests and fixtures for the redesigned Prompter pipeline:
 
-`AppConfig -> EventBus -> mocked AudioTranscriber -> mocked GeminiResponder -> SessionStore / exporter -> EcouteApp`
+`AppConfig -> EventBus -> mocked AudioTranscriber -> mocked GeminiResponder -> SessionStore / exporter -> PrompterApp`
 
 ## Running
 

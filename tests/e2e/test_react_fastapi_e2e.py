@@ -347,14 +347,14 @@ class ReactFastApiE2ETests(unittest.TestCase):
                 self.assertEqual(path_arg, cfg_path)
                 self.assertEqual(mock_wv.call_args.kwargs.get("port"), 8910)
 
-            # --legacy-tk launches CustomTkinter EcouteApp
+            # --legacy-tk launches CustomTkinter PrompterApp
             fake_ctk = _build_fake_ctk_module()
             with patch.dict(sys.modules, {"customtkinter": fake_ctk}):
                 ui_app_mod = importlib.import_module("ui.app")
                 try:
-                    with patch.object(ui_app_mod, "EcouteApp") as mock_ecoute_app:
+                    with patch.object(ui_app_mod, "PrompterApp") as mock_prompter_app:
                         main_mod.main(["main.py", "--legacy-tk", "--config", str(cfg_path)])
-                        mock_ecoute_app.assert_called_once()
+                        mock_prompter_app.assert_called_once()
                 finally:
                     for mod_name in list(sys.modules.keys()):
                         if (

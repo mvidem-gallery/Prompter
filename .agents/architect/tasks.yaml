@@ -307,3 +307,37 @@ tasks:
       - "Add or update E2E tests in tests/e2e/ and .agents/tests/e2e/ verifying /ws forwards TOPIC_SESSION events and frontend/dist builds cleanly."
       - "Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-025
+    owner: backend
+    status: done
+    title: "Rename project branding from Ecoute to Prompter in backend/ and tests/backend/"
+    branch: backend/rename-to-prompter
+    depends_on: []
+    acceptance:
+      - "Update Ecoute references to Prompter in backend/__init__.py, backend/core/config.py (ecoute_keys -> prompter_keys), backend/core/logging.py (logger_name='prompter'), backend/server/__init__.py, and backend/server/app.py (FastAPI title/description, thread names)."
+      - "Update tests/backend/test_server.py mock UI string if applicable and verify all tests/backend/ pass."
+      - "Register as Medium or Big in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-026
+    owner: frontend
+    status: done
+    title: "Rename project branding from Ecoute to Prompter in frontend/, main.py, ui/, and tests/frontend/"
+    branch: frontend/rename-to-prompter
+    depends_on: []
+    acceptance:
+      - "Update Ecoute branding to Prompter in frontend/index.html, frontend/package.json, frontend/package-lock.json, frontend/src/App.tsx, frontend/src/api/client.ts, frontend/src/components/{HeaderBar,SettingsModal,MarkdownRenderer}.tsx, and frontend/src/index.css (.ecoute-markdown -> .prompter-markdown)."
+      - "Update main.py (window title, thread name 'prompter-fastapi', docstrings, PrompterApp) and ui/ (EcouteApp -> PrompterApp, keep EcouteApp = PrompterApp alias for backward compatibility until E2E tests update, titles/logs/docstrings)."
+      - "Update tests/frontend/ and run npm run build in frontend/ + python -m unittest discover -s tests/frontend."
+      - "Register as Medium or Big in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-027
+    owner: architect-ops
+    status: done
+    title: "Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite"
+    branch: architect-ops/rename-to-prompter
+    depends_on: [T-025, T-026]
+    acceptance:
+      - "Update Ecoute references to Prompter in README.md, scripts/run_tests.py, tests/e2e/ (__init__.py and EcouteApp -> PrompterApp), and .agents/tests/e2e/."
+      - "Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass."
+      - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."

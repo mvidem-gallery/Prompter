@@ -149,7 +149,7 @@ def load_api_key(
     for directory in search_dirs:
         keys_path = Path(directory) / "keys.py"
         if keys_path.is_file():
-            spec = importlib.util.spec_from_file_location("ecoute_keys", keys_path)
+            spec = importlib.util.spec_from_file_location("prompter_keys", keys_path)
             if spec and spec.loader:
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)

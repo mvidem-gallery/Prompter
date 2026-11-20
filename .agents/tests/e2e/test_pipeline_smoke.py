@@ -1,8 +1,8 @@
-"""End-to-end smoke tests verifying the redesigned Ecoute pipeline.
+"""End-to-end smoke tests verifying the redesigned Prompter pipeline.
 
 Covers:
     AppConfig -> EventBus -> mocked AudioTranscriber -> mocked GeminiResponder
-    -> SessionStore & exporter -> EcouteApp UI controller (headless).
+    -> SessionStore & exporter -> PrompterApp UI controller (headless).
 """
 
 from __future__ import annotations
@@ -262,7 +262,7 @@ class PipelineE2ESmokeTests(unittest.TestCase):
             self.assertIn("gemini-3.5-flash-lite", md_text)
 
     def test_full_pipeline_config_to_ui_and_export(self):
-        """Verify config -> EventBus -> AudioTranscriber -> GeminiResponder -> SessionStore/export -> EcouteApp."""
+        """Verify config -> EventBus -> AudioTranscriber -> GeminiResponder -> SessionStore/export -> PrompterApp."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_root = Path(tmp_dir)
             cfg_path = tmp_root / "config.json"
@@ -283,7 +283,7 @@ class PipelineE2ESmokeTests(unittest.TestCase):
             store = SessionStore(event_bus=bus)
             root = self._fake_ctk.CTk()
 
-            app = self.app_mod.EcouteApp(
+            app = self.app_mod.PrompterApp(
                 root,
                 config=loaded_cfg,
                 config_path=cfg_path,
@@ -403,7 +403,7 @@ class PipelineE2ESmokeTests(unittest.TestCase):
             self.assertEqual(len(saved_sessions), 1)
 
     def test_pipeline_auto_init_with_mocked_recorders_and_providers(self):
-        """Verify EcouteApp(auto_start=True) initializes recorders, transcriber, and responder."""
+        """Verify PrompterApp(auto_start=True) initializes recorders, transcriber, and responder."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_root = Path(tmp_dir)
             cfg = AppConfig(
@@ -443,7 +443,7 @@ class PipelineE2ESmokeTests(unittest.TestCase):
                 patch.object(self.app_mod, "create_transcriber", return_value=mock_stt),
                 patch.object(self.app_mod, "GeminiResponder", side_effect=_fake_responder),
             ):
-                app = self.app_mod.EcouteApp(
+                app = self.app_mod.PrompterApp(
                     root,
                     config=cfg,
                     config_path=tmp_root / "config.json",

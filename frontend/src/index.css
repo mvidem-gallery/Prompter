@@ -48,48 +48,48 @@
 }
 
 /* Markdown prose polish */
-.ecoute-markdown p {
+.prompter-markdown p {
   margin-bottom: 0.5rem;
 }
 
-.ecoute-markdown p:last-child {
+.prompter-markdown p:last-child {
   margin-bottom: 0;
 }
 
-.ecoute-markdown ul,
-.ecoute-markdown ol {
+.prompter-markdown ul,
+.prompter-markdown ol {
   margin: 0.4rem 0 0.6rem 1.25rem;
 }
 
-.ecoute-markdown ul {
+.prompter-markdown ul {
   list-style-type: disc;
 }
 
-.ecoute-markdown ol {
+.prompter-markdown ol {
   list-style-type: decimal;
 }
 
-.ecoute-markdown blockquote {
+.prompter-markdown blockquote {
   border-left: 3px solid #8ab4f8;
   padding-left: 0.75rem;
   color: #bdc1c6;
   margin: 0.5rem 0;
 }
 
-.ecoute-markdown table {
+.prompter-markdown table {
   border-collapse: collapse;
   margin: 0.5rem 0;
   width: 100%;
   font-size: 0.9em;
 }
 
-.ecoute-markdown th,
-.ecoute-markdown td {
+.prompter-markdown th,
+.prompter-markdown td {
   border: 1px solid #3c4043;
   padding: 0.35rem 0.6rem;
   text-align: left;
 }
 
-.ecoute-markdown th {
+.prompter-markdown th {
   background-color: #282a2c;
 }

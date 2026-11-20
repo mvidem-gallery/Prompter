@@ -191,3 +191,27 @@ reviews:
     patch_id: 1b6bdefaaf2afc0f50fca7852471862e17f0e8ff
     verdict: reviewed-ok
     summary: "Added TOPIC_SESSION WebSocket forwarding E2E test in tests/e2e/test_react_fastapi_e2e.py and .agents/tests/e2e/; verified all 5 run_tests.py suites (70 syntax, 40 backend, frontend-build, 56 frontend, 11 e2e) and 14 .agents/tests/e2e tests pass."
+
+  - change_id: CHG-008
+    role: backend
+    branch: backend/rename-to-prompter
+    commit_sha: 09a5d411323958056ed650b9576af45f8712ffb6
+    patch_id: 1b30ce2932a54f73fd3bbd7eb46ddd76b35803c0
+    verdict: reviewed-ok
+    summary: "Renamed Ecoute branding to Prompter across backend/ and tests/backend/test_server.py; 40/40 backend tests pass."
+
+  - change_id: CHG-F-011
+    role: frontend
+    branch: frontend/rename-to-prompter
+    commit_sha: 5c21ca98d70dd0c7989c9fcf7ab85d5789a481e9
+    patch_id: c8f5f074e4fcfa5a7377e496384f7fdc293098b7
+    verdict: reviewed-ok
+    summary: "Renamed Ecoute branding to Prompter across frontend/, main.py, ui/ (preserving EcouteApp alias), and tests/frontend/; npm run build and 56/56 frontend tests pass."
+
+  - change_id: CHG-O-008
+    role: architect-ops
+    branch: architect-ops/rename-to-prompter
+    commit_sha: a64fe29c88dfc0aee7bce1fe1c488bab1b397764
+    patch_id: f5cde6ef4a158c3b5cc6645829c92743aac7d488
+    verdict: reviewed-ok
+    summary: "Renamed Ecoute/EcouteApp to Prompter/PrompterApp in README.md, scripts/run_tests.py, tests/e2e/, and .agents/tests/e2e/; verified full test suite passes."

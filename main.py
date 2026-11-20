@@ -96,10 +96,10 @@ def _wait_for_server(server: Any, host: str, port: int, timeout: float = 10.0) -
 def launch_legacy_tk(config: AppConfig, config_path: Path) -> None:
     """Launch the legacy CustomTkinter desktop UI."""
     import customtkinter as ctk
-    from ui.app import EcouteApp
+    from ui.app import PrompterApp
 
     root = ctk.CTk()
-    EcouteApp(root, config=config, config_path=config_path)
+    PrompterApp(root, config=config, config_path=config_path)
     root.mainloop()
 
 
@@ -124,14 +124,14 @@ def launch_webview_app(
     uv_config = uvicorn.Config(app, host=host, port=chosen_port, log_level="warning")
     server = uvicorn.Server(uv_config)
 
-    thread = threading.Thread(target=server.run, name="ecoute-fastapi", daemon=True)
+    thread = threading.Thread(target=server.run, name="prompter-fastapi", daemon=True)
     thread.start()
     _wait_for_server(server, host, chosen_port)
 
     url = f"http://{host}:{chosen_port}"
     try:
         webview.create_window(
-            "Ecoute — AI Interview & Chat Assistant",
+            "Prompter — AI Interview & Chat Assistant",
             url,
             width=1280,
             height=840,
@@ -144,7 +144,7 @@ def launch_webview_app(
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Launch the Ecoute desktop application."""
+    """Launch the Prompter desktop application."""
     args = sys.argv if argv is None else argv
     config, config_path = build_startup_config(args)
 

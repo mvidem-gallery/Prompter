@@ -2,8 +2,8 @@
 - **approved_contract_sha:** `null`
 
 ## Assigned Tasks
-- `T-024` [ready] (`architect-ops/app-improvements-e2e`): Verify E2E and full test suite for app reliability and UX improvements
-  - Acceptance: Add or update E2E tests in tests/e2e/ and .agents/tests/e2e/ verifying /ws forwards TOPIC_SESSION events and frontend/dist builds cleanly.
+- `T-027` [ready] (`architect-ops/rename-to-prompter`): Rename Ecoute to Prompter in README.md, scripts/run_tests.py, and E2E tests, and verify full suite
+  - Acceptance: Update Ecoute references to Prompter in README.md, scripts/run_tests.py, tests/e2e/ (__init__.py and EcouteApp -> PrompterApp), and .agents/tests/e2e/.
   - Acceptance: Run python scripts/run_tests.py and verify all syntax, backend, frontend-build, frontend, and e2e checks pass.
   - Acceptance: Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW.
 

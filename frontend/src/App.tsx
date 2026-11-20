@@ -101,7 +101,7 @@ export const App: React.FC = () => {
       setErrorBanner(null);
     } catch (err) {
       setErrorBanner(
-        err instanceof Error ? err.message : "Не вдалося підключитися до сервера Ecoute"
+        err instanceof Error ? err.message : "Не вдалося підключитися до сервера Prompter"
       );
     }
   }, []);
