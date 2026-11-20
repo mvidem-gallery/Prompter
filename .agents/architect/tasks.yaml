@@ -247,7 +247,7 @@ tasks:
     status: ready
     title: "Build React + TypeScript + Tailwind + KaTeX frontend (frontend/) and wire main.py via pywebview"
     branch: frontend/react-ui-scaffold
-    depends_on: [T-019]
+    depends_on: []
     acceptance:
       - "Scaffold frontend/ with Vite, React, TypeScript, Tailwind CSS, lucide-react, react-markdown, remark-math, rehype-katex, katex, and syntax highlighting."
       - "Implement typed REST client + reconnecting WebSocket hook matching backend/server/ and .agents/contracts/openapi.yaml."
