@@ -12,13 +12,18 @@ from unittest.mock import MagicMock, patch
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = REPO_ROOT / "src"
 FRONTEND_DIR = SRC_DIR / "frontend"
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+for _path in (str(REPO_ROOT), str(SRC_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 import main as main_mod
 
 
 class TestMainEntrypoint(unittest.TestCase):
+    def test_main_resolves_at_repo_root_and_adds_src_to_sys_path(self) -> None:
+        self.assertEqual(Path(main_mod.__file__).resolve(), REPO_ROOT / "main.py")
+        self.assertIn(str(SRC_DIR), sys.path)
+
     def test_cli_flags_for_legacy_tk_and_port(self) -> None:
         self.assertFalse(main_mod.should_use_legacy_tk(["main.py"]))
         self.assertTrue(main_mod.should_use_legacy_tk(["main.py", "--legacy-tk"]))
