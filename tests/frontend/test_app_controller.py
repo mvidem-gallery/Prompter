@@ -149,9 +149,12 @@ def _build_fake_ctk_module() -> types.ModuleType:
     fake.CTk = _Root
     fake.CTkBaseClass = _Widget
     fake.CTkFrame = _Widget
+    fake.CTkScrollableFrame = _Widget
     fake.CTkLabel = _Widget
     fake.CTkButton = _Widget
     fake.CTkCheckBox = _Widget
+    fake.CTkSwitch = _Widget
+    fake.CTkEntry = _Widget
     fake.CTkOptionMenu = _Widget
     fake.CTkSlider = _Slider
     fake.CTkTextbox = _Textbox
