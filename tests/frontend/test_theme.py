@@ -1,7 +1,13 @@
 """Unit tests for ui.theme design tokens and helpers."""
 
+from pathlib import Path
 import re
+import sys
 import unittest
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from ui import theme
 

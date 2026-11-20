@@ -1,9 +1,14 @@
 """Unit tests for ui.rendering.formula_renderer segmentation, caching, fallback, and rendering."""
 
+from pathlib import Path
 import sys
 import types
 import unittest
 from unittest.mock import patch
+
+_SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
 from ui.rendering.formula_renderer import (
     FormulaRenderer,
