@@ -7,7 +7,7 @@ from typing import Callable, Sequence, Tuple
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, SPACING
+from ui.theme import COLORS, FONTS, SPACING, clamp_widget_scale, scale_font
 
 
 @dataclass(frozen=True)
@@ -87,6 +87,7 @@ class ChatComposer(ctk.CTkFrame):
         self._on_quick_action = on_quick_action
         self._on_context_toggle = on_context_toggle
         self._is_streaming = False
+        self._scale = 1.0
 
         self.use_context_var = ctk.BooleanVar(value=use_transcript_context)
         self.chip_buttons: dict[str, ctk.CTkButton] = {}
@@ -191,6 +192,23 @@ class ChatComposer(ctk.CTkFrame):
             padx=(SPACING["xs"], SPACING["md"]),
             pady=SPACING["md"],
         )
+
+    @property
+    def scale(self) -> float:
+        """Return the current UI scale factor."""
+        return self._scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale composer typography and return the clamped scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._scale = clamped
+        chip_font = scale_font(FONTS["chip"], clamped)
+        for btn in self.chip_buttons.values():
+            btn.configure(font=chip_font)
+        self.context_toggle.configure(font=scale_font(FONTS["label"], clamped))
+        self.textbox.configure(font=scale_font(FONTS["chat_input"], clamped))
+        self.action_button.configure(font=scale_font(FONTS["label_bold"], clamped))
+        return clamped
 
     def handle_return_key(self, _event: object = None) -> str:
         """Send message on Enter (unless streaming) and suppress newline insertion."""

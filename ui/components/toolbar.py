@@ -6,7 +6,7 @@ from typing import Callable, Tuple
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, SPACING
+from ui.theme import COLORS, FONTS, SPACING, clamp_widget_scale, scale_font
 
 
 def format_interval_label(seconds: int) -> str:
@@ -63,6 +63,7 @@ class ActionToolbar(ctk.CTkFrame):
         self._on_auto_toggle = on_auto_toggle
         self._on_interval_change = on_interval_change
         self._on_mic_toggle = on_mic_toggle
+        self._scale = 1.0
         self.auto_respond_var = ctk.BooleanVar(value=auto_respond)
         self.mic_enabled_var = ctk.BooleanVar(value=mic_enabled)
 
@@ -185,6 +186,33 @@ class ActionToolbar(ctk.CTkFrame):
             pady=SPACING["md"],
             sticky="e",
         )
+
+    @property
+    def scale(self) -> float:
+        """Return the current UI scale factor."""
+        return self._scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale toolbar control fonts and return the clamped scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._scale = clamped
+        btn_font = scale_font(FONTS["body"], clamped)
+        lbl_font = scale_font(FONTS["label"], clamped)
+        for btn in (
+            self.pause_button,
+            self.respond_button,
+            self.copy_answer_button,
+            self.clear_button,
+            self.logs_button,
+            self.export_button,
+        ):
+            if btn is not None:
+                btn.configure(font=btn_font)
+        self.auto_checkbox.configure(font=lbl_font)
+        self.interval_label.configure(font=lbl_font)
+        if self.mic_checkbox is not None:
+            self.mic_checkbox.configure(font=lbl_font)
+        return clamped
 
     def _handle_auto_toggle(self) -> None:
         if self._on_auto_toggle is not None:

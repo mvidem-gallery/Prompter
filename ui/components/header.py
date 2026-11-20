@@ -7,7 +7,15 @@ from typing import Callable, Mapping, Sequence, Tuple
 
 import customtkinter as ctk
 
-from ui.theme import COLORS, FONTS, SPACING, STATUS_STYLES, get_status_style
+from ui.theme import (
+    COLORS,
+    FONTS,
+    SPACING,
+    STATUS_STYLES,
+    clamp_widget_scale,
+    get_status_style,
+    scale_font,
+)
 
 
 @dataclass(frozen=True)
@@ -58,24 +66,28 @@ class HeaderBar(ctk.CTkFrame):
         kwargs.setdefault("border_color", COLORS["border_subtle"])
         super().__init__(master, **kwargs)
 
+        self._scale = 1.0
         self.grid_columnconfigure(0, weight=1)
 
         title_box = ctk.CTkFrame(self, fg_color=COLORS["bg_transparent"])
         title_box.grid(row=0, column=0, sticky="w", padx=SPACING["xxl"], pady=SPACING["md"])
 
-        ctk.CTkLabel(
+        self.title_label = ctk.CTkLabel(
             title_box,
             text=title,
             font=FONTS["title"],
-        ).pack(side="left")
+        )
+        self.title_label.pack(side="left")
 
+        self.subtitle_label: ctk.CTkLabel | None = None
         if subtitle:
-            ctk.CTkLabel(
+            self.subtitle_label = ctk.CTkLabel(
                 title_box,
                 text=subtitle,
                 font=FONTS["subtitle"],
                 text_color=COLORS["text_muted"],
-            ).pack(side="left", padx=(SPACING["sm"], 0))
+            )
+            self.subtitle_label.pack(side="left", padx=(SPACING["sm"], 0))
 
         right_box = ctk.CTkFrame(self, fg_color=COLORS["bg_transparent"])
         right_box.grid(row=0, column=1, sticky="e", padx=SPACING["xl"], pady=SPACING["md"])
@@ -134,6 +146,26 @@ class HeaderBar(ctk.CTkFrame):
                 column=len(status_specs) + 1,
                 padx=(SPACING["md"], 0),
             )
+
+    @property
+    def scale(self) -> float:
+        """Return the current UI scale factor."""
+        return self._scale
+
+    def set_scale(self, scale: float) -> float:
+        """Scale header typography and return the clamped scale factor."""
+        clamped = clamp_widget_scale(scale)
+        self._scale = clamped
+        self.title_label.configure(font=scale_font(FONTS["title"], clamped))
+        if self.subtitle_label is not None:
+            self.subtitle_label.configure(font=scale_font(FONTS["subtitle"], clamped))
+        pill_font = scale_font(FONTS["pill"], clamped)
+        self.audio_activity_label.configure(font=pill_font)
+        for _, label, _ in self._pills.values():
+            label.configure(font=pill_font)
+        if self.settings_button is not None:
+            self.settings_button.configure(font=scale_font(FONTS["label"], clamped))
+        return clamped
 
     def set_audio_activity(self, active: bool, level: float = 0.0) -> None:
         """Update the live audio activity indicator pill."""

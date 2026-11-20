@@ -20,7 +20,17 @@ from ui.components.header import (
 )
 from ui.components.log_drawer import LogDrawer, LogEntry
 from ui.components.response_pane import ResponsePane
-from ui.components.settings_modal import SettingsData, SettingsModal
+from ui.components.scale_popover import (
+    WIDGET_SCALE_LABELS,
+    WidgetScalePopover,
+    format_scale_percent,
+)
+from ui.components.settings_modal import (
+    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    SettingsData,
+    SettingsModal,
+)
 from ui.components.toolbar import (
     ActionToolbar,
     format_interval_label,
@@ -29,6 +39,8 @@ from ui.components.toolbar import (
 from ui.components.transcript_pane import TranscriptPane, filter_transcript_lines
 
 __all__ = [
+    "AVAILABLE_GEMINI_MODELS",
+    "AVAILABLE_GEMINI_TRANSCRIBER_MODELS",
     "ActionToolbar",
     "ChatComposer",
     "ChatMessageVM",
@@ -43,6 +55,8 @@ __all__ = [
     "SettingsModal",
     "StatusSpec",
     "TranscriptPane",
+    "WIDGET_SCALE_LABELS",
+    "WidgetScalePopover",
     "filter_transcript_lines",
     "format_audio_activity",
     "format_composer_button_state",
@@ -50,5 +64,6 @@ __all__ = [
     "format_logs_button_state",
     "format_message_role_label",
     "format_pill_text",
+    "format_scale_percent",
     "format_streaming_status",
 ]
