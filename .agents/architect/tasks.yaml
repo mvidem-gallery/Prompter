@@ -405,7 +405,7 @@ tasks:
 
   - id: T-033
     owner: backend
-    status: ready
+    status: done
     title: "Add backend file context upload/management API and Gemini prompt/multimodal injection"
     branch: backend/chat-file-context
     depends_on: []

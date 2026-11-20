@@ -263,3 +263,11 @@ reviews:
     patch_id: 5d4f77d15c35fc83cd8537e65a5ff90667b6ff66
     verdict: reviewed-ok
     summary: "Added ContextFileMeta types, /api/context/files client methods, ChatComposer attach button + drag-and-drop + context file chips, App.tsx /ws sync; npm run build and 58/58 frontend tests pass."
+
+  - change_id: CHG-010
+    role: backend
+    branch: backend/chat-file-context
+    commit_sha: 6c4e6431fd1ad2e98aea0a4ef8a8f7ddc6658395
+    patch_id: 65b0cf249397da0fdd45b8698e4221b4eecd363d
+    verdict: reviewed-ok
+    summary: "Added ContextFileStore, /api/context/files REST endpoints, /ws context_files_updated events, GET /api/state context_files, and Gemini text/multimodal context injection; 47/47 backend tests pass."
