@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-041` (`frontend`, **ready**): Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-041`: Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)
 
 ## Review SLA Queue (Backend)
 - None
