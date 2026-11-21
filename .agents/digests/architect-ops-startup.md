@@ -2,7 +2,7 @@
 - **approved_contract_sha:** `null`
 
 ## Assigned Tasks
-- `T-049` [ready] (`architect-ops/windows-exe-build`): Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md [waiting on: T-047, T-048]
+- `T-049` [ready] (`architect-ops/windows-exe-build`): Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md
   - Target / Integrate: `scripts/build_exe.py`
   - Target / Integrate: `README.md`
   - Acceptance: Install pyinstaller in the active Python environment (.venv) as approved by the human.
