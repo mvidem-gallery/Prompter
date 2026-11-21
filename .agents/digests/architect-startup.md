@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/transcript-unified-selection-menu` (active)
+- **Prompt Integration Branch:** `prompt/transcript-50pct-overlap` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-041` (`frontend`, **ready**): Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)
+- None
 
 ## Ready to Launch in Parallel
-- `frontend` -> `T-041`: Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)
+- None
 
 ## Review SLA Queue (Backend)
 - None
