@@ -8,6 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
+import sys
 from typing import Any, Sequence
 
 DEFAULT_TRANSCRIPTION_LANGUAGE = "uk"
@@ -144,6 +145,13 @@ DEFAULT_CHAT_SYSTEM_PROMPT = (
 )
 
 
+def get_runtime_base_dir() -> Path:
+    """Return the executable directory when frozen with PyInstaller, else current working directory."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path.cwd()
+
+
 def load_api_key(
     attr_name: str,
     env_var: str | None = None,
@@ -152,7 +160,11 @@ def load_api_key(
     """Load an API key from keys.py in search_dirs or fall back to environment variables."""
     if search_dirs is None:
         package_root = Path(__file__).resolve().parents[2]
-        search_dirs = (Path.cwd(), package_root, package_root.parent)
+        dirs: list[Path] = []
+        if getattr(sys, "frozen", False):
+            dirs.append(Path(sys.executable).resolve().parent)
+        dirs.extend((Path.cwd(), package_root, package_root.parent))
+        search_dirs = tuple(dict.fromkeys(dirs))
 
     for directory in search_dirs:
         keys_path = Path(directory) / "keys.py"
