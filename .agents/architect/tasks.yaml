@@ -494,3 +494,38 @@ tasks:
       - "Expose GET /health (returning status, model, device, compute_type, cuda_available, gpu_name, model_dir) and POST /transcribe (multipart file + language, initial_prompt, beam_size, vad_filter; optional Bearer auth; returning text, elapsed_seconds, model)."
       - "Document RTX 3090 remote setup in README.md (dependencies, custom --model-dir usage, manual ssh -N -L command, and Auto-SSH tunnel settings)."
       - "Verify syntax/import check via python -m py_compile scripts/remote_whisper_server.py and register in .agents/architect-ops/changes.yaml, exiting with DONE or AWAITING_REVIEW."
+
+  - id: T-039
+    owner: backend
+    status: done
+    title: "Change AppConfig.auto_respond default to False for manual-send-first transcript workflow"
+    branch: backend/transcript-manual-default
+    depends_on: []
+    targets:
+      - "src/backend/core/config.py"
+      - "tests/backend/test_core.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "Change AppConfig.auto_respond default from True to False in src/backend/core/config.py (preserving explicit True values when loaded from JSON or updated via PUT /api/config)."
+      - "Update/add unit tests in tests/backend/ (e.g. test_core.py, test_server.py) verifying AppConfig().auto_respond is False by default and PUT /api/config {auto_respond: true} toggles it cleanly; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-040
+    owner: frontend
+    status: done
+    title: "Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar"
+    branch: frontend/transcript-buffer-live-toggle
+    depends_on: []
+    targets:
+      - "src/frontend/src/components/ActionToolbar.tsx"
+      - "src/frontend/src/components/TranscriptPane.tsx"
+      - "src/frontend/src/App.tsx"
+      - "src/ui/components/settings_modal.py"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "Add a 'Live' toggle lever button in src/frontend/src/components/ActionToolbar.tsx (props: liveMode: boolean, onToggleLive: () => void) wired in App.tsx to config.auto_respond via apiClient.updateConfig({ auto_respond: !liveMode })."
+      - "Update src/frontend/src/components/TranscriptPane.tsx to accept onSendToChat: (text: string) => void (wired to handleSendChat in App.tsx):"
+      - "  1) Maintain a renewed combined message buffer from incoming transcript entries (tracking a sentOffset/cursor so clicking 'Надіслати' sends the accumulated message to chat and advances the cursor, plus an 'Очистити' button to reset/skip)."
+      - "  2) Detect text selection inside TranscriptPane (onMouseUp / onKeyUp / selectionchange within container) and render a floating 'Надіслати виділене' button near the cursor/selection rect (clamped to viewport) that sends the selected text to chat and clears the selection."
+      - "Update SettingsData.auto_respond default in src/ui/components/settings_modal.py to False for consistency."
+      - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."

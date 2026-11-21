@@ -189,7 +189,7 @@ class AppConfig:
     widget_scales: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WIDGET_SCALES))
     layout_ratios: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_LAYOUT_RATIOS))
     response_interval: float = 1.0
-    auto_respond: bool = True
+    auto_respond: bool = False
     max_context_phrases: int = 8
     max_phrases: int = 20
     phrase_timeout: float = 2.2

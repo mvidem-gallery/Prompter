@@ -74,3 +74,8 @@ changes:
     branch: frontend/remote-whisper-stt
     status: active
     summary: "Add Remote GPU (SSH / RTX 3090) STT mode, settings fields, and connection test UI in SettingsModal"
+  - id: CHG-F-016
+    class: big
+    branch: frontend/transcript-buffer-live-toggle
+    status: active
+    summary: "Add renewed transcript message box + Send/Clear, cursor Send-Selected popover, Live lever in ActionToolbar, and SettingsData.auto_respond=False default"

@@ -202,6 +202,43 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, settings_src)
 
+    def test_transcript_buffer_selection_popover_and_live_lever(self) -> None:
+        toolbar_src = (
+            FRONTEND_DIR / "src" / "components" / "ActionToolbar.tsx"
+        ).read_text(encoding="utf-8")
+        for token in ("liveMode", "onToggleLive", 'role="switch"', "Live"):
+            self.assertIn(token, toolbar_src)
+
+        transcript_src = (
+            FRONTEND_DIR / "src" / "components" / "TranscriptPane.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "onSendToChat",
+            "sentOffset",
+            "Надіслати",
+            "Очистити",
+            "Надіслати виділене",
+            "onMouseUp",
+            "onKeyUp",
+            "selectionchange",
+        ):
+            self.assertIn(token, transcript_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "liveMode={config?.auto_respond ?? false}",
+            "onToggleLive={handleToggleLive}",
+            "auto_respond",
+            "onSendToChat={handleSendChat}",
+        ):
+            self.assertIn(token, app_src)
+
+        settings_modal_py = (SRC_DIR / "ui" / "components" / "settings_modal.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("auto_respond: bool = False", settings_modal_py)
+        self.assertIn('raw.get("auto_respond", False)', settings_modal_py)
+
 
 if __name__ == "__main__":
     unittest.main()

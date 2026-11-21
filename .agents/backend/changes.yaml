@@ -54,3 +54,8 @@ changes:
     branch: backend/remote-whisper-stt
     status: active
     summary: "Add RemoteWhisperTranscriber with optional managed SSH tunnel, mode='remote' in create_transcriber(), remote_whisper_*/remote_ssh_* AppConfig fields, and POST /api/transcriber/test-remote"
+  - id: CHG-012
+    class: medium
+    branch: backend/transcript-manual-default
+    status: active
+    summary: "Non-breaking, non-structural default change: set AppConfig.auto_respond default to False for manual-send-first workflow while preserving explicit True values and PUT /api/config toggling"

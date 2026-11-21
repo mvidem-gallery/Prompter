@@ -186,11 +186,13 @@ class TestServerBridge(unittest.TestCase):
             runtime = self._make_runtime(tmpdir, responder=responder)
             app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
             with TestClient(app) as client:
+                self.assertFalse(runtime.config.auto_respond)
+
                 res = client.put(
                     "/api/config",
                     json={
                         "active_responder_model": "gemini-4-hydrogen",
-                        "auto_respond": False,
+                        "auto_respond": True,
                         "response_interval": 2.5,
                         "widget_scales": {"chat": 2.5, "header": 0.5},
                         "layout_ratios": {"transcript_ratio": 0.9, "composer_height": 200.0},
@@ -199,7 +201,7 @@ class TestServerBridge(unittest.TestCase):
                 self.assertEqual(res.status_code, 200)
                 cfg = res.json()["config"]
                 self.assertEqual(cfg["active_responder_model"], "gemini-4-hydrogen")
-                self.assertFalse(cfg["auto_respond"])
+                self.assertTrue(cfg["auto_respond"])
                 self.assertEqual(cfg["response_interval"], 2.5)
                 self.assertEqual(cfg["widget_scales"]["chat"], 1.6)
                 self.assertEqual(cfg["widget_scales"]["header"], 0.75)
@@ -207,9 +209,14 @@ class TestServerBridge(unittest.TestCase):
                 self.assertEqual(cfg["layout_ratios"]["composer_height"], 200.0)
 
                 self.assertEqual(responder.active_model, "gemini-4-hydrogen")
-                self.assertFalse(responder.auto_respond)
+                self.assertTrue(responder.auto_respond)
                 self.assertEqual(responder.response_interval, 2.5)
                 self.assertTrue((Path(tmpdir) / "config.json").is_file())
+
+                res_off = client.put("/api/config", json={"auto_respond": False})
+                self.assertEqual(res_off.status_code, 200)
+                self.assertFalse(res_off.json()["config"]["auto_respond"])
+                self.assertFalse(responder.auto_respond)
 
     def test_recording_start_and_stop(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -218,6 +218,8 @@ class ComponentTests(unittest.TestCase):
 
         roundtrip = self.components.SettingsData.from_dict(data.to_dict())
         self.assertEqual(roundtrip, data)
+        self.assertFalse(self.components.SettingsData().auto_respond)
+        self.assertFalse(self.components.SettingsData.from_dict({}).auto_respond)
 
     def test_header_bar_updates_status_pills(self):
         clicked = []
