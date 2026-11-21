@@ -7,19 +7,80 @@ from heapq import merge
 import io
 import os
 import queue
+import re
 import tempfile
 import threading
 import time
 from typing import Any
 import wave
 
-from backend.core.config import AppConfig
+from backend.core.config import AppConfig, clamp_phrase_overlap_ratio
 from backend.core.events import EventBus, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
 from backend.providers.base import TranscriberProvider, emit_log, emit_status
 
 MIC_SPEAKER_LABEL = "Ви"
 REMOTE_SPEAKER_LABEL = "Співрозмовник"
+_WORD_STRIP_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
+
+
+def _tokenize_for_overlap(text: str) -> tuple[list[str], list[tuple[str, int]]]:
+    """Split text into whitespace tokens and (normalized_word, original_index) pairs."""
+    raw_words = text.split()
+    norm_items: list[tuple[str, int]] = []
+    for idx, token in enumerate(raw_words):
+        norm = _WORD_STRIP_RE.sub("", token.lower())
+        if norm:
+            norm_items.append((norm, idx))
+    return raw_words, norm_items
+
+
+def stitch_overlapping_text(prev_text: str, new_text: str) -> str:
+    """Deduplicate an overlapping prefix in new_text against the suffix of prev_text."""
+    stripped_new = (new_text or "").strip()
+    if not stripped_new:
+        return ""
+    stripped_prev = (prev_text or "").strip()
+    if not stripped_prev:
+        return stripped_new
+
+    _, prev_items = _tokenize_for_overlap(stripped_prev)
+    new_words, new_items = _tokenize_for_overlap(stripped_new)
+    if not prev_items or not new_items:
+        return stripped_new
+
+    prev_norm = [word for word, _ in prev_items]
+    new_norm = [word for word, _ in new_items]
+    max_overlap = min(len(prev_norm), len(new_norm))
+
+    # 1. Exact suffix-prefix word overlap (case/punctuation insensitive).
+    for k in range(max_overlap, 0, -1):
+        if prev_norm[-k:] == new_norm[:k]:
+            if k >= len(new_norm):
+                return ""
+            resume_idx = new_items[k][1]
+            return " ".join(new_words[resume_idx:])
+
+    # 2. Boundary-tolerant match: allow 1 split/misheard word at the audio cut edge when >=2 words match.
+    if len(prev_norm) > 2:
+        prev_trimmed = prev_norm[:-1]
+        for k in range(min(len(prev_trimmed), len(new_norm)), 1, -1):
+            if prev_trimmed[-k:] == new_norm[:k]:
+                if k >= len(new_norm):
+                    return ""
+                resume_idx = new_items[k][1]
+                return " ".join(new_words[resume_idx:])
+
+    if len(new_norm) > 2:
+        new_trimmed = new_norm[1:]
+        for k in range(min(len(prev_norm), len(new_trimmed)), 1, -1):
+            if prev_norm[-k:] == new_trimmed[:k]:
+                if 1 + k >= len(new_norm):
+                    return ""
+                resume_idx = new_items[1 + k][1]
+                return " ".join(new_words[resume_idx:])
+
+    return stripped_new
 
 
 class AudioTranscriber:
@@ -42,6 +103,7 @@ class AudioTranscriber:
         self.phrase_timeout = cfg.phrase_timeout
         self.max_phrases = cfg.max_phrases
         self.max_phrase_seconds = cfg.max_phrase_seconds
+        self.phrase_overlap_ratio = clamp_phrase_overlap_ratio(cfg.phrase_overlap_ratio)
 
         self.transcript_data: dict[str, list[tuple[str, datetime]]] = {
             MIC_SPEAKER_LABEL: [],
@@ -60,6 +122,8 @@ class AudioTranscriber:
                 "last_sample": bytes(),
                 "last_spoken": None,
                 "new_phrase": True,
+                "overlap_prev_text": "",
+                "last_raw_text": "",
                 "process_data_func": self.process_mic_data,
             }
 
@@ -71,6 +135,8 @@ class AudioTranscriber:
                 "last_sample": bytes(),
                 "last_spoken": None,
                 "new_phrase": True,
+                "overlap_prev_text": "",
+                "last_raw_text": "",
                 "process_data_func": self.process_speaker_data,
             }
 
@@ -189,12 +255,19 @@ class AudioTranscriber:
                 text = self.audio_model.get_transcription(path)
 
             elapsed = time.time() - t0
-            if text and text.lower() != "you":
-                latest_time = max(ts for _, ts in batch_data)
-                pending_transcriptions.append((label, text, latest_time))
-                preview = text if len(text) <= 80 else text[:77] + "..."
-                emit_log(self._log_manager, "INFO", "Whisper", f"Розпізнано ({elapsed:.2f} с): «{preview}»")
-                emit_status(self._log_manager, "whisper", f"Готово ({elapsed:.1f} с)", "ok")
+            raw_text = (text or "").strip()
+            if raw_text and raw_text.lower() != "you":
+                source_info["last_raw_text"] = raw_text
+                overlap_prev = source_info.get("overlap_prev_text", "")
+                stitched_text = stitch_overlapping_text(overlap_prev, raw_text) if overlap_prev else raw_text
+                if stitched_text:
+                    latest_time = max(ts for _, ts in batch_data)
+                    pending_transcriptions.append((label, stitched_text, latest_time))
+                    preview = stitched_text if len(stitched_text) <= 80 else stitched_text[:77] + "..."
+                    emit_log(self._log_manager, "INFO", "Whisper", f"Розпізнано ({elapsed:.2f} с): «{preview}»")
+                    emit_status(self._log_manager, "whisper", f"Готово ({elapsed:.1f} с)", "ok")
+                else:
+                    emit_status(self._log_manager, "whisper", "Очікує мовлення", "ok")
             else:
                 emit_status(self._log_manager, "whisper", "Очікує мовлення", "ok")
         except Exception as exc:
@@ -211,21 +284,35 @@ class AudioTranscriber:
         time_spoken: datetime,
     ) -> None:
         source_info = self.audio_sources[who_spoke]
+        frame_size = max(1, source_info["sample_width"] * source_info["channels"])
         max_bytes = (
             source_info["sample_rate"]
-            * source_info["sample_width"]
-            * source_info["channels"]
+            * frame_size
             * self.max_phrase_seconds
         )
-        if (
-            (
-                source_info["last_spoken"]
-                and time_spoken - source_info["last_spoken"] > timedelta(seconds=self.phrase_timeout)
-            )
-            or len(source_info["last_sample"]) >= max_bytes
-        ):
+        is_timeout = bool(
+            source_info["last_spoken"]
+            and time_spoken - source_info["last_spoken"] > timedelta(seconds=self.phrase_timeout)
+        )
+        is_rollover = not is_timeout and len(source_info["last_sample"]) >= max_bytes
+
+        if is_timeout:
             source_info["last_sample"] = bytes()
             source_info["new_phrase"] = True
+            source_info["overlap_prev_text"] = ""
+            source_info["last_raw_text"] = ""
+        elif is_rollover:
+            overlap_ratio = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
+            overlap_bytes = int(len(source_info["last_sample"]) * overlap_ratio)
+            overlap_bytes = (overlap_bytes // frame_size) * frame_size
+            if overlap_bytes > 0:
+                source_info["last_sample"] = source_info["last_sample"][-overlap_bytes:]
+                source_info["overlap_prev_text"] = source_info.get("last_raw_text", "")
+            else:
+                source_info["last_sample"] = bytes()
+                source_info["overlap_prev_text"] = ""
+            source_info["new_phrase"] = True
+            source_info["last_raw_text"] = ""
         else:
             source_info["new_phrase"] = False
 
@@ -296,6 +383,8 @@ class AudioTranscriber:
                 source_info["last_sample"] = bytes()
                 source_info["last_spoken"] = None
                 source_info["new_phrase"] = True
+                source_info["overlap_prev_text"] = ""
+                source_info["last_raw_text"] = ""
 
             self.transcript_changed_event.clear()
         emit_log(self._log_manager, "INFO", "Транскрибатор", "Контекст транскрипту очищено.")

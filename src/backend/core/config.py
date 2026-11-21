@@ -73,6 +73,9 @@ DEFAULT_LAYOUT_RATIOS: dict[str, float] = {
     "composer_height": 120.0,
     "log_height": 150.0,
 }
+PHRASE_OVERLAP_MIN = 0.0
+PHRASE_OVERLAP_MAX = 0.75
+DEFAULT_PHRASE_OVERLAP_RATIO = 0.5
 
 
 def _clamp_float(value: Any, min_val: float, max_val: float, default: float) -> float:
@@ -118,6 +121,11 @@ def normalize_layout_ratios(raw: Any) -> dict[str, float]:
             if key in raw:
                 ratios[key] = clamp_layout_ratio(key, raw[key], DEFAULT_LAYOUT_RATIOS[key])
     return ratios
+
+
+def clamp_phrase_overlap_ratio(value: Any, default: float = DEFAULT_PHRASE_OVERLAP_RATIO) -> float:
+    """Clamp phrase_overlap_ratio to [PHRASE_OVERLAP_MIN, PHRASE_OVERLAP_MAX]."""
+    return _clamp_float(value, PHRASE_OVERLAP_MIN, PHRASE_OVERLAP_MAX, default)
 DEFAULT_INTERVIEW_SYSTEM_PROMPT = (
     "Ти — швидкий асистент для технічної співбесіди в реальному часі. "
     "Тобі передається транскрипт реплік інтерв'юера («Співрозмовник»).\n"
@@ -194,6 +202,7 @@ class AppConfig:
     max_phrases: int = 20
     phrase_timeout: float = 2.2
     max_phrase_seconds: int = 12
+    phrase_overlap_ratio: float = DEFAULT_PHRASE_OVERLAP_RATIO
     record_timeout: float = 2.5
     energy_threshold: int = 1000
     dynamic_energy_threshold: bool = False
@@ -212,12 +221,14 @@ class AppConfig:
             self.active_responder_model = str(self.active_responder_model).strip() or None
         self.widget_scales = normalize_widget_scales(self.widget_scales)
         self.layout_ratios = normalize_layout_ratios(self.layout_ratios)
+        self.phrase_overlap_ratio = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["gemini_responder_models"] = list(self.gemini_responder_models)
         data["widget_scales"] = normalize_widget_scales(self.widget_scales)
         data["layout_ratios"] = normalize_layout_ratios(self.layout_ratios)
+        data["phrase_overlap_ratio"] = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
         return data
 
     @classmethod
@@ -233,6 +244,8 @@ class AppConfig:
                 filtered[key] = normalize_widget_scales(value)
             elif key == "layout_ratios":
                 filtered[key] = normalize_layout_ratios(value)
+            elif key == "phrase_overlap_ratio":
+                filtered[key] = clamp_phrase_overlap_ratio(value)
             elif key == "active_responder_model":
                 if isinstance(value, str):
                     filtered[key] = value.strip() or None

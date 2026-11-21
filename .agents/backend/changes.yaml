@@ -59,3 +59,8 @@ changes:
     branch: backend/transcript-manual-default
     status: active
     summary: "Non-breaking, non-structural default change: set AppConfig.auto_respond default to False for manual-send-first workflow while preserving explicit True values and PUT /api/config toggling"
+  - id: CHG-013
+    class: medium
+    branch: backend/transcript-50pct-overlap
+    status: active
+    summary: "Non-breaking, non-structural addition of 50% sliding-window audio overlap (phrase_overlap_ratio) and word-level stitch_overlapping_text deduplication in AudioTranscriber"
