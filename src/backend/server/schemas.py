@@ -67,6 +67,7 @@ class ConfigUpdateRequest(BaseModel):
     max_phrases: int | None = None
     phrase_timeout: float | None = None
     max_phrase_seconds: int | None = None
+    phrase_overlap_ratio: float | None = None
     record_timeout: float | None = None
     energy_threshold: int | None = None
     dynamic_energy_threshold: bool | None = None

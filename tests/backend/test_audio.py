@@ -24,6 +24,7 @@ from backend.audio.transcriber import (
     AudioTranscriber,
     MIC_SPEAKER_LABEL,
     REMOTE_SPEAKER_LABEL,
+    stitch_overlapping_text,
 )
 from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_TRANSCRIPT
@@ -197,6 +198,107 @@ class TestAudioTranscriber(unittest.TestCase):
         self.assertTrue(transcriber.paused)
         transcriber.clear_transcript_data()
         self.assertEqual(transcriber.get_transcript(), "")
+
+    def test_stitch_overlapping_text_variants(self) -> None:
+        self.assertEqual(stitch_overlapping_text("", "Привіт світ"), "Привіт світ")
+        self.assertEqual(stitch_overlapping_text("Привіт світ", ""), "")
+        self.assertEqual(
+            stitch_overlapping_text(
+                "Привіт, як твої справи сьогодні?",
+                "твої справи сьогодні? У мене все добре.",
+            ),
+            "У мене все добре.",
+        )
+        self.assertEqual(
+            stitch_overlapping_text("Ми говоримо про швидкість", "Ми говоримо про швидкість"),
+            "",
+        )
+        self.assertEqual(
+            stitch_overlapping_text("Перше речення", "Зовсім інший текст"),
+            "Зовсім інший текст",
+        )
+        self.assertEqual(
+            stitch_overlapping_text(
+                "We need to optimize the back",
+                "optimize the backend pipeline now",
+            ),
+            "backend pipeline now",
+        )
+        self.assertEqual(
+            stitch_overlapping_text(
+                "We need to optimize the backend",
+                "mize the backend pipeline now",
+            ),
+            "pipeline now",
+        )
+
+    def test_rollover_retains_frame_aligned_50pct_audio_and_stitches_text(self) -> None:
+        class _StereoSource:
+            SAMPLE_RATE = 10
+            SAMPLE_WIDTH = 2
+            channels = 2  # frame_size = 4 bytes; max_bytes for 1s = 40 bytes
+
+        model = MagicMock()
+        model.transcribe_pcm.side_effect = [
+            "один два три чотири",
+            "три чотири п'ять шість",
+            "три чотири п'ять шість сім",
+            "три чотири після паузи",
+        ]
+
+        cfg = AppConfig(
+            phrase_timeout=2.0,
+            max_phrase_seconds=1,
+            phrase_overlap_ratio=0.5,
+            max_phrases=10,
+        )
+        transcriber = AudioTranscriber(
+            mic_source=None,
+            speaker_source=_StereoSource(),
+            model=model,
+            config=cfg,
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+
+        t0 = datetime(2026, 11, 21, 12, 0, 0, tzinfo=timezone.utc)
+        spk_q: queue.Queue = queue.Queue()
+
+        # Chunk 1: 44 bytes (>= max_bytes=40), 11 stereo frames of 4 bytes each.
+        chunk1 = b"".join(bytes([i]) * 4 for i in range(1, 12))
+        spk_q.put((chunk1, t0))
+        self.assertTrue(transcriber.process_pending(spk_q))
+
+        # Chunk 2 (within phrase_timeout): triggers max_bytes roll-over.
+        # 50% of 44 = 22 -> frame-aligned down to 20 bytes (5 frames: frames 7..11).
+        chunk2 = b"\xaa\xaa\xaa\xaa"
+        spk_q.put((chunk2, t0 + timedelta(seconds=1)))
+        self.assertTrue(transcriber.process_pending(spk_q))
+
+        retained_plus_new = model.transcribe_pcm.call_args_list[1].args[0]
+        expected_overlap = chunk1[-20:]
+        self.assertEqual(len(expected_overlap) % 4, 0)
+        self.assertEqual(retained_plus_new, expected_overlap + chunk2)
+
+        # Chunk 3 (no roll-over, same window): updates window 2 entry cleanly.
+        chunk3 = b"\xbb\xbb\xbb\xbb"
+        spk_q.put((chunk3, t0 + timedelta(seconds=1, milliseconds=500)))
+        self.assertTrue(transcriber.process_pending(spk_q))
+
+        # Chunk 4 (after phrase_timeout): silence reset -> NO overlap retention, NO stitching.
+        chunk4 = b"\xcc\xcc\xcc\xcc"
+        spk_q.put((chunk4, t0 + timedelta(seconds=5)))
+        self.assertTrue(transcriber.process_pending(spk_q))
+        self.assertEqual(model.transcribe_pcm.call_args_list[3].args[0], chunk4)
+
+        chronological = transcriber.get_chronological_transcript()
+        self.assertEqual(
+            chronological,
+            (
+                f"{REMOTE_SPEAKER_LABEL}: [один два три чотири]\n\n"
+                f"{REMOTE_SPEAKER_LABEL}: [п'ять шість сім]\n\n"
+                f"{REMOTE_SPEAKER_LABEL}: [три чотири після паузи]\n\n"
+            ),
+        )
 
 
 if __name__ == "__main__":
