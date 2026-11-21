@@ -682,7 +682,7 @@ tasks:
 
   - id: T-049
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md"
     branch: architect-ops/windows-exe-build
     depends_on: [T-047, T-048]
