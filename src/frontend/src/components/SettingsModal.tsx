@@ -96,6 +96,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         gemini_responder_models: draft.gemini_responder_models,
         speaker_device_index: draft.speaker_device_index,
         mic_device_index: draft.mic_device_index,
+        energy_threshold: draft.energy_threshold,
         auto_respond: draft.auto_respond,
         include_transcript_context: draft.include_transcript_context,
         max_chat_history: draft.max_chat_history,
@@ -503,6 +504,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ))}
               </select>
             </label>
+          </div>
+
+          {/* Audio Sensitivity */}
+          <div className="space-y-2 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-gemini-muted">
+                Чутливість аудіо (Energy Threshold)
+              </span>
+              <input
+                type="number"
+                min={100}
+                max={4000}
+                step={50}
+                value={draft.energy_threshold}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setDraft((p) => ({
+                    ...p,
+                    energy_threshold: Number.isFinite(val)
+                      ? Math.min(4000, Math.max(100, val))
+                      : 1000,
+                  }));
+                }}
+                className="w-24 rounded-lg border border-gemini-border bg-gemini-surface px-2.5 py-1 text-right text-xs text-gemini-text outline-none focus:border-gemini-accent"
+              />
+            </div>
+            <input
+              type="range"
+              min={100}
+              max={4000}
+              step={50}
+              value={draft.energy_threshold}
+              onChange={(e) =>
+                setDraft((p) => ({
+                  ...p,
+                  energy_threshold: Number(e.target.value),
+                }))
+              }
+              className="w-full accent-gemini-accent"
+            />
+            <div className="flex justify-between text-[11px] text-gemini-muted">
+              <span>100 (чутливий)</span>
+              <span>4000 (тихий фон)</span>
+            </div>
           </div>
 
           {/* Chat & behavior */}

@@ -250,6 +250,49 @@ class TestReactFrontendScaffold(unittest.TestCase):
         self.assertIn("auto_respond: bool = False", settings_modal_py)
         self.assertIn('raw.get("auto_respond", False)', settings_modal_py)
 
+    def test_transcript_clear_copy_inplace_ws_and_energy_threshold(self) -> None:
+        types_src = (FRONTEND_DIR / "src" / "types" / "api.ts").read_text(encoding="utf-8")
+        self.assertIn("is_new_phrase?: boolean", types_src)
+
+        client_src = (FRONTEND_DIR / "src" / "api" / "client.ts").read_text(encoding="utf-8")
+        self.assertIn("clearTranscript", client_src)
+        self.assertIn("/api/transcript/clear", client_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "transcript_cleared",
+            "is_new_phrase === false",
+            "handleClearTranscript",
+            "onClearTranscript={handleClearTranscript}",
+        ):
+            self.assertIn(token, app_src)
+
+        transcript_src = (
+            FRONTEND_DIR / "src" / "components" / "TranscriptPane.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "onClearTranscript",
+            "handleClearTranscript",
+            "handleCopyTranscript",
+            "navigator.clipboard.writeText",
+            "Trash2",
+            "Copy",
+            "Check",
+        ):
+            self.assertIn(token, transcript_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "energy_threshold",
+            'type="range"',
+            "min={100}",
+            "max={4000}",
+            "step={50}",
+        ):
+            self.assertIn(token, settings_src)
+
 
 if __name__ == "__main__":
     unittest.main()
