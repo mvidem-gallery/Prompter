@@ -161,10 +161,25 @@ class WhisperLocalTranscriber:
             without_timestamps=True,
             initial_prompt=self.initial_prompt,
             vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 500, "threshold": 0.5},
             condition_on_previous_text=False,
+            no_speech_threshold=0.5,
+            log_prob_threshold=-1.0,
+            compression_ratio_threshold=2.2,
         )
-        full_text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())
-        return full_text.strip()
+        parts: list[str] = []
+        for segment in segments:
+            text_part = getattr(segment, "text", "").strip()
+            if not text_part:
+                continue
+            no_speech_prob = getattr(segment, "no_speech_prob", 0.0)
+            avg_logprob = getattr(segment, "avg_logprob", 0.0)
+            if no_speech_prob is not None and no_speech_prob > 0.55:
+                continue
+            if avg_logprob is not None and avg_logprob < -1.0:
+                continue
+            parts.append(text_part)
+        return " ".join(parts).strip()
 
     def transcribe_pcm(
         self,

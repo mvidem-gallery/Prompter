@@ -292,7 +292,12 @@ class ServerRuntime:
                 continue
             ts_raw = item.get("timestamp")
             ts = datetime.fromisoformat(ts_raw) if isinstance(ts_raw, str) and ts_raw else None
-            self.session_store.add_transcript(speaker=speaker, text=text, timestamp=ts)
+            self.session_store.add_transcript(
+                speaker=speaker,
+                text=text,
+                timestamp=ts,
+                replace_last=(not item.get("is_new_phrase", True)),
+            )
 
     def _on_response_event(self, event: AppEvent) -> None:
         if not event.payload.get("is_final"):
@@ -823,6 +828,14 @@ class ServerRuntime:
         files = self._emit_context_files_updated()
         return ContextFilesResponse(ok=True, files=files)
 
+    def clear_transcript(self) -> ChatActionResponse:
+        """Clear session transcripts and rolling transcriber state while preserving chat history."""
+        with self._lock:
+            if self.transcriber is not None and hasattr(self.transcriber, "clear_transcript_data"):
+                self.transcriber.clear_transcript_data()
+        self.session_store.clear_transcripts()
+        return ChatActionResponse(ok=True, message="Транскрипт очищено.")
+
     def clear_session(self) -> SessionClearResponse:
         """Reset the active session (transcripts, responses, chat, context files)."""
         with self._lock:
@@ -1051,6 +1064,10 @@ def create_app(
     @app.delete("/api/context/files", response_model=ContextFilesResponse)
     def delete_all_context_files() -> ContextFilesResponse:
         return active_runtime.clear_context_files()
+
+    @app.post("/api/transcript/clear", response_model=ChatActionResponse)
+    def post_transcript_clear() -> ChatActionResponse:
+        return active_runtime.clear_transcript()
 
     @app.post("/api/session/clear", response_model=SessionClearResponse)
     def post_session_clear() -> SessionClearResponse:
