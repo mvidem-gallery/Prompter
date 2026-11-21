@@ -71,6 +71,7 @@ export const App: React.FC = () => {
 
   const [scales, setScales] = useState<WidgetScales>(DEFAULT_WIDGET_SCALES);
   const [layoutRatios, setLayoutRatios] = useState<LayoutRatios>(DEFAULT_LAYOUT_RATIOS);
+  const [composerInsert, setComposerInsert] = useState<{ id: number; text: string } | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
@@ -329,6 +330,15 @@ export const App: React.FC = () => {
       setErrorBanner(err instanceof Error ? err.message : "Не вдалося надіслати повідомлення");
     }
   };
+
+  const handleInsertToChat = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setComposerInsert({ id: Date.now() + Math.random(), text: trimmed });
+    requestAnimationFrame(() => {
+      composerInputRef.current?.focus();
+    });
+  }, []);
 
   const handleCancelChat = useCallback(async () => {
     try {
@@ -598,7 +608,9 @@ export const App: React.FC = () => {
                 <TranscriptPane
                   scale={scales.transcript}
                   entries={transcript}
+                  liveMode={config?.auto_respond ?? false}
                   onSendToChat={handleSendChat}
+                  onInsertToChat={handleInsertToChat}
                 />
               </div>
               <SplitHandle
@@ -636,6 +648,7 @@ export const App: React.FC = () => {
                 onSend={handleSendChat}
                 onCancel={handleCancelChat}
                 inputRef={composerInputRef}
+                pendingInsert={composerInsert}
                 contextFiles={contextFiles}
                 uploadingFiles={uploadingFiles}
                 onUploadFiles={handleUploadContextFiles}

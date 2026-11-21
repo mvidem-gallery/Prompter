@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, Search, Send, Trash2, User, Users, X } from "lucide-react";
+import { ArrowDown, MousePointerClick, Search, Send, Trash2, User, Users, X } from "lucide-react";
 import { useSmartAutoScroll } from "../hooks/useSmartAutoScroll";
 import type { TranscriptEntry } from "../types/api";
 
 interface TranscriptPaneProps {
   scale: number;
   entries: TranscriptEntry[];
+  liveMode: boolean;
   onSendToChat: (text: string) => void;
+  onInsertToChat: (text: string) => void;
 }
 
 interface SelectionPopover {
@@ -32,7 +34,9 @@ function formatTime(iso: string): string {
 export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
   scale,
   entries,
+  liveMode,
   onSendToChat,
+  onInsertToChat,
 }) => {
   const [query, setQuery] = useState("");
   const [sentOffset, setSentOffset] = useState(0);
@@ -66,6 +70,15 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
         item.text.toLowerCase().includes(q) || item.speaker.toLowerCase().includes(q)
     );
   }, [entries, query]);
+
+  const continuousText = useMemo(
+    () =>
+      filtered
+        .map((entry) => entry.text.trim())
+        .filter(Boolean)
+        .join(" "),
+    [filtered]
+  );
 
   const {
     containerRef,
@@ -101,7 +114,7 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
       const rawX = clientX ?? (rect ? rect.left + rect.width / 2 - 80 : 24);
       const rawY = clientY !== undefined ? clientY - 44 : rect ? rect.top - 42 : 24;
 
-      const maxX = Math.max(12, window.innerWidth - 190);
+      const maxX = Math.max(12, window.innerWidth - 260);
       const maxY = Math.max(12, window.innerHeight - 48);
 
       setSelectionPopover({
@@ -142,11 +155,21 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
     setSentOffset(entries.length);
   };
 
+  const clearSelectionPopover = () => {
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+  };
+
+  const handleSelectIntoComposer = () => {
+    if (!selectionPopover) return;
+    onInsertToChat(selectionPopover.text);
+    clearSelectionPopover();
+  };
+
   const handleSendSelection = () => {
     if (!selectionPopover) return;
     onSendToChat(selectionPopover.text);
-    window.getSelection()?.removeAllRanges();
-    setSelectionPopover(null);
+    clearSelectionPopover();
   };
 
   return (
@@ -204,6 +227,12 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
                 {entries.length === 0
                   ? "Транскрипт поки порожній. Натисніть «Почати запис» для розпізнавання мовлення."
                   : "Нічого не знайдено за вашим запитом."}
+              </p>
+            </div>
+          ) : !liveMode ? (
+            <div className="rounded-xl border border-gemini-border/40 bg-gemini-bg/60 p-3">
+              <p className="select-text whitespace-pre-wrap text-[0.94em] leading-relaxed text-gemini-text">
+                {continuousText}
               </p>
             </div>
           ) : (
@@ -296,16 +325,32 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
       </div>
 
       {selectionPopover && (
-        <button
-          type="button"
+        <div
+          role="menu"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={handleSendSelection}
           style={{ left: `${selectionPopover.x}px`, top: `${selectionPopover.y}px` }}
-          className="fixed z-50 inline-flex items-center gap-1.5 rounded-xl border border-gemini-accent/60 bg-gemini-elevated px-3 py-1.5 text-[0.82em] font-medium text-gemini-text shadow-xl backdrop-blur transition hover:bg-gemini-accent hover:text-gemini-bg"
+          className="fixed z-50 inline-flex items-center gap-1 rounded-xl border border-gemini-accent/60 bg-gemini-elevated p-1 text-[0.82em] font-medium text-gemini-text shadow-xl backdrop-blur"
         >
-          <Send className="h-3.5 w-3.5" />
-          <span>Надіслати виділене</span>
-        </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleSelectIntoComposer}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition hover:bg-gemini-hover hover:text-gemini-accent"
+          >
+            <MousePointerClick className="h-3.5 w-3.5" />
+            <span>Select</span>
+          </button>
+          <div className="h-4 w-px bg-gemini-border/70" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleSendSelection}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gemini-accent/15 px-2.5 py-1 text-gemini-accent transition hover:bg-gemini-accent hover:text-gemini-bg"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>Send selected</span>
+          </button>
+        </div>
       )}
     </section>
   );

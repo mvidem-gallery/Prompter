@@ -529,3 +529,21 @@ tasks:
       - "  2) Detect text selection inside TranscriptPane (onMouseUp / onKeyUp / selectionchange within container) and render a floating 'Надіслати виділене' button near the cursor/selection rect (clamped to viewport) that sends the selected text to chat and clears the selection."
       - "Update SettingsData.auto_respond default in src/ui/components/settings_modal.py to False for consistency."
       - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-041
+    owner: frontend
+    status: done
+    title: "Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)"
+    branch: frontend/transcript-unified-selection-menu
+    depends_on: []
+    targets:
+      - "src/frontend/src/components/TranscriptPane.tsx"
+      - "src/frontend/src/components/ChatComposer.tsx"
+      - "src/frontend/src/App.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "Pass liveMode: boolean (config?.auto_respond ?? false) and onInsertToChat: (text: string) => void into TranscriptPane in App.tsx."
+      - "In TranscriptPane.tsx when liveMode is false (non-live default): render all filtered transcript entries as ONE continuous flowing message block (joined cleanly with spaces/paragraphs, without per-phrase card borders or timestamps interrupting text selection), while keeping the 'Надіслати' / 'Очистити' controls for the un-sent buffer. When liveMode is true, keep the per-phrase live entries view."
+      - "In TranscriptPane.tsx on mouse-up / selection inside the transcript text, render a floating menu near the cursor with two options: 'Select' (calls onInsertToChat(selectedText) and clears selection) and 'Send selected' (calls onSendToChat(selectedText) and clears selection)."
+      - "In ChatComposer.tsx + App.tsx, support inserting text from onInsertToChat into the chat composer textarea (preserving or appending cleanly and focusing composerInputRef so the user can edit before sending)."
+      - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Medium or Big in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."

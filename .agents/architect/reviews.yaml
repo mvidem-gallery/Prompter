@@ -319,3 +319,11 @@ reviews:
     patch_id: 95657ab598db1db51547ac0783b1b96f15353d39
     verdict: reviewed-ok
     summary: "Added renewed transcript message buffer with Send/Clear controls and cursor-positioned 'Надіслати виділене' selection popover in TranscriptPane.tsx, 'Live' toggle lever in ActionToolbar.tsx wired to config.auto_respond in App.tsx, and updated SettingsData.auto_respond default to False; npm run build and 60/60 frontend tests pass."
+
+  - change_id: CHG-F-017
+    role: frontend
+    branch: frontend/transcript-unified-selection-menu
+    commit_sha: 4a8fd4bc888bfde0e058a1f53292d8dec0eba8b3
+    patch_id: 964f19fbc706c91d85fbb3848169d6dab3e8eda3
+    verdict: reviewed-ok
+    summary: "Rendered unified continuous transcript message in non-live mode, 2-option Select / Send selected cursor menu, and ChatComposer text insertion; npm run build and 60/60 frontend tests pass."
