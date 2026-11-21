@@ -147,7 +147,28 @@ export const App: React.FC = () => {
     if (frame.topic === "transcript") {
       const entries = p.entries as TranscriptEntry[] | undefined;
       if (Array.isArray(entries) && entries.length > 0) {
-        setTranscript((prev) => [...prev, ...entries]);
+        setTranscript((prev) => {
+          const next = [...prev];
+          for (const entry of entries) {
+            if (entry.is_new_phrase === false && next.length > 0) {
+              let matchIdx = -1;
+              for (let i = next.length - 1; i >= 0; i--) {
+                if (next[i].speaker === entry.speaker) {
+                  matchIdx = i;
+                  break;
+                }
+              }
+              if (matchIdx >= 0) {
+                next[matchIdx] = entry;
+              } else {
+                next.push(entry);
+              }
+            } else {
+              next.push(entry);
+            }
+          }
+          return next;
+        });
       }
       return;
     }
@@ -252,6 +273,8 @@ export const App: React.FC = () => {
       } else if (kind === "chat_cleared") {
         setChat([]);
         setGenerating(false);
+      } else if (kind === "transcript_cleared") {
+        setTranscript([]);
       } else if (kind === "context_files_updated") {
         const files = p.context_files as ContextFileMeta[] | undefined;
         if (Array.isArray(files)) {
@@ -405,6 +428,15 @@ export const App: React.FC = () => {
       setChat([]);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити чат");
+    }
+  };
+
+  const handleClearTranscript = async () => {
+    try {
+      await apiClient.clearTranscript();
+      setTranscript([]);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Не вдалося очистити транскрипт");
     }
   };
 
@@ -611,6 +643,7 @@ export const App: React.FC = () => {
                   liveMode={config?.auto_respond ?? false}
                   onSendToChat={handleSendChat}
                   onInsertToChat={handleInsertToChat}
+                  onClearTranscript={handleClearTranscript}
                 />
               </div>
               <SplitHandle

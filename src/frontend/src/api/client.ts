@@ -96,6 +96,12 @@ export const apiClient = {
     });
   },
 
+  clearTranscript(): Promise<{ ok?: boolean }> {
+    return requestJson<{ ok?: boolean }>("/api/transcript/clear", {
+      method: "POST",
+    });
+  },
+
   clearSession(): Promise<{ ok?: boolean }> {
     return requestJson<{ ok?: boolean }>("/api/session/clear", {
       method: "POST",
