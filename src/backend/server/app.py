@@ -44,6 +44,10 @@ from backend.core.events import (
 )
 from backend.core.logging import LogManager
 from backend.providers import GeminiResponder, create_transcriber
+from backend.providers.remote_whisper import (
+    RemoteWhisperTranscriber,
+    probe_remote_whisper_health,
+)
 from backend.server.schemas import (
     AudioDeviceSchema,
     AudioDevicesResponse,
@@ -59,6 +63,8 @@ from backend.server.schemas import (
     ContextFileToggleResponse,
     HealthResponse,
     RecordingActionResponse,
+    RemoteWhisperTestRequest,
+    RemoteWhisperTestResponse,
     SessionClearResponse,
     StateResponse,
 )
@@ -75,6 +81,14 @@ _AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
     "speaker_device_index",
     "transcription_mode",
     "whisper_model_size",
+    "remote_whisper_url",
+    "remote_whisper_model",
+    "remote_whisper_api_key",
+    "remote_ssh_enabled",
+    "remote_ssh_host",
+    "remote_ssh_port",
+    "remote_ssh_local_port",
+    "remote_ssh_remote_port",
     "gemini_transcriber_model",
     "transcription_language",
 )
@@ -416,6 +430,18 @@ class ServerRuntime:
         self.recording = False
         self.pipeline_ready = False
 
+    def _close_previous_transcriber(self) -> None:
+        """Close previous transcriber or its audio_model cleanly if it defines close()."""
+        transcriber = self.transcriber
+        if transcriber is None:
+            return
+        for target in (transcriber, getattr(transcriber, "audio_model", None)):
+            if target is not None and hasattr(target, "close"):
+                try:
+                    target.close()
+                except Exception:
+                    pass
+
     def start_recording(self) -> RecordingActionResponse:
         """Start audio capture, transcription, and auto-responder threads."""
         with self._lock:
@@ -433,7 +459,9 @@ class ServerRuntime:
 
             speaker_recorder = None
             mic_recorder = None
+            model = None
             try:
+                self._close_previous_transcriber()
                 speaker_recorder = self._speaker_recorder_factory(self.config, self.log_manager)
                 speaker_recorder.record_into_queue(self._speaker_queue)
                 self.speaker_recorder = speaker_recorder
@@ -485,6 +513,12 @@ class ServerRuntime:
                     speaker_recorder=speaker_recorder,
                     mic_recorder=mic_recorder,
                 )
+                if model is not None and hasattr(model, "close"):
+                    try:
+                        model.close()
+                    except Exception:
+                        pass
+                self._close_previous_transcriber()
                 self.transcriber = None
                 for thread in threads:
                     if thread.is_alive():
@@ -516,6 +550,9 @@ class ServerRuntime:
         for thread in threads:
             if thread.is_alive():
                 thread.join(timeout=2.0)
+
+        with self._lock:
+            self._close_previous_transcriber()
 
         return RecordingActionResponse(
             ok=True,
@@ -820,11 +857,83 @@ class ServerRuntime:
             },
         )
 
+    def test_remote_transcriber(
+        self,
+        request: RemoteWhisperTestRequest | None = None,
+    ) -> RemoteWhisperTestResponse:
+        """Probe GET /health on the configured (or overridden) remote Whisper server."""
+        with self._lock:
+            cfg = self.config
+            url = (
+                request.remote_whisper_url
+                if request is not None and request.remote_whisper_url is not None
+                else cfg.remote_whisper_url
+            )
+            api_key = (
+                request.remote_whisper_api_key
+                if request is not None and request.remote_whisper_api_key is not None
+                else cfg.remote_whisper_api_key
+            )
+            ssh_enabled = (
+                request.remote_ssh_enabled
+                if request is not None and request.remote_ssh_enabled is not None
+                else cfg.remote_ssh_enabled
+            )
+            ssh_host = (
+                request.remote_ssh_host
+                if request is not None and request.remote_ssh_host is not None
+                else cfg.remote_ssh_host
+            )
+            ssh_port = (
+                request.remote_ssh_port
+                if request is not None and request.remote_ssh_port is not None
+                else cfg.remote_ssh_port
+            )
+            ssh_local_port = (
+                request.remote_ssh_local_port
+                if request is not None and request.remote_ssh_local_port is not None
+                else cfg.remote_ssh_local_port
+            )
+            ssh_remote_port = (
+                request.remote_ssh_remote_port
+                if request is not None and request.remote_ssh_remote_port is not None
+                else cfg.remote_ssh_remote_port
+            )
+            active_model = getattr(self.transcriber, "audio_model", None) if self.recording else None
+
+        if isinstance(active_model, RemoteWhisperTranscriber) and active_model.base_url == (url or "").strip().rstrip("/"):
+            return RemoteWhisperTestResponse(**active_model.probe_health())
+
+        if ssh_enabled:
+            temp_provider: RemoteWhisperTranscriber | None = None
+            try:
+                temp_provider = RemoteWhisperTranscriber(
+                    base_url=url,
+                    model=cfg.remote_whisper_model,
+                    api_key=api_key,
+                    ssh_enabled=True,
+                    ssh_host=ssh_host,
+                    ssh_port=ssh_port,
+                    ssh_local_port=ssh_local_port,
+                    ssh_remote_port=ssh_remote_port,
+                    log_manager=self.log_manager,
+                )
+                return RemoteWhisperTestResponse(**temp_provider.probe_health())
+            except Exception as exc:
+                return RemoteWhisperTestResponse(ok=False, error=str(exc))
+            finally:
+                if temp_provider is not None:
+                    temp_provider.close()
+
+        return RemoteWhisperTestResponse(**probe_remote_whisper_health(url, api_key=api_key))
+
     def shutdown(self) -> None:
         """Release resources cleanly on server shutdown."""
         self.cancel_chat_generation()
         if self.recording:
             self.stop_recording()
+        with self._lock:
+            self._close_previous_transcriber()
         self.ws_hub.unsubscribe()
         self._unsub_transcript()
         self._unsub_response()
@@ -889,6 +998,12 @@ def create_app(
     @app.post("/api/recording/stop", response_model=RecordingActionResponse)
     def post_recording_stop() -> RecordingActionResponse:
         return active_runtime.stop_recording()
+
+    @app.post("/api/transcriber/test-remote", response_model=RemoteWhisperTestResponse)
+    def post_transcriber_test_remote(
+        body: RemoteWhisperTestRequest | None = None,
+    ) -> RemoteWhisperTestResponse:
+        return active_runtime.test_remote_transcriber(body)
 
     @app.post("/api/chat/send", response_model=ChatSendResponse)
     def post_chat_send(body: ChatSendRequest) -> ChatSendResponse:

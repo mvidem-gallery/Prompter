@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import MagicMock, patch
 
 _SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC_DIR not in sys.path:
@@ -467,6 +468,83 @@ class TestServerBridge(unittest.TestCase):
                 entries, _ = runtime.log_manager.get_entries_since(0)
                 warn_entries = [e for e in entries if e.level == "WARNING"]
                 self.assertTrue(any("mic_enabled" in e.message for e in warn_entries))
+
+    def test_remote_whisper_config_and_test_remote_endpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            runtime = self._make_runtime(tmpdir)
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
+            with TestClient(app) as client:
+                update_res = client.put(
+                    "/api/config",
+                    json={
+                        "transcription_mode": "remote",
+                        "remote_whisper_url": "http://127.0.0.1:8899",
+                        "remote_whisper_model": "large-v3",
+                        "remote_whisper_api_key": "tok-123",
+                        "remote_ssh_enabled": False,
+                        "remote_ssh_host": "user@gpu",
+                        "remote_ssh_port": 2222,
+                        "remote_ssh_local_port": 8899,
+                        "remote_ssh_remote_port": 8765,
+                    },
+                )
+                self.assertEqual(update_res.status_code, 200)
+                cfg_data = update_res.json()["config"]
+                self.assertEqual(cfg_data["transcription_mode"], "remote")
+                self.assertEqual(cfg_data["remote_whisper_url"], "http://127.0.0.1:8899")
+                self.assertEqual(cfg_data["remote_ssh_port"], 2222)
+
+                fake_http = MagicMock()
+                fake_resp = MagicMock()
+                fake_resp.json.return_value = {
+                    "status": "ok",
+                    "model": "large-v3-turbo",
+                    "device": "cuda",
+                    "gpu_name": "NVIDIA GeForce RTX 3090",
+                    "model_dir": "/opt/prompter/models",
+                }
+                fake_http.get.return_value = fake_resp
+
+                with patch("backend.providers.remote_whisper.httpx.Client", return_value=fake_http):
+                    probe_ok = client.post("/api/transcriber/test-remote", json={})
+                self.assertEqual(probe_ok.status_code, 200)
+                body_ok = probe_ok.json()
+                self.assertTrue(body_ok["ok"])
+                self.assertEqual(body_ok["model"], "large-v3-turbo")
+                self.assertEqual(body_ok["device"], "cuda")
+                self.assertEqual(body_ok["gpu_name"], "NVIDIA GeForce RTX 3090")
+                self.assertEqual(body_ok["model_dir"], "/opt/prompter/models")
+                self.assertIsNotNone(body_ok["latency_ms"])
+
+                fake_http.get.side_effect = RuntimeError("connection refused")
+                with patch("backend.providers.remote_whisper.httpx.Client", return_value=fake_http):
+                    probe_err = client.post(
+                        "/api/transcriber/test-remote",
+                        json={"remote_whisper_url": "http://127.0.0.1:9999"},
+                    )
+                self.assertEqual(probe_err.status_code, 200)
+                body_err = probe_err.json()
+                self.assertFalse(body_err["ok"])
+                self.assertIn("connection refused", body_err["error"])
+
+    def test_previous_transcriber_model_closed_on_stop(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            close_mock = MagicMock()
+            fake_model = MagicMock()
+            fake_model.close = close_mock
+
+            class _FakeTranscriberWithModel(_FakeTranscriber):
+                def __init__(self, **kwargs) -> None:
+                    super().__init__(**kwargs)
+                    self.audio_model = kwargs.get("model")
+
+            runtime = self._make_runtime(tmpdir)
+            runtime._transcriber_model_factory = lambda c, lm: fake_model
+            runtime._transcriber_factory = lambda **kw: _FakeTranscriberWithModel(**kw)
+            runtime.start_recording()
+            close_mock.assert_not_called()
+            runtime.stop_recording()
+            close_mock.assert_called_once()
 
 
 if __name__ == "__main__":
