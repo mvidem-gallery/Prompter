@@ -181,17 +181,36 @@ class SessionStore:
         speaker: str,
         text: str,
         timestamp: datetime | None = None,
+        replace_last: bool = False,
     ) -> TranscriptEntry:
         entry = TranscriptEntry(
             speaker=speaker,
             text=text,
             timestamp=timestamp or datetime.now(timezone.utc),
         )
+        replaced = False
         with self._lock:
-            self._session.transcripts.append(entry)
+            if (
+                replace_last
+                and self._session.transcripts
+                and self._session.transcripts[-1].speaker == speaker
+            ):
+                self._session.transcripts[-1] = entry
+                replaced = True
+            else:
+                self._session.transcripts.append(entry)
         if self._event_bus is not None:
-            self._event_bus.publish(TOPIC_SESSION, {"type": "transcript_added", **entry.to_dict()})
+            event_type = "transcript_updated" if replaced else "transcript_added"
+            self._event_bus.publish(TOPIC_SESSION, {"type": event_type, **entry.to_dict()})
         return entry
+
+    def clear_transcripts(self) -> None:
+        """Clear all transcript entries in the active session while keeping chat messages."""
+        with self._lock:
+            self._session.transcripts.clear()
+            session_id = self._session.session_id
+        if self._event_bus is not None:
+            self._event_bus.publish(TOPIC_SESSION, {"type": "transcript_cleared", "session_id": session_id})
 
     def add_response(
         self,

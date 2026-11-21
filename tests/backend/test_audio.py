@@ -300,6 +300,46 @@ class TestAudioTranscriber(unittest.TestCase):
             ),
         )
 
+    def test_topic_transcript_includes_is_new_phrase_flag(self) -> None:
+        class _MonoSource:
+            SAMPLE_RATE = 10
+            SAMPLE_WIDTH = 2
+            channels = 1
+
+        bus = EventBus()
+        events = []
+        bus.subscribe(TOPIC_TRANSCRIPT, events.append)
+
+        model = MagicMock()
+        model.transcribe_pcm.side_effect = ["Перше", "Перше слово", "Друге"]
+        cfg = AppConfig(phrase_timeout=2.0, max_phrase_seconds=10, max_phrases=10)
+        transcriber = AudioTranscriber(
+            mic_source=None,
+            speaker_source=_MonoSource(),
+            model=model,
+            config=cfg,
+            log_manager=LogManager(emit_to_stdlib=False),
+            event_bus=bus,
+        )
+
+        t0 = datetime(2026, 11, 21, 12, 0, 0, tzinfo=timezone.utc)
+        spk_q: queue.Queue = queue.Queue()
+
+        # First chunk: new_phrase=True
+        spk_q.put((b"\x01\x00" * 5, t0))
+        self.assertTrue(transcriber.process_pending(spk_q))
+        self.assertTrue(events[-1].payload["entries"][0]["is_new_phrase"])
+
+        # Second chunk within phrase_timeout and under max_bytes: new_phrase=False
+        spk_q.put((b"\x02\x00" * 5, t0 + timedelta(seconds=1)))
+        self.assertTrue(transcriber.process_pending(spk_q))
+        self.assertFalse(events[-1].payload["entries"][0]["is_new_phrase"])
+
+        # Third chunk after phrase_timeout: new_phrase=True
+        spk_q.put((b"\x03\x00" * 5, t0 + timedelta(seconds=5)))
+        self.assertTrue(transcriber.process_pending(spk_q))
+        self.assertTrue(events[-1].payload["entries"][0]["is_new_phrase"])
+
 
 if __name__ == "__main__":
     unittest.main()
