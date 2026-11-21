@@ -79,3 +79,8 @@ changes:
     branch: frontend/transcript-buffer-live-toggle
     status: active
     summary: "Add renewed transcript message box + Send/Clear, cursor Send-Selected popover, Live lever in ActionToolbar, and SettingsData.auto_respond=False default"
+  - id: CHG-F-017
+    class: medium
+    branch: frontend/transcript-unified-selection-menu
+    status: active
+    summary: "Non-breaking UI refinement: render unified continuous transcript in non-live mode, 2-option Select / Send selected cursor menu, and ChatComposer text insertion"

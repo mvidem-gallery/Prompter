@@ -213,16 +213,25 @@ class TestReactFrontendScaffold(unittest.TestCase):
             FRONTEND_DIR / "src" / "components" / "TranscriptPane.tsx"
         ).read_text(encoding="utf-8")
         for token in (
+            "liveMode",
+            "continuousText",
             "onSendToChat",
+            "onInsertToChat",
             "sentOffset",
             "Надіслати",
             "Очистити",
-            "Надіслати виділене",
+            "Select",
+            "Send selected",
             "onMouseUp",
             "onKeyUp",
             "selectionchange",
         ):
             self.assertIn(token, transcript_src)
+
+        composer_src = (
+            FRONTEND_DIR / "src" / "components" / "ChatComposer.tsx"
+        ).read_text(encoding="utf-8")
+        self.assertIn("pendingInsert", composer_src)
 
         app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
         for token in (
@@ -230,6 +239,8 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "onToggleLive={handleToggleLive}",
             "auto_respond",
             "onSendToChat={handleSendChat}",
+            "onInsertToChat={handleInsertToChat}",
+            "pendingInsert={composerInsert}",
         ):
             self.assertIn(token, app_src)
 
