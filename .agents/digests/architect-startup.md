@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/transcript-50pct-overlap` (active)
+- **Prompt Integration Branch:** `prompt/pipeline-ui-improvements` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-042` (`backend`, **ready**): Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber
+- `T-043` (`backend`, **ready**): Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1
+- `T-044` (`frontend`, **ready**): Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-042`: Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber
+- `backend` -> `T-043`: Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1
+- `frontend` -> `T-044`: Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None

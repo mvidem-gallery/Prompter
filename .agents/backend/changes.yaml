@@ -64,3 +64,8 @@ changes:
     branch: backend/transcript-50pct-overlap
     status: active
     summary: "Non-breaking, non-structural addition of 50% sliding-window audio overlap (phrase_overlap_ratio) and word-level stitch_overlapping_text deduplication in AudioTranscriber"
+  - id: CHG-014
+    class: big
+    branch: backend/pipeline-improvements
+    status: active
+    summary: "Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase + replace_last), local Whisper anti-hallucination filter, and remote beam_size=1"

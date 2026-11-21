@@ -553,6 +553,60 @@ class TestServerBridge(unittest.TestCase):
             runtime.stop_recording()
             close_mock.assert_called_once()
 
+    def test_in_place_transcript_update_and_clear_endpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            runtime = self._make_runtime(tmpdir)
+            runtime.start_recording()
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "no-dist")
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws") as ws:
+                    runtime.session_store.add_chat_message("user", "Повідомлення в чаті")
+
+                    # Initial phrase -> appended
+                    runtime.event_bus.publish(
+                        TOPIC_TRANSCRIPT,
+                        {
+                            "transcript": "Співрозмовник: [Привіт]\n\n",
+                            "chronological": "Співрозмовник: [Привіт]\n\n",
+                            "entries": [
+                                {"speaker": "Співрозмовник", "text": "Привіт", "is_new_phrase": True}
+                            ],
+                        },
+                    )
+                    # Continuing phrase (is_new_phrase=False) -> replaces last entry in-place
+                    runtime.event_bus.publish(
+                        TOPIC_TRANSCRIPT,
+                        {
+                            "transcript": "Співрозмовник: [Привіт світ]\n\n",
+                            "chronological": "Співрозмовник: [Привіт світ]\n\n",
+                            "entries": [
+                                {"speaker": "Співрозмовник", "text": "Привіт світ", "is_new_phrase": False}
+                            ],
+                        },
+                    )
+
+                    snap = runtime.session_store.snapshot()
+                    self.assertEqual(len(snap.transcripts), 1)
+                    self.assertEqual(snap.transcripts[0].text, "Привіт світ")
+
+                    clear_res = client.post("/api/transcript/clear")
+                    self.assertEqual(clear_res.status_code, 200)
+                    self.assertTrue(clear_res.json()["ok"])
+
+                    after_snap = runtime.session_store.snapshot()
+                    self.assertEqual(len(after_snap.transcripts), 0)
+                    self.assertEqual(len(after_snap.chat_messages), 1)
+                    self.assertTrue(runtime.transcriber.cleared)
+
+                    found_cleared = False
+                    for _ in range(10):
+                        frame = ws.receive_json()
+                        if frame["topic"] == "session" and frame["payload"].get("type") == "transcript_cleared":
+                            found_cleared = True
+                            break
+                    self.assertTrue(found_cleared)
+            runtime.stop_recording()
+
 
 if __name__ == "__main__":
     unittest.main()

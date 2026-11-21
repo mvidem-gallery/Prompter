@@ -201,7 +201,12 @@ class AudioTranscriber:
                     "transcript": self.get_transcript(),
                     "chronological": self.get_chronological_transcript(),
                     "entries": [
-                        {"speaker": who, "text": txt, "timestamp": ts.isoformat()}
+                        {
+                            "speaker": who,
+                            "text": txt,
+                            "timestamp": ts.isoformat(),
+                            "is_new_phrase": bool(self.audio_sources[who]["new_phrase"]),
+                        }
                         for who, txt, ts in pending_transcriptions
                     ],
                 },
@@ -290,13 +295,14 @@ class AudioTranscriber:
             * frame_size
             * self.max_phrase_seconds
         )
+        is_first = source_info["last_spoken"] is None
         is_timeout = bool(
             source_info["last_spoken"]
             and time_spoken - source_info["last_spoken"] > timedelta(seconds=self.phrase_timeout)
         )
         is_rollover = not is_timeout and len(source_info["last_sample"]) >= max_bytes
 
-        if is_timeout:
+        if is_first or is_timeout:
             source_info["last_sample"] = bytes()
             source_info["new_phrase"] = True
             source_info["overlap_prev_text"] = ""

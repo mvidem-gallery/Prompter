@@ -4,17 +4,22 @@
 - **Unreviewed Changes:** `0/3` (4th forces `AWAITING_REVIEW`)
 
 ## Assigned Tasks
-- `T-042` [ready] (`backend/transcript-50pct-overlap`): Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber
-  - Target / Integrate: `src/backend/core/config.py`
-  - Target / Integrate: `src/backend/server/schemas.py`
+- `T-043` [ready] (`backend/pipeline-improvements`): Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1
   - Target / Integrate: `src/backend/audio/transcriber.py`
+  - Target / Integrate: `src/backend/session/store.py`
+  - Target / Integrate: `src/backend/core/events.py`
+  - Target / Integrate: `src/backend/server/app.py`
+  - Target / Integrate: `src/backend/providers/whisper_local.py`
+  - Target / Integrate: `src/backend/providers/remote_whisper.py`
   - Target / Integrate: `tests/backend/test_audio.py`
-  - Target / Integrate: `tests/backend/test_core.py`
-  - Acceptance: Add phrase_overlap_ratio: float = 0.5 (clamped to [0.0, 0.75]) to AppConfig in src/backend/core/config.py and ConfigUpdateRequest in src/backend/server/schemas.py.
-  - Acceptance: In src/backend/audio/transcriber.py (AudioTranscriber), when len(last_sample) >= max_bytes (max_phrase_seconds roll-over, NOT silence timeout), retain the trailing phrase_overlap_ratio (50%) of last_sample aligned to frame_size (sample_width * channels) instead of resetting to empty bytes, and track the previous chunk's recognized text per source.
-  - Acceptance: Add a clean word-level suffix/prefix overlap stitching helper (e.g., stitch_overlapping_text(prev_text, new_text)) in src/backend/audio/transcriber.py so the overlapping 50% prefix in the new transcription is deduplicated against the previous chunk's tail without repeating words, while preserving any refined boundary continuation.
-  - Acceptance: Add unit tests in tests/backend/test_audio.py and tests/backend/test_core.py verifying frame-aligned 50% audio retention on max_bytes rollover, overlap text deduplication/stitching, and phrase_overlap_ratio clamping/serialization; verify python -m unittest discover -s tests/backend passes.
-  - Acceptance: Register as Medium or Big in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW.
+  - Target / Integrate: `tests/backend/test_server.py`
+  - Target / Integrate: `tests/backend/test_providers.py`
+  - Acceptance: In src/backend/audio/transcriber.py, include 'is_new_phrase': bool(self.audio_sources[who]['new_phrase']) in TOPIC_TRANSCRIPT entries; in src/backend/session/store.py add clear_transcripts() and replace_last: bool = False support on add_transcript() (replacing the last entry if speaker matches, else appending); in src/backend/server/app.py _on_transcript_event(), pass replace_last=(not entry.get('is_new_phrase', True)).
+  - Acceptance: Add clear_transcript() in ServerRuntime + POST /api/transcript/clear in src/backend/server/app.py (clearing transcriber.clear_transcript_data() and session_store.clear_transcripts(), and publishing TOPIC_SESSION {'type': 'transcript_cleared'}).
+  - Acceptance: In src/backend/providers/whisper_local.py, apply the same anti-hallucination filtering (no_speech_threshold=0.5, log_prob_threshold=-1.0, compression_ratio_threshold=2.2, vad_parameters={'min_silence_duration_ms': 500, 'threshold': 0.5}, and drop segments with no_speech_prob > 0.55 or avg_logprob < -1.0).
+  - Acceptance: In src/backend/providers/remote_whisper.py, change default beam_size from 5 to 1 for faster inference and fewer hallucinations.
+  - Acceptance: Add/update unit tests in tests/backend/ covering POST /api/transcript/clear, in-place phrase update, and local Whisper segment filtering; verify python -m unittest discover -s tests/backend passes.
+  - Acceptance: Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW.
 
 ## Flagged Changes (Fix Required)
 - None

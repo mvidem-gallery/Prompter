@@ -62,6 +62,7 @@ export interface TranscriptEntry {
   speaker: string;
   text: string;
   timestamp: string;
+  is_new_phrase?: boolean;
 }
 
 export interface ChatMessage {

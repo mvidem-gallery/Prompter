@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, MousePointerClick, Search, Send, Trash2, User, Users, X } from "lucide-react";
+import { ArrowDown, Check, Copy, MousePointerClick, Search, Send, Trash2, User, Users, X } from "lucide-react";
 import { useSmartAutoScroll } from "../hooks/useSmartAutoScroll";
 import type { TranscriptEntry } from "../types/api";
 
@@ -9,6 +9,7 @@ interface TranscriptPaneProps {
   liveMode: boolean;
   onSendToChat: (text: string) => void;
   onInsertToChat: (text: string) => void;
+  onClearTranscript: () => void;
 }
 
 interface SelectionPopover {
@@ -37,9 +38,11 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
   liveMode,
   onSendToChat,
   onInsertToChat,
+  onClearTranscript,
 }) => {
   const [query, setQuery] = useState("");
   const [sentOffset, setSentOffset] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [selectionPopover, setSelectionPopover] = useState<SelectionPopover | null>(null);
 
   useEffect(() => {
@@ -172,6 +175,23 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
     clearSelectionPopover();
   };
 
+  const handleCopyTranscript = async () => {
+    if (!continuousText) return;
+    try {
+      await navigator.clipboard.writeText(continuousText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleClearTranscript = () => {
+    onClearTranscript();
+    setSentOffset(0);
+    clearSelectionPopover();
+  };
+
   return (
     <section
       style={{ fontSize: `${13.5 * scale}px` }}
@@ -185,6 +205,32 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
           <span className="rounded-full bg-gemini-elevated px-2 py-0.5 text-[0.75em] text-gemini-muted">
             {query.trim() ? `${filtered.length}/${entries.length}` : entries.length}
           </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyTranscript}
+            disabled={!continuousText}
+            className="inline-flex items-center gap-1 rounded-lg border border-gemini-border bg-gemini-elevated px-2 py-1 text-[0.78em] text-gemini-muted transition hover:text-gemini-text disabled:cursor-not-allowed disabled:opacity-40"
+            title="Копіювати транскрипт"
+            aria-label="Копіювати транскрипт"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-gemini-success" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleClearTranscript}
+            disabled={entries.length === 0}
+            className="inline-flex items-center gap-1 rounded-lg border border-gemini-border bg-gemini-elevated px-2 py-1 text-[0.78em] text-gemini-muted transition hover:text-gemini-danger disabled:cursor-not-allowed disabled:opacity-40"
+            title="Очистити весь транскрипт"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Очистити</span>
+          </button>
         </div>
       </div>
 

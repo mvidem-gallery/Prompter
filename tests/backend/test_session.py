@@ -126,6 +126,33 @@ class TestSessionStoreAndExporter(unittest.TestCase):
         self.assertEqual(len(after_clear.transcripts), 1)
         self.assertEqual(events[-1].payload["type"], "chat_cleared")
 
+    def test_replace_last_transcript_and_clear_transcripts(self) -> None:
+        bus = EventBus()
+        events = []
+        bus.subscribe(TOPIC_SESSION, events.append)
+
+        store = SessionStore(event_bus=bus)
+        store.add_chat_message("user", "Питання")
+        store.add_transcript("Співрозмовник", "Привіт")
+        store.add_transcript("Співрозмовник", "Привіт, як справи?", replace_last=True)
+
+        snap = store.snapshot()
+        self.assertEqual(len(snap.transcripts), 1)
+        self.assertEqual(snap.transcripts[0].text, "Привіт, як справи?")
+        self.assertEqual(events[-1].payload["type"], "transcript_updated")
+
+        # Different speaker appends even with replace_last=True
+        store.add_transcript("Ви", "Добре", replace_last=True)
+        self.assertEqual(len(store.snapshot().transcripts), 2)
+        self.assertEqual(events[-1].payload["type"], "transcript_added")
+
+        # clear_transcripts clears transcripts while preserving chat_messages
+        store.clear_transcripts()
+        after_clear = store.snapshot()
+        self.assertEqual(len(after_clear.transcripts), 0)
+        self.assertEqual(len(after_clear.chat_messages), 1)
+        self.assertEqual(events[-1].payload["type"], "transcript_cleared")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -96,7 +96,7 @@ class RemoteWhisperTranscriber:
         api_key: str = "",
         language: str = DEFAULT_TRANSCRIPTION_LANGUAGE,
         initial_prompt: str = DEFAULT_WHISPER_INITIAL_PROMPT,
-        beam_size: int = 5,
+        beam_size: int = 1,
         vad_filter: bool = True,
         timeout: float = 30.0,
         ssh_enabled: bool = False,

@@ -67,6 +67,32 @@ class TestWhisperLocalTranscriber(unittest.TestCase):
 
             self.assertEqual(provider.get_transcription(str(Path(tmp) / "missing.wav")), "")
 
+    def test_anti_hallucination_params_and_segment_filtering(self) -> None:
+        fake_model = MagicMock()
+        fake_model.transcribe.return_value = (
+            [
+                SimpleNamespace(text="  Валідний текст  ", no_speech_prob=0.1, avg_logprob=-0.2),
+                SimpleNamespace(text="Тиша галюцинація", no_speech_prob=0.75, avg_logprob=-0.2),
+                SimpleNamespace(text="Низька ймовірність", no_speech_prob=0.1, avg_logprob=-1.5),
+                SimpleNamespace(text="   ", no_speech_prob=0.0, avg_logprob=0.0),
+                SimpleNamespace(text="Ще один сегмент", no_speech_prob=0.55, avg_logprob=-1.0),
+            ],
+            None,
+        )
+
+        provider = WhisperLocalTranscriber(
+            model=fake_model,
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+        result = provider.transcribe_pcm(b"\x01\x00" * 320, sample_rate=16000, sample_width=2, channels=1)
+        self.assertEqual(result, "Валідний текст Ще один сегмент")
+
+        _, kwargs = fake_model.transcribe.call_args
+        self.assertEqual(kwargs["no_speech_threshold"], 0.5)
+        self.assertEqual(kwargs["log_prob_threshold"], -1.0)
+        self.assertEqual(kwargs["compression_ratio_threshold"], 2.2)
+        self.assertEqual(kwargs["vad_parameters"], {"min_silence_duration_ms": 500, "threshold": 0.5})
+
 
 class TestOpenAIWhisperTranscriber(unittest.TestCase):
     def test_transcribe_success_and_error(self) -> None:
@@ -424,6 +450,7 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                 log_manager=LogManager(emit_to_stdlib=False),
             )
             self.assertIsInstance(provider, RemoteWhisperTranscriber)
+            self.assertEqual(provider.beam_size, 1)
             mock_http_cls.assert_called_once()
             provider.close()
 
