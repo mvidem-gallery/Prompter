@@ -10,6 +10,7 @@ from email.policy import default as email_default_policy
 import inspect
 from pathlib import Path
 import queue
+import sys
 import threading
 import time
 from typing import Any, Callable
@@ -74,8 +75,25 @@ from backend.session.context_files import ContextFile, ContextFileError, Context
 from backend.session.exporter import export_json, export_markdown, export_text
 from backend.session.store import SessionStore
 
+def resolve_frontend_dist_dir() -> Path:
+    """Resolve the built frontend/dist directory for source or frozen PyInstaller runs."""
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            meipass_dist = Path(meipass) / "frontend" / "dist"
+            if meipass_dist.is_dir():
+                return meipass_dist
+        exe_dist = Path(sys.executable).resolve().parent / "frontend" / "dist"
+        if exe_dist.is_dir():
+            return exe_dist
+        if meipass:
+            return Path(meipass) / "frontend" / "dist"
+        return exe_dist
+    return Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
 _DEFAULT_CONFIG_PATH = Path("config.json")
-_DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_DEFAULT_FRONTEND_DIST = resolve_frontend_dist_dir()
 _AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
     "mic_enabled",
     "mic_device_index",
@@ -971,7 +989,11 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     active_runtime = runtime or ServerRuntime()
-    dist_path = Path(frontend_dist_dir) if frontend_dist_dir is not None else _DEFAULT_FRONTEND_DIST
+    dist_path = (
+        Path(frontend_dist_dir)
+        if frontend_dist_dir is not None
+        else resolve_frontend_dist_dir()
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):

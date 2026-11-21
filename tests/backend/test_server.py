@@ -19,7 +19,7 @@ from backend.core.config import AVAILABLE_GEMINI_MODELS, AppConfig
 from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
 from backend.providers.base import StreamChunk
-from backend.server.app import ServerRuntime, create_app
+from backend.server.app import ServerRuntime, create_app, resolve_frontend_dist_dir
 from backend.server.schemas import AudioDeviceSchema, AudioDevicesResponse
 from backend.session.store import SessionStore
 
@@ -634,6 +634,47 @@ class TestServerBridge(unittest.TestCase):
                             break
                     self.assertTrue(found_cleared)
             runtime.stop_recording()
+
+    def test_resolve_frontend_dist_dir_frozen_and_source(self) -> None:
+        import backend.server.app as server_app
+
+        with patch.object(sys, "frozen", False, create=True):
+            expected_source = Path(server_app.__file__).resolve().parents[2] / "frontend" / "dist"
+            self.assertEqual(resolve_frontend_dist_dir(), expected_source)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            meipass_dir = root / "meipass"
+            exe_dir = root / "exe_dir"
+            meipass_dist = meipass_dir / "frontend" / "dist"
+            exe_dist = exe_dir / "frontend" / "dist"
+            meipass_dist.mkdir(parents=True)
+            exe_dist.mkdir(parents=True)
+            (meipass_dist / "index.html").write_text("<html>meipass</html>", encoding="utf-8")
+            (exe_dist / "index.html").write_text("<html>exe</html>", encoding="utf-8")
+            exe_path = exe_dir / "Prompter.exe"
+
+            # Prefer _MEIPASS/frontend/dist when present
+            with (
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "_MEIPASS", str(meipass_dir), create=True),
+                patch.object(sys, "executable", str(exe_path)),
+            ):
+                self.assertEqual(resolve_frontend_dist_dir(), meipass_dist)
+                runtime = self._make_runtime(tmp)
+                app = create_app(runtime=runtime)
+                with TestClient(app) as client:
+                    res = client.get("/")
+                    self.assertEqual(res.status_code, 200)
+                    self.assertIn("meipass", res.text)
+
+            # Fall back to executable dir /frontend/dist when _MEIPASS is absent
+            with (
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "_MEIPASS", None, create=True),
+                patch.object(sys, "executable", str(exe_path)),
+            ):
+                self.assertEqual(resolve_frontend_dist_dir(), exe_dist.resolve())
 
 
 if __name__ == "__main__":

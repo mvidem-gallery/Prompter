@@ -74,3 +74,8 @@ changes:
     branch: backend/remote-ssh-autostart
     status: active
     summary: "Non-breaking extension of RemoteWhisperTranscriber, AppConfig, and /api/transcriber/test-remote with optional remote_ssh_start_command auto-launch and /health readiness polling"
+  - id: CHG-016
+    class: medium
+    branch: backend/windows-exe-paths
+    status: active
+    summary: "Non-breaking frozen PyInstaller path support: add resolve_frontend_dist_dir() in src/backend/server/app.py and get_runtime_base_dir() + frozen executable dir keys.py lookup in src/backend/core/config.py"
