@@ -172,6 +172,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "remote_ssh_port:",
             "remote_ssh_local_port:",
             "remote_ssh_remote_port:",
+            "remote_ssh_start_command?:",
             "latency_ms:",
             "gpu_name?:",
         ):
@@ -197,6 +198,8 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "remote_ssh_port",
             "remote_ssh_local_port",
             "remote_ssh_remote_port",
+            "remote_ssh_start_command",
+            "Remote Start Command",
             "testRemoteTranscriber",
             "Перевірити з'єднання",
         ):

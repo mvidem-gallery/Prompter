@@ -21,6 +21,7 @@ export interface AppConfig {
   remote_ssh_port: number;
   remote_ssh_local_port: number;
   remote_ssh_remote_port: number;
+  remote_ssh_start_command?: string;
   gemini_transcriber_model: string;
   gemini_transcriber_prompt: string;
   gemini_responder_models: string[];
