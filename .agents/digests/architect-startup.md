@@ -10,15 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-036` (`backend`, **ready**): Add RemoteWhisperTranscriber provider, SSH tunnel manager, AppConfig fields, and /api/transcriber/test-remote
-- `T-037` (`frontend`, **ready**): Add Remote GPU (SSH / RTX 3090) STT mode, settings fields, and connection test UI in SettingsModal
-- `T-038` (`architect-ops`, **ready**): Create scripts/remote_whisper_server.py (with --model-dir) and document RTX 3090 setup in README.md
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-036`: Add RemoteWhisperTranscriber provider, SSH tunnel manager, AppConfig fields, and /api/transcriber/test-remote
-- `frontend` -> `T-037`: Add Remote GPU (SSH / RTX 3090) STT mode, settings fields, and connection test UI in SettingsModal
-- `architect-ops` -> `T-038`: Create scripts/remote_whisper_server.py (with --model-dir) and document RTX 3090 setup in README.md
-- **Action:** Launch all 3 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
 - None
