@@ -94,3 +94,8 @@ changes:
     branch: frontend/remote-ssh-autostart
     status: active
     summary: "Non-breaking additive UI field: add optional remote_ssh_start_command to AppConfig types and SettingsModal Auto-SSH Tunnel section"
+  - id: CHG-F-020
+    class: medium
+    branch: frontend/windows-exe-main
+    status: active
+    summary: "Non-breaking frozen-exe compatibility in main.py: add multiprocessing.freeze_support(), get_default_config_path() for exe-relative config.json, and safe _SRC_DIR check with unit tests"

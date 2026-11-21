@@ -32,21 +32,44 @@ class TestMainEntrypoint(unittest.TestCase):
         self.assertEqual(main_mod.resolve_server_port(["main.py", "--port=9002"]), 9002)
 
     def test_main_routes_to_legacy_tk_when_flag_present(self) -> None:
-        with patch.object(main_mod, "launch_legacy_tk") as mock_tk, patch.object(
-            main_mod, "launch_webview_app"
-        ) as mock_wv:
+        with patch.object(main_mod.multiprocessing, "freeze_support") as mock_fs, patch.object(
+            main_mod, "launch_legacy_tk"
+        ) as mock_tk, patch.object(main_mod, "launch_webview_app") as mock_wv:
             main_mod.main(["main.py", "--legacy-tk"])
+            mock_fs.assert_called_once()
             mock_tk.assert_called_once()
             mock_wv.assert_not_called()
 
     def test_main_routes_to_webview_by_default(self) -> None:
-        with patch.object(main_mod, "launch_legacy_tk") as mock_tk, patch.object(
-            main_mod, "launch_webview_app"
-        ) as mock_wv:
+        with patch.object(main_mod.multiprocessing, "freeze_support") as mock_fs, patch.object(
+            main_mod, "launch_legacy_tk"
+        ) as mock_tk, patch.object(main_mod, "launch_webview_app") as mock_wv:
             main_mod.main(["main.py", "--port=8899"])
+            mock_fs.assert_called_once()
             mock_wv.assert_called_once()
             self.assertEqual(mock_wv.call_args.kwargs.get("port"), 8899)
             mock_tk.assert_not_called()
+
+    def test_get_default_config_path_and_resolve_config_path_frozen_vs_source(self) -> None:
+        with patch.object(main_mod.sys, "frozen", False, create=True):
+            self.assertEqual(main_mod.get_default_config_path(), main_mod.DEFAULT_CONFIG_PATH)
+            self.assertEqual(main_mod._resolve_config_path(["main.py"]), main_mod.DEFAULT_CONFIG_PATH)
+
+        fake_exe = str(REPO_ROOT / "dist" / "Prompter" / "Prompter.exe")
+        expected_frozen_cfg = Path(fake_exe).resolve().parent / "config.json"
+        with patch.object(main_mod.sys, "frozen", True, create=True), patch.object(
+            main_mod.sys, "executable", fake_exe
+        ):
+            self.assertEqual(main_mod.get_default_config_path(), expected_frozen_cfg)
+            self.assertEqual(main_mod._resolve_config_path(["Prompter.exe"]), expected_frozen_cfg)
+            self.assertEqual(
+                main_mod._resolve_config_path(["Prompter.exe", "--config", "custom.json"]),
+                Path("custom.json"),
+            )
+            self.assertEqual(
+                main_mod._resolve_config_path(["Prompter.exe", "--config=other.json"]),
+                Path("other.json"),
+            )
 
     def test_launch_webview_app_starts_uvicorn_and_webview(self) -> None:
         fake_server_mod = types.ModuleType("backend.server.app")
