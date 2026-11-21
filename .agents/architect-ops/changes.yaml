@@ -71,3 +71,9 @@ changes:
     branch: architect-ops/remote-whisper-server
     status: active
     summary: "Non-breaking tooling and doc update: add standalone scripts/remote_whisper_server.py with --model-dir/--project-dir/CUDA auto-detection and document RTX 3090 SSH setup in README.md."
+  - id: CHG-O-013
+    task_id: T-049
+    class: medium
+    branch: architect-ops/windows-exe-build
+    status: active
+    summary: "Non-breaking build tooling and doc update: add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and document exe build in README.md."
