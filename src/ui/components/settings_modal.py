@@ -48,7 +48,7 @@ class SettingsData:
     gemini_transcriber_model: str = "gemini-3.5-flash-lite"
     audio_device: str = "default"
     language: str = "uk"
-    auto_respond: bool = True
+    auto_respond: bool = False
     response_interval: int = 1
     system_prompt: str = ""
     include_transcript_context: bool = True
@@ -75,7 +75,7 @@ class SettingsData:
         )
         audio_device = str(raw.get("audio_device", "default")) or "default"
         language = str(raw.get("language", "uk")) or "uk"
-        auto_respond = bool(raw.get("auto_respond", True))
+        auto_respond = bool(raw.get("auto_respond", False))
 
         try:
             interval = int(round(float(raw.get("response_interval", 1))))
