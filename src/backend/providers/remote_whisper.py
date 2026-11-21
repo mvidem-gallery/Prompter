@@ -91,7 +91,7 @@ class RemoteWhisperTranscriber:
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:8765",
+        base_url: str = "http://127.0.0.1:8766",
         model: str = "large-v3-turbo",
         api_key: str = "",
         language: str = DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -102,13 +102,13 @@ class RemoteWhisperTranscriber:
         ssh_enabled: bool = False,
         ssh_host: str = "",
         ssh_port: int = 22,
-        ssh_local_port: int = 8765,
-        ssh_remote_port: int = 8765,
+        ssh_local_port: int = 8766,
+        ssh_remote_port: int = 8766,
         log_manager: LogManager | None = None,
         client: Any = None,
         popen_factory: Callable[..., Any] | None = None,
     ) -> None:
-        self.base_url = (base_url or "http://127.0.0.1:8765").strip().rstrip("/")
+        self.base_url = (base_url or "http://127.0.0.1:8766").strip().rstrip("/")
         self.model = (model or "large-v3-turbo").strip()
         self.api_key = (api_key or "").strip()
         self.language = language

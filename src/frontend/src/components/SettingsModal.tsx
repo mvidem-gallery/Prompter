@@ -41,14 +41,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setRemoteTestResult(null);
     try {
       const result = await apiClient.testRemoteTranscriber({
-        remote_whisper_url: draft.remote_whisper_url ?? "http://127.0.0.1:8765",
+        remote_whisper_url: draft.remote_whisper_url ?? "http://127.0.0.1:8766",
         remote_whisper_model: draft.remote_whisper_model ?? "large-v3-turbo",
         remote_whisper_api_key: draft.remote_whisper_api_key ?? "",
         remote_ssh_enabled: Boolean(draft.remote_ssh_enabled),
         remote_ssh_host: draft.remote_ssh_host ?? "",
         remote_ssh_port: draft.remote_ssh_port ?? 22,
-        remote_ssh_local_port: draft.remote_ssh_local_port ?? 8765,
-        remote_ssh_remote_port: draft.remote_ssh_remote_port ?? 8765,
+        remote_ssh_local_port: draft.remote_ssh_local_port ?? 8766,
+        remote_ssh_remote_port: draft.remote_ssh_remote_port ?? 8766,
       });
       setRemoteTestResult(result);
     } catch (err) {
@@ -265,11 +265,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="text-xs font-medium text-gemini-muted">Server URL</span>
                   <input
                     type="text"
-                    value={draft.remote_whisper_url ?? "http://127.0.0.1:8765"}
+                    value={draft.remote_whisper_url ?? "http://127.0.0.1:8766"}
                     onChange={(e) =>
                       setDraft((p) => ({ ...p, remote_whisper_url: e.target.value }))
                     }
-                    placeholder="http://127.0.0.1:8765"
+                    placeholder="http://127.0.0.1:8766"
                     className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
                   />
                 </label>
@@ -386,11 +386,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="number"
                         min={1}
                         max={65535}
-                        value={draft.remote_ssh_local_port ?? 8765}
+                        value={draft.remote_ssh_local_port ?? 8766}
                         onChange={(e) =>
                           setDraft((p) => ({
                             ...p,
-                            remote_ssh_local_port: Math.max(1, Number(e.target.value) || 8765),
+                            remote_ssh_local_port: Math.max(1, Number(e.target.value) || 8766),
                           }))
                         }
                         className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
@@ -403,11 +403,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="number"
                         min={1}
                         max={65535}
-                        value={draft.remote_ssh_remote_port ?? 8765}
+                        value={draft.remote_ssh_remote_port ?? 8766}
                         onChange={(e) =>
                           setDraft((p) => ({
                             ...p,
-                            remote_ssh_remote_port: Math.max(1, Number(e.target.value) || 8765),
+                            remote_ssh_remote_port: Math.max(1, Number(e.target.value) || 8766),
                           }))
                         }
                         className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
