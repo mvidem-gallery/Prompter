@@ -65,3 +65,9 @@ changes:
     branch: architect-ops/chat-file-context-e2e
     status: active
     summary: "Non-breaking E2E test update: add E2E test for chat file context upload, toggle, delete, WS updates, and state payload; verify full test suite passes."
+  - id: CHG-O-012
+    task_id: T-038
+    class: medium
+    branch: architect-ops/remote-whisper-server
+    status: active
+    summary: "Non-breaking tooling and doc update: add standalone scripts/remote_whisper_server.py with --model-dir/--project-dir/CUDA auto-detection and document RTX 3090 SSH setup in README.md."

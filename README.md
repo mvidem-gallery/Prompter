@@ -70,6 +70,7 @@ prompter/
 │   ├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
 │   └── custom_speech_recognition/   # Speech recognition audio helpers
 ├── scripts/
+│   ├── remote_whisper_server.py     # Standalone GPU STT server for remote RTX 3090 host
 │   └── run_tests.py                 # Unified syntax check, frontend build & unittest runner
 ├── tests/
 │   ├── backend/                     # Backend & FastAPI server unit tests
@@ -162,6 +163,60 @@ python main.py --legacy-tk
 ```
 
 For frontend UI development with hot-module reload, run `npm run dev` inside `src/frontend/` alongside the FastAPI backend.
+
+---
+
+## 🖥️ Remote RTX 3090 STT Setup (SSH Tunnel)
+
+Prompter can offload speech-to-text transcription to a remote GPU machine (such as an **RTX 3090** PC) over an encrypted SSH tunnel using `scripts/remote_whisper_server.py`.
+
+### 1. Remote GPU Host Setup
+
+Copy `scripts/remote_whisper_server.py` to your RTX 3090 machine and install the server dependencies in a Python 3.10+ environment with CUDA support:
+
+```bash
+pip install fastapi uvicorn python-multipart faster-whisper
+```
+
+Start the server bound to `127.0.0.1` (recommended when tunneling over SSH). Use `--project-dir` or `--model-dir` to store downloaded Whisper models and HuggingFace cache in a custom directory:
+
+```bash
+# Store models in /data/prompter/models and HF_HOME in /data/prompter/.cache/huggingface
+python remote_whisper_server.py --project-dir /data/prompter --model large-v3-turbo
+
+# Or specify an explicit model directory and optional Bearer token
+python remote_whisper_server.py \
+  --host 127.0.0.1 \
+  --port 8765 \
+  --model large-v3-turbo \
+  --model-dir /data/whisper-models \
+  --api-key "your-secret-token"
+```
+
+Supported environment variable fallbacks:
+- `PROMPTER_REMOTE_DIR` (fallback for `--project-dir`)
+- `PROMPTER_MODEL_DIR` (fallback for `--model-dir`)
+- `PROMPTER_REMOTE_STT_TOKEN` (fallback for `--api-key`)
+
+The server exposes `GET /health` (GPU/model diagnostics) and `POST /transcribe` (multipart audio upload).
+
+### 2. Connecting from Windows (Manual SSH or Auto-SSH Tunnel)
+
+**Option A — Manual SSH port forward:**
+
+```powershell
+ssh -N -L 8765:127.0.0.1:8765 user@your-3090-host
+```
+
+Then in Prompter **Settings → Режим STT**, select **Remote GPU (SSH / RTX 3090)**, set **Server URL** to `http://127.0.0.1:8765`, and click **Перевірити з'єднання**.
+
+**Option B — Built-in Auto-SSH Tunnel:**
+
+In Prompter **Settings → Режим STT → Remote GPU (SSH / RTX 3090)**:
+1. Enable **Auto-SSH Tunnel** (`remote_ssh_enabled`).
+2. Set **SSH Host** (e.g., `user@your-3090-host` or an `~/.ssh/config` host alias with key-based auth), **SSH Port** (`22`), **Local Port** (`8765`), and **Remote Port** (`8765`).
+3. Set **Server URL** to `http://127.0.0.1:8765`, choose your **Remote Whisper Model** (e.g., `large-v3-turbo`), and optionally enter the **API Token** matching `--api-key`.
+4. Click **Перевірити з'єднання** to verify GPU availability, model, and latency.
 
 ---
 
