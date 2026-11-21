@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/chat-file-context` (active)
+- **Prompt Integration Branch:** `prompt/remote-rtx3090-stt` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-035` (`architect-ops`, **ready**): Add E2E test for chat file context API and verify full test suite
+- None
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-035`: Add E2E test for chat file context API and verify full test suite
+- None
 
 ## Review SLA Queue (Backend)
 - None
