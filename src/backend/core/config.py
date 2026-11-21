@@ -186,6 +186,7 @@ class AppConfig:
     remote_ssh_port: int = 22
     remote_ssh_local_port: int = 8766
     remote_ssh_remote_port: int = 8766
+    remote_ssh_start_command: str = ""
     gemini_transcriber_model: str = DEFAULT_GEMINI_TRANSCRIBER_MODEL
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS

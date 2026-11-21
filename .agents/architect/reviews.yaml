@@ -351,3 +351,19 @@ reviews:
     patch_id: a599ad53bb9f7d0a97bed68591c70ceab1398796
     verdict: reviewed-ok
     summary: "Added Clear & Copy Transcript buttons, in-place WS phrase updates, transcript_cleared handling, and energy_threshold slider in SettingsModal; npm run build and 61/61 frontend tests pass."
+
+  - change_id: CHG-015
+    role: backend
+    branch: backend/remote-ssh-autostart
+    commit_sha: 9ea7126b408805ad35702912408e765e001fce23
+    patch_id: 0d577d8cb2254b39ec343a224509328c93f659b0
+    verdict: reviewed-ok
+    summary: "Added remote_ssh_start_command auto-launch + /health readiness polling in RemoteWhisperTranscriber, AppConfig, and /api/transcriber/test-remote; 63/63 backend tests pass."
+
+  - change_id: CHG-F-019
+    role: frontend
+    branch: frontend/remote-ssh-autostart
+    commit_sha: 4805471d79076711c9bc4e7e29f4eaad2ba716bd
+    patch_id: 1386cc9319b148338fb96ffe4ce233273f889121
+    verdict: reviewed-ok
+    summary: "Added remote_ssh_start_command input to SettingsModal Auto-SSH Tunnel section and AppConfig types; npm run build and 61/61 frontend tests pass."

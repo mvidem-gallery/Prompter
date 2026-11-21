@@ -49,6 +49,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         remote_ssh_port: draft.remote_ssh_port ?? 22,
         remote_ssh_local_port: draft.remote_ssh_local_port ?? 8766,
         remote_ssh_remote_port: draft.remote_ssh_remote_port ?? 8766,
+        remote_ssh_start_command: draft.remote_ssh_start_command ?? "",
       });
       setRemoteTestResult(result);
     } catch (err) {
@@ -91,6 +92,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         remote_ssh_port: draft.remote_ssh_port,
         remote_ssh_local_port: draft.remote_ssh_local_port,
         remote_ssh_remote_port: draft.remote_ssh_remote_port,
+        remote_ssh_start_command: draft.remote_ssh_start_command ?? "",
         gemini_transcriber_model: draft.gemini_transcriber_model,
         active_responder_model: draft.active_responder_model,
         gemini_responder_models: draft.gemini_responder_models,
@@ -411,6 +413,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             remote_ssh_remote_port: Math.max(1, Number(e.target.value) || 8766),
                           }))
                         }
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                      />
+                    </label>
+
+                    <label className="space-y-1 sm:col-span-4">
+                      <span className="text-xs font-medium text-gemini-muted">
+                        Remote Start Command (необов&apos;язково)
+                      </span>
+                      <input
+                        type="text"
+                        value={draft.remote_ssh_start_command ?? ""}
+                        onChange={(e) =>
+                          setDraft((p) => ({ ...p, remote_ssh_start_command: e.target.value }))
+                        }
+                        placeholder="C:\path\to\code\python\tools\PrompterRemoteSTT\start_server.bat"
                         className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
                       />
                     </label>

@@ -48,6 +48,7 @@ def create_transcriber(
             ssh_port=cfg.remote_ssh_port,
             ssh_local_port=cfg.remote_ssh_local_port,
             ssh_remote_port=cfg.remote_ssh_remote_port,
+            ssh_start_command=cfg.remote_ssh_start_command,
             log_manager=log_manager,
         )
     raise ValueError(f"Невідомий режим транскрибації: {mode}")
