@@ -187,7 +187,7 @@ python remote_whisper_server.py --project-dir /data/prompter --model large-v3-tu
 # Or specify an explicit model directory and optional Bearer token
 python remote_whisper_server.py \
   --host 127.0.0.1 \
-  --port 8765 \
+  --port 8766 \
   --model large-v3-turbo \
   --model-dir /data/whisper-models \
   --api-key "your-secret-token"
@@ -205,17 +205,17 @@ The server exposes `GET /health` (GPU/model diagnostics) and `POST /transcribe` 
 **Option A — Manual SSH port forward:**
 
 ```powershell
-ssh -N -L 8765:127.0.0.1:8765 user@your-3090-host
+ssh -N -L 8766:127.0.0.1:8766 user@your-3090-host
 ```
 
-Then in Prompter **Settings → Режим STT**, select **Remote GPU (SSH / RTX 3090)**, set **Server URL** to `http://127.0.0.1:8765`, and click **Перевірити з'єднання**.
+Then in Prompter **Settings → Режим STT**, select **Remote GPU (SSH / RTX 3090)**, set **Server URL** to `http://127.0.0.1:8766`, and click **Перевірити з'єднання**.
 
 **Option B — Built-in Auto-SSH Tunnel:**
 
 In Prompter **Settings → Режим STT → Remote GPU (SSH / RTX 3090)**:
 1. Enable **Auto-SSH Tunnel** (`remote_ssh_enabled`).
-2. Set **SSH Host** (e.g., `user@your-3090-host` or an `~/.ssh/config` host alias with key-based auth), **SSH Port** (`22`), **Local Port** (`8765`), and **Remote Port** (`8765`).
-3. Set **Server URL** to `http://127.0.0.1:8765`, choose your **Remote Whisper Model** (e.g., `large-v3-turbo`), and optionally enter the **API Token** matching `--api-key`.
+2. Set **SSH Host** (e.g., `user@your-3090-host` or an `~/.ssh/config` host alias with key-based auth), **SSH Port** (`22`), **Local Port** (`8766`), and **Remote Port** (`8766`).
+3. Set **Server URL** to `http://127.0.0.1:8766`, choose your **Remote Whisper Model** (e.g., `large-v3-turbo`), and optionally enter the **API Token** matching `--api-key`.
 4. Click **Перевірити з'єднання** to verify GPU availability, model, and latency.
 
 ---

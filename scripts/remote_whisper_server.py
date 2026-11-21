@@ -1,7 +1,7 @@
 """Standalone FastAPI + faster-whisper STT server for a remote GPU host (e.g. RTX 3090).
 
-Run on the GPU machine and forward port 8765 over SSH to the local Windows laptop:
-    ssh -N -L 8765:127.0.0.1:8765 user@gpu-host
+Run on the GPU machine and forward port 8766 over SSH to the local Windows laptop:
+    ssh -N -L 8766:127.0.0.1:8766 user@gpu-host
 
 Dependencies on the remote GPU machine:
     pip install fastapi uvicorn python-multipart faster-whisper
@@ -25,7 +25,7 @@ import uvicorn
 
 
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8765
+DEFAULT_PORT = 8766
 DEFAULT_MODEL = "large-v3-turbo"
 
 

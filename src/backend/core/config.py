@@ -170,14 +170,14 @@ class AppConfig:
     transcription_language: str = DEFAULT_TRANSCRIPTION_LANGUAGE
     whisper_model_size: str = "small"
     whisper_initial_prompt: str = DEFAULT_WHISPER_INITIAL_PROMPT
-    remote_whisper_url: str = "http://127.0.0.1:8765"
+    remote_whisper_url: str = "http://127.0.0.1:8766"
     remote_whisper_model: str = "large-v3-turbo"
     remote_whisper_api_key: str = ""
     remote_ssh_enabled: bool = False
     remote_ssh_host: str = ""
     remote_ssh_port: int = 22
-    remote_ssh_local_port: int = 8765
-    remote_ssh_remote_port: int = 8765
+    remote_ssh_local_port: int = 8766
+    remote_ssh_remote_port: int = 8766
     gemini_transcriber_model: str = DEFAULT_GEMINI_TRANSCRIBER_MODEL
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS
