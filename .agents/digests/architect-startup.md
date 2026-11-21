@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/transcript-buffer-live-toggle` (active)
+- **Prompt Integration Branch:** `prompt/transcript-unified-selection-menu` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,13 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-039` (`backend`, **ready**): Change AppConfig.auto_respond default to False for manual-send-first transcript workflow
-- `T-040` (`frontend`, **ready**): Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-039`: Change AppConfig.auto_respond default to False for manual-send-first transcript workflow
-- `frontend` -> `T-040`: Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
 - None
