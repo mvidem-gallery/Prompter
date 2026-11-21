@@ -265,8 +265,12 @@ def create_app(
         transcribe_kwargs: dict[str, Any] = {
             "beam_size": max(1, beam_size),
             "vad_filter": vad_filter,
+            "vad_parameters": {"min_silence_duration_ms": 500, "threshold": 0.5},
             "condition_on_previous_text": False,
             "without_timestamps": True,
+            "no_speech_threshold": 0.5,
+            "log_prob_threshold": -1.0,
+            "compression_ratio_threshold": 2.2,
         }
         if language and language.strip():
             transcribe_kwargs["language"] = language.strip()
@@ -276,7 +280,18 @@ def create_app(
         with infer_lock:
             active_model, active_model_name = _ensure_model(requested_model)
             segments, _ = active_model.transcribe(audio_input, **transcribe_kwargs)
-            parts = [seg.text.strip() for seg in segments if getattr(seg, "text", "").strip()]
+            parts: list[str] = []
+            for seg in segments:
+                text_part = getattr(seg, "text", "").strip()
+                if not text_part:
+                    continue
+                no_speech_prob = getattr(seg, "no_speech_prob", 0.0)
+                avg_logprob = getattr(seg, "avg_logprob", 0.0)
+                if no_speech_prob is not None and no_speech_prob > 0.55:
+                    continue
+                if avg_logprob is not None and avg_logprob < -1.0:
+                    continue
+                parts.append(text_part)
         elapsed = time.perf_counter() - t0
         return " ".join(parts).strip(), round(elapsed, 4), active_model_name
 
