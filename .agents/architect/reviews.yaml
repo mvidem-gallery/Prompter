@@ -279,3 +279,19 @@ reviews:
     patch_id: 5bb35a2089a2fa61f697ecd967c0d49ab299b38f
     verdict: reviewed-ok
     summary: "Added E2E test test_chat_file_context_api_and_state; all 5 run_tests.py suites (72 syntax, 47 backend, frontend-build, 58 frontend, 12 e2e) and 15 .agents/tests/e2e tests pass."
+
+  - change_id: CHG-011
+    role: backend
+    branch: backend/remote-whisper-stt
+    commit_sha: 7e1aa43ed4ce06ec252c999ffe8511996bc0294f
+    patch_id: d9b2284be14afe11aea4b88cf173625611cb6d7c
+    verdict: reviewed-ok
+    summary: "Added RemoteWhisperTranscriber with optional managed SSH tunnel, mode='remote' in create_transcriber(), AppConfig/ConfigUpdateRequest/_AUDIO_PIPELINE_RESTART_FIELDS remote fields, and POST /api/transcriber/test-remote; 52/52 backend tests pass."
+
+  - change_id: CHG-F-015
+    role: frontend
+    branch: frontend/remote-whisper-stt
+    commit_sha: 80aaa87fe5a7e7fa4aae17579b5a95529c8ae733
+    patch_id: e2b8bdfdfd4a801aef9000660cb6f1eacf58718b
+    verdict: reviewed-ok
+    summary: "Added Remote GPU (SSH / RTX 3090) STT mode, AppConfig remote_whisper/remote_ssh fields, RemoteWhisperTestResult, apiClient.testRemoteTranscriber(), and SettingsModal remote GPU & Auto-SSH UI; npm run build and 59/59 frontend tests pass."

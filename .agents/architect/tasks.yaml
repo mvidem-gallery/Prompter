@@ -442,7 +442,7 @@ tasks:
 
   - id: T-036
     owner: backend
-    status: ready
+    status: done
     title: "Add RemoteWhisperTranscriber provider, SSH tunnel manager, AppConfig fields, and /api/transcriber/test-remote"
     branch: backend/remote-whisper-stt
     depends_on: []
@@ -465,7 +465,7 @@ tasks:
 
   - id: T-037
     owner: frontend
-    status: ready
+    status: done
     title: "Add Remote GPU (SSH / RTX 3090) STT mode, settings fields, and connection test UI in SettingsModal"
     branch: frontend/remote-whisper-stt
     depends_on: []
@@ -482,7 +482,7 @@ tasks:
 
   - id: T-038
     owner: architect-ops
-    status: ready
+    status: done
     title: "Create scripts/remote_whisper_server.py (with --model-dir) and document RTX 3090 setup in README.md"
     branch: architect-ops/remote-whisper-server
     depends_on: []
