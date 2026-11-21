@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-043` (`backend`, **ready**): Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1
+- `T-044` (`frontend`, **ready**): Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-043`: Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1
+- `frontend` -> `T-044`: Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
