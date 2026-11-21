@@ -649,7 +649,7 @@ tasks:
 
   - id: T-047
     owner: backend
-    status: ready
+    status: done
     title: "Support frozen PyInstaller paths for frontend/dist and keys.py/config base dir"
     branch: backend/windows-exe-paths
     depends_on: []
@@ -666,7 +666,7 @@ tasks:
 
   - id: T-048
     owner: frontend
-    status: ready
+    status: done
     title: "Update main.py for frozen PyInstaller execution (freeze_support and exe-relative config.json)"
     branch: frontend/windows-exe-main
     depends_on: []
