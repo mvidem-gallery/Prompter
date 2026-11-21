@@ -303,6 +303,22 @@ class TestAppConfig(unittest.TestCase):
                 },
             )
 
+    def test_auto_respond_defaults_false_and_preserves_explicit_true(self) -> None:
+        default_cfg = AppConfig()
+        self.assertFalse(default_cfg.auto_respond)
+
+        from_empty = AppConfig.from_dict({})
+        self.assertFalse(from_empty.auto_respond)
+
+        from_true = AppConfig.from_dict({"auto_respond": True})
+        self.assertTrue(from_true.auto_respond)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "auto_respond_config.json"
+            AppConfig(auto_respond=True).save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertTrue(loaded.auto_respond)
+
 
 class TestChatEvents(unittest.TestCase):
     def test_chat_event_helpers_publish_and_handle_none_bus(self) -> None:
