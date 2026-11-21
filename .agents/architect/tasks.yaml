@@ -646,3 +646,52 @@ tasks:
       - "Add remote_ssh_start_command?: string to AppConfig in src/frontend/src/types/api.ts."
       - "In src/frontend/src/components/SettingsModal.tsx (inside the Auto-SSH Tunnel section when remote_ssh_enabled is true), add a 'Remote Start Command (необов'язково)' text input bound to draft.remote_ssh_start_command (placeholder 'C:\\path\\to\\code\\python\\tools\\PrompterRemoteSTT\\start_server.bat'), include it in handleTestRemote() and handleSubmit()."
       - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-047
+    owner: backend
+    status: ready
+    title: "Support frozen PyInstaller paths for frontend/dist and keys.py/config base dir"
+    branch: backend/windows-exe-paths
+    depends_on: []
+    targets:
+      - "src/backend/server/app.py"
+      - "src/backend/core/config.py"
+      - "tests/backend/test_core.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "In src/backend/server/app.py, add resolve_frontend_dist_dir() -> Path and use it for _DEFAULT_FRONTEND_DIST / create_app(): when getattr(sys, 'frozen', False), check Path(sys._MEIPASS) / 'frontend' / 'dist' (if _MEIPASS exists) or Path(sys.executable).resolve().parent / 'frontend' / 'dist'; otherwise keep Path(__file__).resolve().parents[2] / 'frontend' / 'dist'."
+      - "In src/backend/core/config.py, add get_runtime_base_dir() -> Path returning Path(sys.executable).resolve().parent when frozen else Path.cwd(), and update load_api_key() so default search_dirs includes Path(sys.executable).resolve().parent when frozen (before Path.cwd()) so keys.py next to Prompter.exe is always discovered."
+      - "Add unit tests in tests/backend/test_core.py and tests/backend/test_server.py verifying frozen vs non-frozen path resolution (mocking sys.frozen, sys._MEIPASS, sys.executable); verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-048
+    owner: frontend
+    status: ready
+    title: "Update main.py for frozen PyInstaller execution (freeze_support and exe-relative config.json)"
+    branch: frontend/windows-exe-main
+    depends_on: []
+    targets:
+      - "main.py"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "In main.py, call multiprocessing.freeze_support() at the start of main() to prevent recursive subprocess spawning in frozen Windows builds."
+      - "Add get_default_config_path() -> Path in main.py returning Path(sys.executable).resolve().parent / 'config.json' when getattr(sys, 'frozen', False) else DEFAULT_CONFIG_PATH, and use it in _resolve_config_path(argv) when no --config flag is supplied."
+      - "Keep the pywebview window title as 'Prompter — AI Interview & Chat Assistant' and ensure _SRC_DIR insertion works cleanly both from source and when frozen."
+      - "Add unit tests in tests/frontend/test_react_and_main.py covering get_default_config_path() / _resolve_config_path() under frozen vs non-frozen sys; verify python -m unittest discover -s tests/frontend passes."
+      - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-049
+    owner: architect-ops
+    status: ready
+    title: "Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md"
+    branch: architect-ops/windows-exe-build
+    depends_on: [T-047, T-048]
+    targets:
+      - "scripts/build_exe.py"
+      - "README.md"
+    acceptance:
+      - "Install pyinstaller in the active Python environment (.venv) as approved by the human."
+      - "Create scripts/build_exe.py that: (1) builds src/frontend (npm --prefix src/frontend run build) unless --skip-frontend-build is passed; (2) runs PyInstaller (--noconfirm, --clean, --windowed, --onedir by default with optional --onefile, --name Prompter, --paths src, --add-data src/frontend/dist;frontend/dist, and required hidden-imports for uvicorn/fastapi/webview/backend/providers); (3) supports --shortcut to create a Windows Desktop .lnk shortcut pointing to dist/Prompter/Prompter.exe; and (4) writes build/workpath/specpath to a temp directory or cleans build/ and *.spec so git status stays clean."
+      - "Update README.md with instructions for building Prompter.exe via python scripts/build_exe.py (and --shortcut)."
+      - "Run python scripts/build_exe.py to verify dist/Prompter/Prompter.exe builds cleanly without errors, then clean temporary build artifacts (keep git status clean — do NOT commit dist/ or build/ or *.spec)."
+      - "Register as Medium in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
