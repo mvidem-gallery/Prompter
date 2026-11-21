@@ -43,6 +43,14 @@ class ConfigUpdateRequest(BaseModel):
     transcription_language: str | None = None
     whisper_model_size: str | None = None
     whisper_initial_prompt: str | None = None
+    remote_whisper_url: str | None = None
+    remote_whisper_model: str | None = None
+    remote_whisper_api_key: str | None = None
+    remote_ssh_enabled: bool | None = None
+    remote_ssh_host: str | None = None
+    remote_ssh_port: int | None = None
+    remote_ssh_local_port: int | None = None
+    remote_ssh_remote_port: int | None = None
     gemini_transcriber_model: str | None = None
     gemini_transcriber_prompt: str | None = None
     gemini_responder_models: list[str] | None = None
@@ -75,6 +83,30 @@ class ConfigUpdateResponse(BaseModel):
 
     ok: bool = True
     config: dict[str, Any]
+
+
+class RemoteWhisperTestRequest(BaseModel):
+    """Optional override payload for POST /api/transcriber/test-remote."""
+
+    remote_whisper_url: str | None = None
+    remote_whisper_api_key: str | None = None
+    remote_ssh_enabled: bool | None = None
+    remote_ssh_host: str | None = None
+    remote_ssh_port: int | None = None
+    remote_ssh_local_port: int | None = None
+    remote_ssh_remote_port: int | None = None
+
+
+class RemoteWhisperTestResponse(BaseModel):
+    """Diagnostics returned by POST /api/transcriber/test-remote."""
+
+    ok: bool
+    latency_ms: float | None = None
+    model: str | None = None
+    device: str | None = None
+    gpu_name: str | None = None
+    model_dir: str | None = None
+    error: str | None = None
 
 
 class ContextFileMeta(BaseModel):

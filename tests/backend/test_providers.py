@@ -15,12 +15,14 @@ _SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
+from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_RESPONSE
 from backend.core.logging import LogManager
 from backend.providers import (
     GeminiResponder,
     GeminiTranscriber,
     OpenAIWhisperTranscriber,
+    RemoteWhisperTranscriber,
     ResponderProvider,
     TranscriberProvider,
     WhisperLocalTranscriber,
@@ -309,6 +311,121 @@ class TestGeminiProviders(unittest.TestCase):
         self.assertEqual(responder.models, ("m2", "m1", "m3"))
         self.assertEqual(responder.set_active_model(None), "m1")
         self.assertEqual(responder.models, ("m1", "m2", "m3"))
+
+
+class TestRemoteWhisperTranscriber(unittest.TestCase):
+    def test_transcribe_success_auth_and_error(self) -> None:
+        mock_client = MagicMock()
+        mock_response = MagicMock()
+        mock_response.json.return_value = {"text": "  Привіт з RTX 3090  "}
+        mock_client.post.return_value = mock_response
+
+        provider = RemoteWhisperTranscriber(
+            base_url="http://127.0.0.1:8765/",
+            model="large-v3-turbo",
+            api_key="secret-token",
+            language="uk",
+            initial_prompt="prompt",
+            log_manager=LogManager(emit_to_stdlib=False),
+            client=mock_client,
+        )
+        self.assertIsInstance(provider, TranscriberProvider)
+        self.assertEqual(provider.base_url, "http://127.0.0.1:8765")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "sample.wav"
+            _write_test_wav(wav_path)
+            text = provider.get_transcription(str(wav_path))
+            self.assertEqual(text, "Привіт з RTX 3090")
+
+            call_kwargs = mock_client.post.call_args.kwargs
+            self.assertEqual(call_kwargs["headers"], {"Authorization": "Bearer secret-token"})
+            self.assertEqual(call_kwargs["data"]["language"], "uk")
+            self.assertEqual(call_kwargs["data"]["initial_prompt"], "prompt")
+            self.assertIn("file", call_kwargs["files"])
+
+            self.assertEqual(provider.get_transcription(str(Path(tmp) / "missing.wav")), "")
+
+            mock_client.post.side_effect = RuntimeError("timeout")
+            self.assertEqual(provider.get_transcription(str(wav_path)), "")
+
+    def test_ssh_tunnel_lifecycle_and_errors(self) -> None:
+        mock_client = MagicMock()
+        fake_proc = MagicMock()
+        fake_proc.poll.return_value = None
+        popen_factory = MagicMock(return_value=fake_proc)
+
+        provider = RemoteWhisperTranscriber(
+            ssh_enabled=True,
+            ssh_host="user@rtx3090",
+            ssh_port=2222,
+            ssh_local_port=8765,
+            ssh_remote_port=8765,
+            log_manager=LogManager(emit_to_stdlib=False),
+            client=mock_client,
+            popen_factory=popen_factory,
+        )
+
+        cmd = popen_factory.call_args.args[0]
+        self.assertEqual(
+            cmd,
+            [
+                "ssh",
+                "-N",
+                "-L",
+                "8765:127.0.0.1:8765",
+                "user@rtx3090",
+                "-p",
+                "2222",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                "-o",
+                "ServerAliveInterval=15",
+            ],
+        )
+
+        provider.close()
+        fake_proc.terminate.assert_called_once()
+        fake_proc.wait.assert_called_once()
+        # Idempotent close
+        provider.close()
+        fake_proc.terminate.assert_called_once()
+
+        with self.assertRaises(ValueError):
+            RemoteWhisperTranscriber(
+                ssh_enabled=True,
+                ssh_host="",
+                client=mock_client,
+                popen_factory=popen_factory,
+            )
+
+        failed_proc = MagicMock()
+        failed_proc.poll.return_value = 255
+        failed_proc.returncode = 255
+        failed_proc.stderr.read.return_value = b"Permission denied"
+        with self.assertRaises(RuntimeError):
+            RemoteWhisperTranscriber(
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                client=mock_client,
+                popen_factory=MagicMock(return_value=failed_proc),
+            )
+
+    def test_create_transcriber_remote_mode(self) -> None:
+        cfg = AppConfig(
+            transcription_mode="remote",
+            remote_whisper_url="http://127.0.0.1:9001",
+            remote_whisper_model="large-v3",
+        )
+        with unittest.mock.patch("backend.providers.remote_whisper.httpx.Client") as mock_http_cls:
+            provider = create_transcriber(
+                mode="remote",
+                config=cfg,
+                log_manager=LogManager(emit_to_stdlib=False),
+            )
+            self.assertIsInstance(provider, RemoteWhisperTranscriber)
+            mock_http_cls.assert_called_once()
+            provider.close()
 
 
 if __name__ == "__main__":
