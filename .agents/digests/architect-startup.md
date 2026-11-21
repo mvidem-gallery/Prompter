@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/remote-ssh-autostart` (active)
+- **Prompt Integration Branch:** `prompt/windows-exe-launcher` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,13 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-045` (`backend`, **ready**): Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
-- `T-046` (`frontend`, **ready**): Add remote_ssh_start_command input to SettingsModal and AppConfig types
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-045`: Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
-- `frontend` -> `T-046`: Add remote_ssh_start_command input to SettingsModal and AppConfig types
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
 - None
