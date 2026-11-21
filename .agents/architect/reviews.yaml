@@ -327,3 +327,11 @@ reviews:
     patch_id: 964f19fbc706c91d85fbb3848169d6dab3e8eda3
     verdict: reviewed-ok
     summary: "Rendered unified continuous transcript message in non-live mode, 2-option Select / Send selected cursor menu, and ChatComposer text insertion; npm run build and 60/60 frontend tests pass."
+
+  - change_id: CHG-013
+    role: backend
+    branch: backend/transcript-50pct-overlap
+    commit_sha: 654cc058ed7142e70bccec6df5af43e50919ca28
+    patch_id: e6197c749344100fe231fd13df1ce4f7dcd537d6
+    verdict: reviewed-ok
+    summary: "Added phrase_overlap_ratio=0.5 sliding-window audio overlap and stitch_overlapping_text word-level deduplication in AudioTranscriber; 56/56 backend tests pass."

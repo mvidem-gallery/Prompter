@@ -550,7 +550,7 @@ tasks:
 
   - id: T-042
     owner: backend
-    status: ready
+    status: done
     title: "Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber"
     branch: backend/transcript-50pct-overlap
     depends_on: []
