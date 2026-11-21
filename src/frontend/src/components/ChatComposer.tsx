@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   Code2,
@@ -19,6 +19,7 @@ interface ChatComposerProps {
   onSend: (text: string) => void;
   onCancel: () => void;
   inputRef?: React.RefObject<HTMLTextAreaElement>;
+  pendingInsert?: { id: number; text: string } | null;
   contextFiles?: ContextFileMeta[];
   uploadingFiles?: boolean;
   onUploadFiles?: (files: File[]) => void;
@@ -75,6 +76,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   onSend,
   onCancel,
   inputRef,
+  pendingInsert,
   contextFiles = [],
   uploadingFiles = false,
   onUploadFiles,
@@ -86,6 +88,19 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepthRef = useRef(0);
+
+  useEffect(() => {
+    if (!pendingInsert?.text) return;
+    const addition = pendingInsert.text.trim();
+    if (!addition) return;
+    setText((prev) => {
+      const trimmedPrev = prev.trimEnd();
+      return trimmedPrev ? `${trimmedPrev}\n${addition}` : addition;
+    });
+    requestAnimationFrame(() => {
+      inputRef?.current?.focus();
+    });
+  }, [pendingInsert, inputRef]);
 
   const submit = () => {
     const trimmed = text.trim();
