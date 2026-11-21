@@ -69,3 +69,8 @@ changes:
     branch: backend/pipeline-improvements
     status: active
     summary: "Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase + replace_last), local Whisper anti-hallucination filter, and remote beam_size=1"
+  - id: CHG-015
+    class: medium
+    branch: backend/remote-ssh-autostart
+    status: active
+    summary: "Non-breaking extension of RemoteWhisperTranscriber, AppConfig, and /api/transcriber/test-remote with optional remote_ssh_start_command auto-launch and /health readiness polling"

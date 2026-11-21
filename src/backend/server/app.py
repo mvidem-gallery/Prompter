@@ -90,6 +90,7 @@ _AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
     "remote_ssh_port",
     "remote_ssh_local_port",
     "remote_ssh_remote_port",
+    "remote_ssh_start_command",
     "gemini_transcriber_model",
     "transcription_language",
 )
@@ -918,6 +919,11 @@ class ServerRuntime:
                 if request is not None and request.remote_ssh_remote_port is not None
                 else cfg.remote_ssh_remote_port
             )
+            ssh_start_command = (
+                request.remote_ssh_start_command
+                if request is not None and request.remote_ssh_start_command is not None
+                else cfg.remote_ssh_start_command
+            )
             active_model = getattr(self.transcriber, "audio_model", None) if self.recording else None
 
         if isinstance(active_model, RemoteWhisperTranscriber) and active_model.base_url == (url or "").strip().rstrip("/"):
@@ -935,6 +941,7 @@ class ServerRuntime:
                     ssh_port=ssh_port,
                     ssh_local_port=ssh_local_port,
                     ssh_remote_port=ssh_remote_port,
+                    ssh_start_command=ssh_start_command,
                     log_manager=self.log_manager,
                 )
                 return RemoteWhisperTestResponse(**temp_provider.probe_health())
