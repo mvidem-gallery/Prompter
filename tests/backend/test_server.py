@@ -493,6 +493,7 @@ class TestServerBridge(unittest.TestCase):
                         "remote_ssh_port": 2222,
                         "remote_ssh_local_port": 8899,
                         "remote_ssh_remote_port": 8765,
+                        "remote_ssh_start_command": "cd ~/Prompter && python scripts/remote_whisper_server.py",
                     },
                 )
                 self.assertEqual(update_res.status_code, 200)
@@ -500,6 +501,10 @@ class TestServerBridge(unittest.TestCase):
                 self.assertEqual(cfg_data["transcription_mode"], "remote")
                 self.assertEqual(cfg_data["remote_whisper_url"], "http://127.0.0.1:8899")
                 self.assertEqual(cfg_data["remote_ssh_port"], 2222)
+                self.assertEqual(
+                    cfg_data["remote_ssh_start_command"],
+                    "cd ~/Prompter && python scripts/remote_whisper_server.py",
+                )
 
                 fake_http = MagicMock()
                 fake_resp = MagicMock()
@@ -533,6 +538,29 @@ class TestServerBridge(unittest.TestCase):
                 body_err = probe_err.json()
                 self.assertFalse(body_err["ok"])
                 self.assertIn("connection refused", body_err["error"])
+
+                fake_proc = MagicMock()
+                fake_proc.poll.return_value = None
+                fake_http.get.side_effect = None
+                fake_http.get.return_value = fake_resp
+                with (
+                    patch("backend.providers.remote_whisper.subprocess.Popen", return_value=fake_proc) as mock_popen,
+                    patch("backend.providers.remote_whisper.httpx.Client", return_value=fake_http),
+                ):
+                    probe_ssh = client.post(
+                        "/api/transcriber/test-remote",
+                        json={
+                            "remote_ssh_enabled": True,
+                            "remote_ssh_host": "user@gpu",
+                            "remote_ssh_start_command": "python start_remote.py",
+                        },
+                    )
+                self.assertEqual(probe_ssh.status_code, 200)
+                self.assertTrue(probe_ssh.json()["ok"])
+                ssh_cmd = mock_popen.call_args.args[0]
+                self.assertNotIn("-N", ssh_cmd)
+                self.assertIn("python start_remote.py", ssh_cmd)
+                fake_proc.terminate.assert_called_once()
 
     def test_previous_transcriber_model_closed_on_stop(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

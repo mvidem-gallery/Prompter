@@ -454,6 +454,123 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
             mock_http_cls.assert_called_once()
             provider.close()
 
+    def test_ssh_start_command_argv_and_health_polling(self) -> None:
+        mock_client = MagicMock()
+        health_ok_resp = MagicMock()
+        health_ok_resp.json.return_value = {
+            "status": "ok",
+            "model": "large-v3-turbo",
+            "device": "cuda",
+        }
+        mock_client.get.side_effect = [
+            RuntimeError("connection refused"),
+            RuntimeError("connection refused"),
+            health_ok_resp,
+        ]
+
+        fake_proc = MagicMock()
+        fake_proc.poll.return_value = None
+        popen_factory = MagicMock(return_value=fake_proc)
+
+        start_cmd = "cd ~/Prompter && python scripts/remote_whisper_server.py --port 8766"
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            provider = RemoteWhisperTranscriber(
+                base_url="http://127.0.0.1:8766",
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_port=2222,
+                ssh_local_port=8766,
+                ssh_remote_port=8766,
+                ssh_start_command=start_cmd,
+                ssh_ready_timeout=5.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=popen_factory,
+            )
+
+        cmd = popen_factory.call_args.args[0]
+        self.assertNotIn("-N", cmd)
+        self.assertEqual(
+            cmd,
+            [
+                "ssh",
+                "-L",
+                "8766:127.0.0.1:8766",
+                "-p",
+                "2222",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                "-o",
+                "ServerAliveInterval=15",
+                "user@rtx3090",
+                start_cmd,
+            ],
+        )
+        self.assertEqual(mock_client.get.call_count, 3)
+        provider.close()
+        fake_proc.terminate.assert_called_once()
+
+    def test_ssh_start_command_fails_fast_and_cleans_up(self) -> None:
+        mock_client = MagicMock()
+        mock_client.get.side_effect = RuntimeError("connection refused")
+
+        exited_proc = MagicMock()
+        # First poll in _start_ssh_tunnel -> None; second poll in _wait_for_remote_ready -> 127
+        exited_proc.poll.side_effect = [None, 127, 127]
+        exited_proc.stderr.read.return_value = b"python: command not found"
+
+        with self.assertRaises(RuntimeError) as ctx:
+            RemoteWhisperTranscriber(
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_start_command="python missing.py",
+                ssh_ready_timeout=5.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=MagicMock(return_value=exited_proc),
+            )
+        self.assertIn("127", str(ctx.exception))
+        self.assertIn("command not found", str(ctx.exception))
+        mock_client.get.assert_not_called()
+
+        # Timeout case terminates ssh process cleanly
+        hanging_proc = MagicMock()
+        hanging_proc.poll.return_value = None
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            with self.assertRaises(RuntimeError):
+                RemoteWhisperTranscriber(
+                    ssh_enabled=True,
+                    ssh_host="user@rtx3090",
+                    ssh_start_command="sleep 60",
+                    ssh_ready_timeout=0.5,
+                    ssh_poll_interval=0.2,
+                    log_manager=LogManager(emit_to_stdlib=False),
+                    client=mock_client,
+                    popen_factory=MagicMock(return_value=hanging_proc),
+                )
+        hanging_proc.terminate.assert_called_once()
+
+    def test_create_transcriber_passes_ssh_start_command(self) -> None:
+        cfg = AppConfig(
+            transcription_mode="remote",
+            remote_ssh_enabled=True,
+            remote_ssh_host="user@rtx3090",
+            remote_ssh_start_command="python remote.py",
+        )
+        with unittest.mock.patch("backend.providers.RemoteWhisperTranscriber") as mock_cls:
+            create_transcriber(
+                mode="remote",
+                config=cfg,
+                log_manager=LogManager(emit_to_stdlib=False),
+            )
+            mock_cls.assert_called_once()
+            self.assertEqual(
+                mock_cls.call_args.kwargs["ssh_start_command"],
+                "python remote.py",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
