@@ -13,12 +13,14 @@ import argparse
 import asyncio
 from dataclasses import dataclass
 import hmac
+import io
 import os
 from pathlib import Path
 import tempfile
 import threading
 import time
 from typing import Any
+import wave
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile, status
 import uvicorn
@@ -215,8 +217,41 @@ def create_app(
             "model_dir": model_dir,
         }
 
+    def _decode_wav_bytes_to_float32_16k(wav_bytes: bytes) -> Any:
+        import numpy as np
+
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            channels = wf.getnchannels()
+            sample_width = wf.getsampwidth()
+            sample_rate = wf.getframerate()
+            raw_frames = wf.readframes(wf.getnframes())
+
+        if not raw_frames:
+            return np.array([], dtype=np.float32)
+
+        if sample_width == 1:
+            audio = (np.frombuffer(raw_frames, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+        elif sample_width == 2:
+            audio = np.frombuffer(raw_frames, dtype=np.int16).astype(np.float32) / 32768.0
+        elif sample_width == 4:
+            audio = np.frombuffer(raw_frames, dtype=np.int32).astype(np.float32) / 2147483648.0
+        else:
+            raise ValueError(f"Unsupported WAV sample width: {sample_width}")
+
+        if channels > 1:
+            audio = audio.reshape(-1, channels).mean(axis=1)
+
+        target_sr = 16000
+        if sample_rate != target_sr and len(audio) > 1:
+            target_len = max(1, int(round(len(audio) * target_sr / sample_rate)))
+            x_old = np.linspace(0.0, 1.0, num=len(audio), endpoint=False)
+            x_new = np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+            audio = np.interp(x_new, x_old, audio).astype(np.float32)
+
+        return audio.astype(np.float32, copy=False)
+
     def _run_transcription(
-        tmp_path: str,
+        audio_input: Any,
         language: str | None,
         initial_prompt: str | None,
         beam_size: int,
@@ -224,6 +259,9 @@ def create_app(
         requested_model: str | None,
     ) -> tuple[str, float, str]:
         t0 = time.perf_counter()
+        if hasattr(audio_input, "__len__") and not isinstance(audio_input, str) and len(audio_input) == 0:
+            return "", 0.0, state["model_name"]
+
         transcribe_kwargs: dict[str, Any] = {
             "beam_size": max(1, beam_size),
             "vad_filter": vad_filter,
@@ -237,7 +275,7 @@ def create_app(
 
         with infer_lock:
             active_model, active_model_name = _ensure_model(requested_model)
-            segments, _ = active_model.transcribe(tmp_path, **transcribe_kwargs)
+            segments, _ = active_model.transcribe(audio_input, **transcribe_kwargs)
             parts = [seg.text.strip() for seg in segments if getattr(seg, "text", "").strip()]
         elapsed = time.perf_counter() - t0
         return " ".join(parts).strip(), round(elapsed, 4), active_model_name
@@ -255,16 +293,21 @@ def create_app(
         if not payload:
             return {"text": "", "elapsed_seconds": 0.0, "model": state["model_name"]}
 
-        suffix = Path(file.filename or "audio.wav").suffix or ".wav"
+        suffix = Path(file.filename or "audio.wav").suffix.lower() or ".wav"
         tmp_path: str | None = None
         try:
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-                tmp.write(payload)
-                tmp_path = tmp.name
+            audio_input: Any
+            if suffix == ".wav":
+                audio_input = _decode_wav_bytes_to_float32_16k(payload)
+            else:
+                with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                    tmp.write(payload)
+                    tmp_path = tmp.name
+                audio_input = tmp_path
 
             text, elapsed_seconds, used_model = await asyncio.to_thread(
                 _run_transcription,
-                tmp_path,
+                audio_input,
                 language,
                 initial_prompt,
                 beam_size,
