@@ -72,3 +72,8 @@ Project architecture, stack, and precedents.
 
 ## Post-Merge Reminder Rule
 - Because `src/frontend/dist/` is gitignored, whenever a prompt modifies `src/frontend/`, Architect must always remind the human to run `npm --prefix src/frontend run build` on `main` immediately after `git merge --no-ff <prompt_branch>`.
+
+## Transcript Buffer, Cursor Send-Selected & Live Lever (2026-11-21)
+- **Default Behavior (`auto_respond = False`):** `AppConfig.auto_respond` defaults to `False` so incoming speech does not auto-trigger AI replies unless the **Live** lever is enabled.
+- **Renewed Message Buffer & Cursor Selection (`src/frontend/src/components/TranscriptPane.tsx`):** Accumulates incoming transcript text into a single renewed message card with a **Надіслати** (**Send**) button (and **Очистити**), plus a floating **Надіслати виділене** button positioned near the cursor when any transcript text is selected.
+- **Live Lever (`src/frontend/src/components/ActionToolbar.tsx`):** Toggle switch wired to `config.auto_respond` (`Live: Увімк.` / `Live: Вимк.`) for immediate auto-send behavior.
