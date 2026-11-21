@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-045` (`backend`, **ready**): Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
+- `T-046` (`frontend`, **ready**): Add remote_ssh_start_command input to SettingsModal and AppConfig types
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-045`: Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
+- `frontend` -> `T-046`: Add remote_ssh_start_command input to SettingsModal and AppConfig types
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
