@@ -89,3 +89,8 @@ changes:
     branch: frontend/ui-improvements
     status: active
     summary: "Add Clear & Copy Transcript buttons, in-place WS phrase updates (is_new_phrase), transcript_cleared handling, and energy_threshold slider in SettingsModal"
+  - id: CHG-F-019
+    class: medium
+    branch: frontend/remote-ssh-autostart
+    status: active
+    summary: "Non-breaking additive UI field: add optional remote_ssh_start_command to AppConfig types and SettingsModal Auto-SSH Tunnel section"
