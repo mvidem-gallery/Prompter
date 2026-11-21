@@ -7,6 +7,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Radio,
   Square,
   Trash2,
 } from "lucide-react";
@@ -15,9 +16,11 @@ interface ActionToolbarProps {
   scale: number;
   recording: boolean;
   micEnabled: boolean;
+  liveMode: boolean;
   showTranscript: boolean;
   onToggleRecording: () => void;
   onToggleMic: () => void;
+  onToggleLive: () => void;
   onToggleTranscript: () => void;
   onExportMd: () => void;
   onExportJson: () => void;
@@ -28,9 +31,11 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   scale,
   recording,
   micEnabled,
+  liveMode,
   showTranscript,
   onToggleRecording,
   onToggleMic,
+  onToggleLive,
   onToggleTranscript,
   onExportMd,
   onExportJson,
@@ -76,6 +81,33 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         >
           {micEnabled ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
           <span>Мікрофон: {micEnabled ? "Увімк." : "Вимк."}</span>
+        </button>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={liveMode}
+          onClick={onToggleLive}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 transition ${
+            liveMode
+              ? "border-gemini-success/50 bg-gemini-success/15 text-gemini-success hover:bg-gemini-success/25"
+              : "border-gemini-border bg-gemini-surface text-gemini-muted hover:bg-gemini-hover hover:text-gemini-text"
+          }`}
+          title="Увімкнути або вимкнути автоматичні Live-відповіді під час транскрипції"
+        >
+          <Radio className={`h-3.5 w-3.5 ${liveMode ? "animate-pulse" : ""}`} />
+          <span>Live</span>
+          <span
+            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+              liveMode ? "bg-gemini-success" : "bg-gemini-border"
+            }`}
+          >
+            <span
+              className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                liveMode ? "translate-x-3.5" : "translate-x-0.5"
+              }`}
+            />
+          </span>
         </button>
 
         <button

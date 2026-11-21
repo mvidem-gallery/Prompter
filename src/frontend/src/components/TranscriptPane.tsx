@@ -1,11 +1,22 @@
-import React, { useMemo, useState } from "react";
-import { ArrowDown, Search, User, Users, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, Search, Send, Trash2, User, Users, X } from "lucide-react";
 import { useSmartAutoScroll } from "../hooks/useSmartAutoScroll";
 import type { TranscriptEntry } from "../types/api";
 
 interface TranscriptPaneProps {
   scale: number;
   entries: TranscriptEntry[];
+  onSendToChat: (text: string) => void;
+}
+
+interface SelectionPopover {
+  text: string;
+  x: number;
+  y: number;
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
 }
 
 function formatTime(iso: string): string {
@@ -18,8 +29,34 @@ function formatTime(iso: string): string {
   }
 }
 
-export const TranscriptPane: React.FC<TranscriptPaneProps> = ({ scale, entries }) => {
+export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
+  scale,
+  entries,
+  onSendToChat,
+}) => {
   const [query, setQuery] = useState("");
+  const [sentOffset, setSentOffset] = useState(0);
+  const [selectionPopover, setSelectionPopover] = useState<SelectionPopover | null>(null);
+
+  useEffect(() => {
+    if (entries.length < sentOffset) {
+      setSentOffset(0);
+    }
+  }, [entries.length, sentOffset]);
+
+  const pendingEntries = useMemo(
+    () => entries.slice(Math.min(sentOffset, entries.length)),
+    [entries, sentOffset]
+  );
+
+  const pendingBufferText = useMemo(
+    () =>
+      pendingEntries
+        .map((e) => e.text.trim())
+        .filter(Boolean)
+        .join(" "),
+    [pendingEntries]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,6 +74,80 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({ scale, entries }
     handleScroll,
     scrollToBottom,
   } = useSmartAutoScroll([filtered.length], filtered.length > 0);
+
+  const updateSelectionPopover = useCallback(
+    (clientX?: number, clientY?: number) => {
+      const sel = window.getSelection();
+      const container = containerRef.current;
+      if (!sel || sel.isCollapsed || !container) {
+        setSelectionPopover(null);
+        return;
+      }
+
+      const selectedText = sel.toString().trim();
+      if (!selectedText) {
+        setSelectionPopover(null);
+        return;
+      }
+
+      const anchorIn = sel.anchorNode ? container.contains(sel.anchorNode) : false;
+      const focusIn = sel.focusNode ? container.contains(sel.focusNode) : false;
+      if (!anchorIn && !focusIn) {
+        setSelectionPopover(null);
+        return;
+      }
+
+      const rect = sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
+      const rawX = clientX ?? (rect ? rect.left + rect.width / 2 - 80 : 24);
+      const rawY = clientY !== undefined ? clientY - 44 : rect ? rect.top - 42 : 24;
+
+      const maxX = Math.max(12, window.innerWidth - 190);
+      const maxY = Math.max(12, window.innerHeight - 48);
+
+      setSelectionPopover({
+        text: selectedText,
+        x: clamp(rawX, 12, maxX),
+        y: clamp(rawY, 12, maxY),
+      });
+    },
+    [containerRef]
+  );
+
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const sel = window.getSelection();
+      const container = containerRef.current;
+      if (!sel || sel.isCollapsed || !sel.toString().trim() || !container) {
+        setSelectionPopover(null);
+        return;
+      }
+      const anchorIn = sel.anchorNode ? container.contains(sel.anchorNode) : false;
+      const focusIn = sel.focusNode ? container.contains(sel.focusNode) : false;
+      if (!anchorIn && !focusIn) {
+        setSelectionPopover(null);
+      }
+    };
+
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, [containerRef]);
+
+  const handleSendBuffer = () => {
+    if (!pendingBufferText) return;
+    onSendToChat(pendingBufferText);
+    setSentOffset(entries.length);
+  };
+
+  const handleClearBuffer = () => {
+    setSentOffset(entries.length);
+  };
+
+  const handleSendSelection = () => {
+    if (!selectionPopover) return;
+    onSendToChat(selectionPopover.text);
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+  };
 
   return (
     <section
@@ -83,6 +194,8 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({ scale, entries }
         <div
           ref={containerRef}
           onScroll={handleScroll}
+          onMouseUp={(e) => updateSelectionPopover(e.clientX, e.clientY)}
+          onKeyUp={() => updateSelectionPopover()}
           className="h-full space-y-2.5 overflow-y-auto p-3"
         >
           {filtered.length === 0 ? (
@@ -143,6 +256,57 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({ scale, entries }
           </button>
         )}
       </div>
+
+      {/* Renewed transcript message buffer + Send */}
+      <div className="shrink-0 border-t border-gemini-border/60 bg-gemini-bg/50 p-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-[0.78em] font-medium text-gemini-muted">
+            Нове повідомлення ({pendingEntries.length})
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleClearBuffer}
+              disabled={!pendingBufferText}
+              className="inline-flex items-center gap-1 rounded-lg border border-gemini-border bg-gemini-surface px-2 py-1 text-[0.78em] text-gemini-muted transition hover:text-gemini-text disabled:cursor-not-allowed disabled:opacity-40"
+              title="Очистити накопичений буфер транскрипту"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>Очистити</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSendBuffer}
+              disabled={!pendingBufferText}
+              className="inline-flex items-center gap-1 rounded-lg bg-gemini-accent px-2.5 py-1 text-[0.78em] font-medium text-gemini-bg transition hover:bg-gemini-accentHover disabled:cursor-not-allowed disabled:opacity-40"
+              title="Надіслати накопичений транскрипт у чат"
+            >
+              <Send className="h-3 w-3" />
+              <span>Надіслати</span>
+            </button>
+          </div>
+        </div>
+        <div className="max-h-24 min-h-[2.25rem] overflow-y-auto rounded-xl border border-gemini-border/60 bg-gemini-bg/80 px-2.5 py-1.5 text-[0.85em] leading-snug text-gemini-text">
+          {pendingBufferText || (
+            <span className="text-gemini-muted">
+              Нові репліки автоматично збираються сюди для надсилання...
+            </span>
+          )}
+        </div>
+      </div>
+
+      {selectionPopover && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleSendSelection}
+          style={{ left: `${selectionPopover.x}px`, top: `${selectionPopover.y}px` }}
+          className="fixed z-50 inline-flex items-center gap-1.5 rounded-xl border border-gemini-accent/60 bg-gemini-elevated px-3 py-1.5 text-[0.82em] font-medium text-gemini-text shadow-xl backdrop-blur transition hover:bg-gemini-accent hover:text-gemini-bg"
+        >
+          <Send className="h-3.5 w-3.5" />
+          <span>Надіслати виділене</span>
+        </button>
+      )}
     </section>
   );
 };

@@ -301,6 +301,13 @@ export const App: React.FC = () => {
     await persistConfigPatch({ mic_enabled: nextMic });
   };
 
+  const handleToggleLive = async () => {
+    if (!config) return;
+    const nextLive = !config.auto_respond;
+    setConfig({ ...config, auto_respond: nextLive });
+    await persistConfigPatch({ auto_respond: nextLive });
+  };
+
   const handleSelectModel = async (model: string) => {
     if (!config) return;
     setConfig({ ...config, active_responder_model: model });
@@ -555,9 +562,11 @@ export const App: React.FC = () => {
         scale={scales.toolbar}
         recording={recording}
         micEnabled={config?.mic_enabled ?? false}
+        liveMode={config?.auto_respond ?? false}
         showTranscript={showTranscript}
         onToggleRecording={handleToggleRecording}
         onToggleMic={handleToggleMic}
+        onToggleLive={handleToggleLive}
         onToggleTranscript={() => setShowTranscript((v) => !v)}
         onExportMd={() => handleExport("md")}
         onExportJson={() => handleExport("json")}
@@ -586,7 +595,11 @@ export const App: React.FC = () => {
                 style={{ width: `${layoutRatios.transcript_ratio * 100}%` }}
                 className="min-w-[200px] shrink-0"
               >
-                <TranscriptPane scale={scales.transcript} entries={transcript} />
+                <TranscriptPane
+                  scale={scales.transcript}
+                  entries={transcript}
+                  onSendToChat={handleSendChat}
+                />
               </div>
               <SplitHandle
                 direction="horizontal"
