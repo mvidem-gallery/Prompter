@@ -610,3 +610,39 @@ tasks:
       - "In src/frontend/src/components/TranscriptPane.tsx: add a Clear Transcript button (Trash2 icon + 'Очистити' in header, disabled when entries.length === 0, calling onClearTranscript and resetting sentOffset/selection) AND a Copy Transcript button (Copy/Check icon in header copying continuous/filtered text to clipboard)."
       - "In src/frontend/src/components/SettingsModal.tsx: add an Audio Sensitivity (energy_threshold) slider/number input (range 100..4000, step 50) and save it in handleSubmit."
       - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-045
+    owner: backend
+    status: ready
+    title: "Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API"
+    branch: backend/remote-ssh-autostart
+    depends_on: []
+    targets:
+      - "src/backend/core/config.py"
+      - "src/backend/server/schemas.py"
+      - "src/backend/server/app.py"
+      - "src/backend/providers/remote_whisper.py"
+      - "src/backend/providers/__init__.py"
+      - "tests/backend/test_providers.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "Add remote_ssh_start_command: str = '' to AppConfig (config.py), ConfigUpdateRequest and RemoteWhisperTestRequest (schemas.py), and _AUDIO_PIPELINE_RESTART_FIELDS (app.py)."
+      - "Update RemoteWhisperTranscriber in src/backend/providers/remote_whisper.py to accept ssh_start_command: str = '' and pass it from create_transcriber() in src/backend/providers/__init__.py and test_remote_transcriber() in src/backend/server/app.py."
+      - "When ssh_enabled is True and ssh_start_command is non-empty: launch ssh -L <local_port>:127.0.0.1:<remote_port> -p <ssh_port> -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 <ssh_host> <ssh_start_command> (without -N), and wait/poll GET /health until ready (up to 25s, failing fast if proc.poll() exits). When ssh_start_command is empty, keep existing ssh -N -L behavior."
+      - "Add unit tests in tests/backend/test_providers.py and tests/backend/test_server.py verifying ssh_start_command argv (no -N), /health readiness polling, and config/API roundtrip; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium or Big in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-046
+    owner: frontend
+    status: ready
+    title: "Add remote_ssh_start_command input to SettingsModal and AppConfig types"
+    branch: frontend/remote-ssh-autostart
+    depends_on: []
+    targets:
+      - "src/frontend/src/types/api.ts"
+      - "src/frontend/src/components/SettingsModal.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "Add remote_ssh_start_command?: string to AppConfig in src/frontend/src/types/api.ts."
+      - "In src/frontend/src/components/SettingsModal.tsx (inside the Auto-SSH Tunnel section when remote_ssh_enabled is true), add a 'Remote Start Command (необов'язково)' text input bound to draft.remote_ssh_start_command (placeholder 'C:\\path\\to\\code\\python\\tools\\PrompterRemoteSTT\\start_server.bat'), include it in handleTestRemote() and handleSubmit()."
+      - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
