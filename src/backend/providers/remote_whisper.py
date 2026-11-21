@@ -222,6 +222,7 @@ class RemoteWhisperTranscriber:
                 "/transcribe",
                 files={"file": (path.name, audio_bytes, "audio/wav")},
                 data={
+                    "model": self.model,
                     "language": self.language,
                     "initial_prompt": self.initial_prompt,
                     "beam_size": str(self.beam_size),

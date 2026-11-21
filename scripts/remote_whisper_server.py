@@ -76,6 +76,21 @@ def configure_environment(paths: ServerPaths) -> None:
         Path(paths.hf_home).mkdir(parents=True, exist_ok=True)
         os.environ.setdefault("HF_HOME", paths.hf_home)
 
+    if os.name == "nt":
+        import sys
+
+        nvidia_root = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+        if nvidia_root.is_dir():
+            for bin_dir in nvidia_root.glob("*/bin"):
+                if bin_dir.is_dir():
+                    bin_str = str(bin_dir)
+                    os.environ["PATH"] = bin_str + os.pathsep + os.environ.get("PATH", "")
+                    if hasattr(os, "add_dll_directory"):
+                        try:
+                            os.add_dll_directory(bin_str)
+                        except OSError:
+                            pass
+
 
 def detect_runtime(
     device: str = "auto",
@@ -144,7 +159,34 @@ def create_app(
     """Build the FastAPI application exposing /health and /transcribe."""
     app = FastAPI(title="Prompter Remote Whisper STT Server", version="1.0.0")
     infer_lock = threading.Lock()
+    state: dict[str, Any] = {"model": model, "model_name": model_name}
     expected_token = api_key.strip()
+
+    def _ensure_model(requested_model: str | None) -> tuple[Any, str]:
+        target = (requested_model or "").strip()
+        if not target or target == state["model_name"]:
+            return state["model"], state["model_name"]
+        # Release previous model before loading the new one to avoid VRAM spikes.
+        state["model"] = None
+        import gc
+
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+        print(f"[remote_whisper_server] Switching model {state['model_name']!r} -> {target!r}...")
+        state["model"] = load_whisper_model(
+            model_name=target,
+            device=device,
+            compute_type=compute_type,
+            model_dir=model_dir,
+        )
+        state["model_name"] = target
+        return state["model"], state["model_name"]
 
     def verify_bearer_token(authorization: str | None = Header(default=None)) -> None:
         if not expected_token:
@@ -165,7 +207,7 @@ def create_app(
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "model": model_name,
+            "model": state["model_name"],
             "device": device,
             "compute_type": compute_type,
             "cuda_available": cuda_available,
@@ -179,7 +221,8 @@ def create_app(
         initial_prompt: str | None,
         beam_size: int,
         vad_filter: bool,
-    ) -> tuple[str, float]:
+        requested_model: str | None,
+    ) -> tuple[str, float, str]:
         t0 = time.perf_counter()
         transcribe_kwargs: dict[str, Any] = {
             "beam_size": max(1, beam_size),
@@ -193,10 +236,11 @@ def create_app(
             transcribe_kwargs["initial_prompt"] = initial_prompt.strip()
 
         with infer_lock:
-            segments, _ = model.transcribe(tmp_path, **transcribe_kwargs)
+            active_model, active_model_name = _ensure_model(requested_model)
+            segments, _ = active_model.transcribe(tmp_path, **transcribe_kwargs)
             parts = [seg.text.strip() for seg in segments if getattr(seg, "text", "").strip()]
         elapsed = time.perf_counter() - t0
-        return " ".join(parts).strip(), round(elapsed, 4)
+        return " ".join(parts).strip(), round(elapsed, 4), active_model_name
 
     @app.post("/transcribe", dependencies=[Depends(verify_bearer_token)])
     async def transcribe(
@@ -205,10 +249,11 @@ def create_app(
         initial_prompt: str | None = Form(default=None),
         beam_size: int = Form(default=1),
         vad_filter: bool = Form(default=True),
+        model: str | None = Form(default=None),
     ) -> dict[str, Any]:
         payload = await file.read()
         if not payload:
-            return {"text": "", "elapsed_seconds": 0.0, "model": model_name}
+            return {"text": "", "elapsed_seconds": 0.0, "model": state["model_name"]}
 
         suffix = Path(file.filename or "audio.wav").suffix or ".wav"
         tmp_path: str | None = None
@@ -217,18 +262,19 @@ def create_app(
                 tmp.write(payload)
                 tmp_path = tmp.name
 
-            text, elapsed_seconds = await asyncio.to_thread(
+            text, elapsed_seconds, used_model = await asyncio.to_thread(
                 _run_transcription,
                 tmp_path,
                 language,
                 initial_prompt,
                 beam_size,
                 vad_filter,
+                model,
             )
             return {
                 "text": text,
                 "elapsed_seconds": elapsed_seconds,
-                "model": model_name,
+                "model": used_model,
             }
         finally:
             if tmp_path and os.path.exists(tmp_path):
@@ -292,6 +338,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Optional Bearer token for /transcribe (falls back to PROMPTER_REMOTE_STT_TOKEN).",
     )
+    parser.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Load the model and verify runtime/GPU detection, then exit without starting HTTP server.",
+    )
     return parser.parse_args(argv)
 
 
@@ -322,6 +373,9 @@ def main(argv: list[str] | None = None) -> int:
         compute_type=compute_type,
         model_dir=paths.model_dir,
     )
+    if args.check_only:
+        print("[remote_whisper_server] Check passed: model loaded successfully.")
+        return 0
 
     app = create_app(
         model=model,
