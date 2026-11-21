@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-042` (`backend`, **ready**): Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-042`: Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber
 
 ## Review SLA Queue (Backend)
 - None
