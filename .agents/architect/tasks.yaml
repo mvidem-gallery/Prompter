@@ -532,7 +532,7 @@ tasks:
 
   - id: T-041
     owner: frontend
-    status: ready
+    status: done
     title: "Render unified continuous transcript message in non-live mode and 2-option cursor menu (Select / Send selected)"
     branch: frontend/transcript-unified-selection-menu
     depends_on: []
