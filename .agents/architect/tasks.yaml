@@ -613,7 +613,7 @@ tasks:
 
   - id: T-045
     owner: backend
-    status: ready
+    status: done
     title: "Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API"
     branch: backend/remote-ssh-autostart
     depends_on: []
@@ -634,7 +634,7 @@ tasks:
 
   - id: T-046
     owner: frontend
-    status: ready
+    status: done
     title: "Add remote_ssh_start_command input to SettingsModal and AppConfig types"
     branch: frontend/remote-ssh-autostart
     depends_on: []
