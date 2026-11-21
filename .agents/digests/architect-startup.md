@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-039` (`backend`, **ready**): Change AppConfig.auto_respond default to False for manual-send-first transcript workflow
+- `T-040` (`frontend`, **ready**): Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-039`: Change AppConfig.auto_respond default to False for manual-send-first transcript workflow
+- `frontend` -> `T-040`: Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
