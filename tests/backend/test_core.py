@@ -19,11 +19,15 @@ from backend.core.config import (
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     DEFAULT_GEMINI_TRANSCRIBER_MODEL,
     DEFAULT_LAYOUT_RATIOS,
+    DEFAULT_PHRASE_OVERLAP_RATIO,
     LAYOUT_RATIO_BOUNDS,
+    PHRASE_OVERLAP_MAX,
+    PHRASE_OVERLAP_MIN,
     WIDGET_SCALE_MAX,
     WIDGET_SCALE_MIN,
     AppConfig,
     clamp_layout_ratio,
+    clamp_phrase_overlap_ratio,
     load_api_key,
     normalize_layout_ratios,
 )
@@ -318,6 +322,25 @@ class TestAppConfig(unittest.TestCase):
             AppConfig(auto_respond=True).save(cfg_path)
             loaded = AppConfig.load(cfg_path)
             self.assertTrue(loaded.auto_respond)
+
+    def test_phrase_overlap_ratio_default_clamping_and_persistence(self) -> None:
+        self.assertEqual(AppConfig().phrase_overlap_ratio, DEFAULT_PHRASE_OVERLAP_RATIO)
+        self.assertEqual(clamp_phrase_overlap_ratio(-0.5), PHRASE_OVERLAP_MIN)
+        self.assertEqual(clamp_phrase_overlap_ratio(1.2), PHRASE_OVERLAP_MAX)
+        self.assertEqual(clamp_phrase_overlap_ratio(float("nan")), DEFAULT_PHRASE_OVERLAP_RATIO)
+        self.assertEqual(clamp_phrase_overlap_ratio("bad"), DEFAULT_PHRASE_OVERLAP_RATIO)
+
+        clamped_cfg = AppConfig(phrase_overlap_ratio=0.95)
+        self.assertEqual(clamped_cfg.phrase_overlap_ratio, PHRASE_OVERLAP_MAX)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "overlap_config.json"
+            AppConfig(phrase_overlap_ratio=0.35).save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertEqual(loaded.phrase_overlap_ratio, 0.35)
+
+            over_cfg = AppConfig.from_dict({"phrase_overlap_ratio": 2.0})
+            self.assertEqual(over_cfg.phrase_overlap_ratio, PHRASE_OVERLAP_MAX)
 
 
 class TestChatEvents(unittest.TestCase):

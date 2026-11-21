@@ -547,3 +547,22 @@ tasks:
       - "In TranscriptPane.tsx on mouse-up / selection inside the transcript text, render a floating menu near the cursor with two options: 'Select' (calls onInsertToChat(selectedText) and clears selection) and 'Send selected' (calls onSendToChat(selectedText) and clears selection)."
       - "In ChatComposer.tsx + App.tsx, support inserting text from onInsertToChat into the chat composer textarea (preserving or appending cleanly and focusing composerInputRef so the user can edit before sending)."
       - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Medium or Big in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-042
+    owner: backend
+    status: done
+    title: "Add 50% sliding-window audio overlap and word-level text stitching in AudioTranscriber"
+    branch: backend/transcript-50pct-overlap
+    depends_on: []
+    targets:
+      - "src/backend/core/config.py"
+      - "src/backend/server/schemas.py"
+      - "src/backend/audio/transcriber.py"
+      - "tests/backend/test_audio.py"
+      - "tests/backend/test_core.py"
+    acceptance:
+      - "Add phrase_overlap_ratio: float = 0.5 (clamped to [0.0, 0.75]) to AppConfig in src/backend/core/config.py and ConfigUpdateRequest in src/backend/server/schemas.py."
+      - "In src/backend/audio/transcriber.py (AudioTranscriber), when len(last_sample) >= max_bytes (max_phrase_seconds roll-over, NOT silence timeout), retain the trailing phrase_overlap_ratio (50%) of last_sample aligned to frame_size (sample_width * channels) instead of resetting to empty bytes, and track the previous chunk's recognized text per source."
+      - "Add a clean word-level suffix/prefix overlap stitching helper (e.g., stitch_overlapping_text(prev_text, new_text)) in src/backend/audio/transcriber.py so the overlapping 50% prefix in the new transcription is deduplicated against the previous chunk's tail without repeating words, while preserving any refined boundary continuation."
+      - "Add unit tests in tests/backend/test_audio.py and tests/backend/test_core.py verifying frame-aligned 50% audio retention on max_bytes rollover, overlap text deduplication/stitching, and phrase_overlap_ratio clamping/serialization; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium or Big in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."

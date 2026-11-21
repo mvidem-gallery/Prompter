@@ -28,6 +28,7 @@ from backend.core.config import (
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     DEFAULT_RESPONDER_MODELS,
     AppConfig,
+    clamp_phrase_overlap_ratio,
     normalize_layout_ratios,
     normalize_widget_scales,
 )
@@ -371,10 +372,15 @@ class ServerRuntime:
                         self.config.gemini_responder_models = self._build_ordered_models(clean)
                 elif key == "max_chat_history" and value is not None:
                     self.config.max_chat_history = max(2, int(value))
+                elif key == "phrase_overlap_ratio" and value is not None:
+                    self.config.phrase_overlap_ratio = clamp_phrase_overlap_ratio(value)
                 else:
                     setattr(self.config, key, value)
 
             self.config.save(self.config_path)
+
+            if self.transcriber is not None and "phrase_overlap_ratio" in payload:
+                self.transcriber.phrase_overlap_ratio = self.config.phrase_overlap_ratio
 
             if self.responder is not None:
                 if "active_responder_model" in payload and self.config.active_responder_model:
