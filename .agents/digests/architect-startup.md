@@ -10,10 +10,14 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-047` (`backend`, **ready**): Support frozen PyInstaller paths for frontend/dist and keys.py/config base dir
+- `T-048` (`frontend`, **ready**): Update main.py for frozen PyInstaller execution (freeze_support and exe-relative config.json)
+- `T-049` (`architect-ops`, **ready**): Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md (waiting on T-047, T-048)
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-047`: Support frozen PyInstaller paths for frontend/dist and keys.py/config base dir
+- `frontend` -> `T-048`: Update main.py for frozen PyInstaller execution (freeze_support and exe-relative config.json)
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
