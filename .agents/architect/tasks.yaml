@@ -566,3 +566,47 @@ tasks:
       - "Add a clean word-level suffix/prefix overlap stitching helper (e.g., stitch_overlapping_text(prev_text, new_text)) in src/backend/audio/transcriber.py so the overlapping 50% prefix in the new transcription is deduplicated against the previous chunk's tail without repeating words, while preserving any refined boundary continuation."
       - "Add unit tests in tests/backend/test_audio.py and tests/backend/test_core.py verifying frame-aligned 50% audio retention on max_bytes rollover, overlap text deduplication/stitching, and phrase_overlap_ratio clamping/serialization; verify python -m unittest discover -s tests/backend passes."
       - "Register as Medium or Big in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-043
+    owner: backend
+    status: ready
+    title: "Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1"
+    branch: backend/pipeline-improvements
+    depends_on: []
+    targets:
+      - "src/backend/audio/transcriber.py"
+      - "src/backend/session/store.py"
+      - "src/backend/core/events.py"
+      - "src/backend/server/app.py"
+      - "src/backend/providers/whisper_local.py"
+      - "src/backend/providers/remote_whisper.py"
+      - "tests/backend/test_audio.py"
+      - "tests/backend/test_server.py"
+      - "tests/backend/test_providers.py"
+    acceptance:
+      - "In src/backend/audio/transcriber.py, include 'is_new_phrase': bool(self.audio_sources[who]['new_phrase']) in TOPIC_TRANSCRIPT entries; in src/backend/session/store.py add clear_transcripts() and replace_last: bool = False support on add_transcript() (replacing the last entry if speaker matches, else appending); in src/backend/server/app.py _on_transcript_event(), pass replace_last=(not entry.get('is_new_phrase', True))."
+      - "Add clear_transcript() in ServerRuntime + POST /api/transcript/clear in src/backend/server/app.py (clearing transcriber.clear_transcript_data() and session_store.clear_transcripts(), and publishing TOPIC_SESSION {'type': 'transcript_cleared'})."
+      - "In src/backend/providers/whisper_local.py, apply the same anti-hallucination filtering (no_speech_threshold=0.5, log_prob_threshold=-1.0, compression_ratio_threshold=2.2, vad_parameters={'min_silence_duration_ms': 500, 'threshold': 0.5}, and drop segments with no_speech_prob > 0.55 or avg_logprob < -1.0)."
+      - "In src/backend/providers/remote_whisper.py, change default beam_size from 5 to 1 for faster inference and fewer hallucinations."
+      - "Add/update unit tests in tests/backend/ covering POST /api/transcript/clear, in-place phrase update, and local Whisper segment filtering; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-044
+    owner: frontend
+    status: ready
+    title: "Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal"
+    branch: frontend/ui-improvements
+    depends_on: []
+    targets:
+      - "src/frontend/src/types/api.ts"
+      - "src/frontend/src/api/client.ts"
+      - "src/frontend/src/App.tsx"
+      - "src/frontend/src/components/TranscriptPane.tsx"
+      - "src/frontend/src/components/SettingsModal.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "Add is_new_phrase?: boolean to TranscriptEntry in src/frontend/src/types/api.ts and clearTranscript() calling POST /api/transcript/clear in src/frontend/src/api/client.ts."
+      - "In src/frontend/src/App.tsx: handle 'transcript_cleared' on TOPIC_SESSION (setTranscript([])), handle is_new_phrase === false on TOPIC_TRANSCRIPT (update last matching-speaker entry in-place instead of appending duplicate growing phrases), and pass onClearTranscript to TranscriptPane."
+      - "In src/frontend/src/components/TranscriptPane.tsx: add a Clear Transcript button (Trash2 icon + 'Очистити' in header, disabled when entries.length === 0, calling onClearTranscript and resetting sentOffset/selection) AND a Copy Transcript button (Copy/Check icon in header copying continuous/filtered text to clipboard)."
+      - "In src/frontend/src/components/SettingsModal.tsx: add an Audio Sensitivity (energy_threshold) slider/number input (range 100..4000, step 50) and save it in handleSubmit."
+      - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
