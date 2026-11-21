@@ -1,4 +1,9 @@
-import type { AppConfig, AppStateResponse, ContextFileMeta } from "../types/api";
+import type {
+  AppConfig,
+  AppStateResponse,
+  ContextFileMeta,
+  RemoteWhisperTestResult,
+} from "../types/api";
 
 async function parseErrorDetail(response: Response): Promise<string> {
   let detail = `${response.status} ${response.statusText}`;
@@ -146,6 +151,15 @@ export const apiClient = {
         method: "DELETE",
       }
     );
+  },
+
+  testRemoteTranscriber(
+    payload?: Partial<AppConfig>
+  ): Promise<RemoteWhisperTestResult> {
+    return requestJson<RemoteWhisperTestResult>("/api/transcriber/test-remote", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    });
   },
 
   async exportSession(format: "md" | "json"): Promise<{ content: string; filename: string }> {

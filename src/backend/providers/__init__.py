@@ -7,6 +7,7 @@ from backend.core.logging import LogManager
 from backend.providers.base import ResponderProvider, ResponderResult, StreamChunk, TranscriberProvider
 from backend.providers.gemini import GeminiResponder, GeminiTranscriber
 from backend.providers.openai_whisper import OpenAIWhisperTranscriber
+from backend.providers.remote_whisper import RemoteWhisperTranscriber
 from backend.providers.whisper_local import WhisperLocalTranscriber
 
 
@@ -15,7 +16,7 @@ def create_transcriber(
     config: AppConfig | None = None,
     log_manager: LogManager | None = None,
 ) -> TranscriberProvider:
-    """Factory creating a TranscriberProvider for 'local', 'gemini', or 'openai'."""
+    """Factory creating a TranscriberProvider for 'local', 'gemini', 'openai', or 'remote'."""
     cfg = config or AppConfig()
     if mode == "local":
         return WhisperLocalTranscriber(
@@ -35,6 +36,20 @@ def create_transcriber(
             language=cfg.transcription_language,
             log_manager=log_manager,
         )
+    if mode == "remote":
+        return RemoteWhisperTranscriber(
+            base_url=cfg.remote_whisper_url,
+            model=cfg.remote_whisper_model,
+            api_key=cfg.remote_whisper_api_key,
+            language=cfg.transcription_language,
+            initial_prompt=cfg.whisper_initial_prompt,
+            ssh_enabled=cfg.remote_ssh_enabled,
+            ssh_host=cfg.remote_ssh_host,
+            ssh_port=cfg.remote_ssh_port,
+            ssh_local_port=cfg.remote_ssh_local_port,
+            ssh_remote_port=cfg.remote_ssh_remote_port,
+            log_manager=log_manager,
+        )
     raise ValueError(f"Невідомий режим транскрибації: {mode}")
 
 
@@ -42,6 +57,7 @@ __all__ = [
     "GeminiResponder",
     "GeminiTranscriber",
     "OpenAIWhisperTranscriber",
+    "RemoteWhisperTranscriber",
     "ResponderProvider",
     "ResponderResult",
     "StreamChunk",

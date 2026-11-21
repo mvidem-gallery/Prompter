@@ -160,6 +160,48 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
 
+    def test_remote_whisper_types_client_and_settings_modal(self) -> None:
+        types_src = (FRONTEND_DIR / "src" / "types" / "api.ts").read_text(encoding="utf-8")
+        self.assertIn("interface RemoteWhisperTestResult", types_src)
+        for field in (
+            "remote_whisper_url:",
+            "remote_whisper_model:",
+            "remote_whisper_api_key:",
+            "remote_ssh_enabled:",
+            "remote_ssh_host:",
+            "remote_ssh_port:",
+            "remote_ssh_local_port:",
+            "remote_ssh_remote_port:",
+            "latency_ms:",
+            "gpu_name?:",
+        ):
+            self.assertIn(field, types_src)
+
+        client_src = (FRONTEND_DIR / "src" / "api" / "client.ts").read_text(encoding="utf-8")
+        self.assertIn("testRemoteTranscriber", client_src)
+        self.assertIn("/api/transcriber/test-remote", client_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            'value="remote"',
+            "Remote GPU (SSH / RTX 3090)",
+            "large-v3-turbo",
+            "distil-large-v3",
+            "remote_whisper_url",
+            "remote_whisper_model",
+            "remote_whisper_api_key",
+            "remote_ssh_enabled",
+            "remote_ssh_host",
+            "remote_ssh_port",
+            "remote_ssh_local_port",
+            "remote_ssh_remote_port",
+            "testRemoteTranscriber",
+            "Перевірити з'єднання",
+        ):
+            self.assertIn(token, settings_src)
+
 
 if __name__ == "__main__":
     unittest.main()

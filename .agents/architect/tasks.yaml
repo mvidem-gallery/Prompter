@@ -439,3 +439,58 @@ tasks:
       - "Add E2E test in tests/e2e/test_react_fastapi_e2e.py verifying POST /api/context/files, PATCH /api/context/files/{id}, DELETE /api/context/files/{id}, and GET /api/state context_files."
       - "Run python scripts/run_tests.py and python -m unittest discover -s .agents/tests/e2e -p 'test_*.py' and verify all suites pass."
       - "Register change in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-036
+    owner: backend
+    status: done
+    title: "Add RemoteWhisperTranscriber provider, SSH tunnel manager, AppConfig fields, and /api/transcriber/test-remote"
+    branch: backend/remote-whisper-stt
+    depends_on: []
+    targets:
+      - "src/backend/providers/remote_whisper.py"
+      - "src/backend/providers/__init__.py"
+      - "src/backend/core/config.py"
+      - "src/backend/server/schemas.py"
+      - "src/backend/server/app.py"
+      - "tests/backend/test_providers.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "Create src/backend/providers/remote_whisper.py with RemoteWhisperTranscriber implementing TranscriberProvider (get_transcription(wav_file_path) -> str) via httpx.Client connection pooling against POST /transcribe (multipart file + language, initial_prompt, beam_size, vad_filter, optional Bearer token) and GET /health."
+      - "Support optional managed SSH local port-forward tunnel (ssh -N -L local_port:127.0.0.1:remote_port ssh_host -p ssh_port -o ExitOnForwardFailure=yes -o ServerAliveInterval=15) inside RemoteWhisperTranscriber (with clean close() / __del__ / pipeline teardown) when remote_ssh_enabled is True."
+      - "Register mode='remote' in create_transcriber() in src/backend/providers/__init__.py and close previous transcriber cleanly on pipeline restart if it defines close()."
+      - "Add remote_whisper_url (default 'http://127.0.0.1:8765'), remote_whisper_model (default 'large-v3-turbo'), remote_whisper_api_key (default ''), remote_ssh_enabled (False), remote_ssh_host (''), remote_ssh_port (22), remote_ssh_local_port (8765), remote_ssh_remote_port (8765) to AppConfig, ConfigUpdateRequest, and _AUDIO_PIPELINE_RESTART_FIELDS."
+      - "Add POST /api/transcriber/test-remote in src/backend/server/app.py (accepting optional override payload, probing /health, returning ok, latency_ms, model, device, gpu_name, model_dir, error)."
+      - "Add unit tests in tests/backend/ (mocked httpx & subprocess.Popen) and verify python -m unittest discover -s tests/backend passes."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-037
+    owner: frontend
+    status: done
+    title: "Add Remote GPU (SSH / RTX 3090) STT mode, settings fields, and connection test UI in SettingsModal"
+    branch: frontend/remote-whisper-stt
+    depends_on: []
+    targets:
+      - "src/frontend/src/types/api.ts"
+      - "src/frontend/src/api/client.ts"
+      - "src/frontend/src/components/SettingsModal.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "Extend AppConfig in src/frontend/src/types/api.ts with remote_whisper_url, remote_whisper_model, remote_whisper_api_key, remote_ssh_enabled, remote_ssh_host, remote_ssh_port, remote_ssh_local_port, remote_ssh_remote_port, plus RemoteWhisperTestResult interface."
+      - "Add testRemoteTranscriber(payload?) in src/frontend/src/api/client.ts calling POST /api/transcriber/test-remote."
+      - "Update src/frontend/src/components/SettingsModal.tsx: add 'Remote GPU (SSH / RTX 3090)' (value='remote') to Режим STT select; when 'remote' is selected, show Server URL, Remote Whisper Model (presets large-v3-turbo, large-v3, distil-large-v3, medium, small + custom input), optional API token, Auto-SSH Tunnel toggle + SSH Host/Port/LocalPort/RemotePort inputs, and a 'Перевірити з'єднання' button displaying GPU/model/latency or error."
+      - "Run npm run build in src/frontend/ and python -m unittest discover -s tests/frontend (updating/adding tests); register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-038
+    owner: architect-ops
+    status: done
+    title: "Create scripts/remote_whisper_server.py (with --model-dir) and document RTX 3090 setup in README.md"
+    branch: architect-ops/remote-whisper-server
+    depends_on: []
+    targets:
+      - "scripts/remote_whisper_server.py"
+      - "README.md"
+    acceptance:
+      - "Create standalone scripts/remote_whisper_server.py using FastAPI + uvicorn + faster-whisper (CUDA float16 auto-detection) with CLI flags: --host (default 127.0.0.1), --port (default 8765), --model (default large-v3-turbo), --project-dir (optional base directory on 3090 PC, falls back to PROMPTER_REMOTE_DIR, defaulting models to <project-dir>/models and HF_HOME to <project-dir>/.cache/huggingface), --model-dir (optional explicit override, falls back to PROMPTER_MODEL_DIR env var, passed to WhisperModel(..., download_root=...)), --device (auto), --compute-type (auto), --api-key (optional, falls back to PROMPTER_REMOTE_STT_TOKEN)."
+      - "Expose GET /health (returning status, model, device, compute_type, cuda_available, gpu_name, model_dir) and POST /transcribe (multipart file + language, initial_prompt, beam_size, vad_filter; optional Bearer auth; returning text, elapsed_seconds, model)."
+      - "Document RTX 3090 remote setup in README.md (dependencies, custom --model-dir usage, manual ssh -N -L command, and Auto-SSH tunnel settings)."
+      - "Verify syntax/import check via python -m py_compile scripts/remote_whisper_server.py and register in .agents/architect-ops/changes.yaml, exiting with DONE or AWAITING_REVIEW."

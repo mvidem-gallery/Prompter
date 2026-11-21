@@ -64,3 +64,8 @@ Project architecture, stack, and precedents.
 - **Single Root (`Prompter/`):** Consolidated git and Trio root directly in `Prompter/` (eliminating `ecoute/`).
 - **Application Code (`src/`):** All runtime code lives under `src/` (`src/main.py`, `src/backend/`, `src/frontend/`, `src/ui/`, `src/custom_speech_recognition/`), while `tests/`, `scripts/`, `README.md`, `requirements.txt`, and `.agents/` remain at repo root.
 - **Import Resolution:** `src/main.py` and `tests/*` / `scripts/run_tests.py` ensure `src/` is on `sys.path` so `backend.*`, `ui.*`, and `custom_speech_recognition.*` resolve cleanly from repo root.
+
+## Remote GPU STT over SSH (RTX 3090) (2026-11-21)
+- **Remote GPU Worker (`scripts/remote_whisper_server.py`):** Standalone FastAPI + `faster-whisper` (CUDA `float16`) server run on the RTX 3090 PC with `--model-dir` / `PROMPTER_MODEL_DIR` (`download_root` for model weights in a user-specified directory). Exposes `GET /health` and `POST /transcribe` with optional Bearer token auth.
+- **Backend Provider (`src/backend/providers/remote_whisper.py`):** `RemoteWhisperTranscriber` implements `TranscriberProvider` using `httpx.Client` connection pooling and optional managed `ssh -N -L` tunnel subprocess (`remote_ssh_enabled`, `remote_ssh_host`, `remote_ssh_port`, `remote_ssh_local_port`, `remote_ssh_remote_port`), registered as `mode == "remote"` in `create_transcriber()`.
+- **Server & UI:** `AppConfig` + `ConfigUpdateRequest` + `POST /api/transcriber/test-remote` in `src/backend/server/`, and `remote` STT mode + SSH/URL/test-connection controls in `src/frontend/src/components/SettingsModal.tsx`.
