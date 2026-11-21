@@ -1,8 +1,8 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/remote-ssh-autostart` (active)
+- **Prompt Integration Branch:** `prompt/windows-exe-launcher` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
-- **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
+- **Unreviewed Cap Status:** Backend `1/3` | Frontend `1/3`
 
 ## Last Sub-Run Exit Signals
 - `backend`: _no exit.json_
@@ -10,19 +10,16 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-045` (`backend`, **ready**): Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
-- `T-046` (`frontend`, **ready**): Add remote_ssh_start_command input to SettingsModal and AppConfig types
+- `T-049` (`architect-ops`, **ready**): Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-045`: Add remote_ssh_start_command auto-launch + /health readiness wait in RemoteWhisperTranscriber and AppConfig/API
-- `frontend` -> `T-046`: Add remote_ssh_start_command input to SettingsModal and AppConfig types
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- `architect-ops` -> `T-049`: Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md
 
 ## Review SLA Queue (Backend)
-- None
+- `CHG-016` [medium] (`backend/windows-exe-paths`): Non-breaking frozen PyInstaller path support: add resolve_frontend_dist_dir() in src/backend/server/app.py and get_runtime_base_dir() + frozen executable dir keys.py lookup in src/backend/core/config.py
 
 ## Review SLA Queue (Frontend)
-- None
+- `CHG-F-020` [medium] (`frontend/windows-exe-main`): Non-breaking frozen-exe compatibility in main.py: add multiprocessing.freeze_support(), get_default_config_path() for exe-relative config.json, and safe _SRC_DIR check with unit tests
 
 ## Draft Questions & Proposals to Promote
 - Question draft: `.agents/architect-ops/draft-t006-tests-e2e-ownership.md`

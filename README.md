@@ -70,6 +70,7 @@ prompter/
 │   ├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
 │   └── custom_speech_recognition/   # Speech recognition audio helpers
 ├── scripts/
+│   ├── build_exe.py                 # PyInstaller --onedir Windows Prompter.exe builder
 │   ├── remote_whisper_server.py     # Standalone GPU STT server for remote RTX 3090 host
 │   └── run_tests.py                 # Unified syntax check, frontend build & unittest runner
 ├── tests/
@@ -163,6 +164,31 @@ python main.py --legacy-tk
 ```
 
 For frontend UI development with hot-module reload, run `npm run dev` inside `src/frontend/` alongside the FastAPI backend.
+
+### 📦 Building Standalone Windows Executable (`Prompter.exe`)
+
+Install PyInstaller in your active virtual environment (if not already installed):
+
+```powershell
+pip install pyinstaller
+```
+
+Build the standalone `--onedir` bundle (`dist/Prompter/Prompter.exe`) using `scripts/build_exe.py`:
+
+```powershell
+# Build src/frontend/dist and package dist/Prompter/Prompter.exe
+python scripts/build_exe.py
+
+# Also create a Windows Desktop shortcut (Prompter.lnk)
+python scripts/build_exe.py --shortcut
+```
+
+Optional build flags:
+- `--skip-frontend-build` — reuse an existing `src/frontend/dist` without running `npm run build`
+- `--onefile` — package into a single `dist/Prompter.exe` instead of `--onedir`
+- `--console` — keep a console window attached for debugging
+
+> **Note:** When running `dist/Prompter/Prompter.exe`, place optional `keys.py` or `config.json` in the same folder as `Prompter.exe` (or configure API keys via environment variables). Temporary PyInstaller `build/` and `.spec` files are written to a system temp directory so the repository stays clean.
 
 ---
 

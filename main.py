@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import multiprocessing
 from pathlib import Path
 import socket
 import sys
@@ -11,7 +12,7 @@ import time
 from typing import Any, Sequence
 
 _SRC_DIR = str(Path(__file__).resolve().parent / "src")
-if _SRC_DIR not in sys.path:
+if Path(_SRC_DIR).is_dir() and _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
 from backend.core.config import AppConfig
@@ -53,13 +54,20 @@ def resolve_server_port(argv: Sequence[str], default: int = DEFAULT_SERVER_PORT)
     return None
 
 
+def get_default_config_path() -> Path:
+    """Return exe-relative config.json when frozen, otherwise DEFAULT_CONFIG_PATH."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "config.json"
+    return DEFAULT_CONFIG_PATH
+
+
 def _resolve_config_path(argv: Sequence[str]) -> Path:
     for idx, arg in enumerate(argv):
         if arg == "--config" and idx + 1 < len(argv):
             return Path(argv[idx + 1])
         if arg.startswith("--config="):
             return Path(arg.split("=", 1)[1])
-    return DEFAULT_CONFIG_PATH
+    return get_default_config_path()
 
 
 def build_startup_config(argv: Sequence[str]) -> tuple[AppConfig, Path]:
@@ -149,6 +157,7 @@ def launch_webview_app(
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Launch the Prompter desktop application."""
+    multiprocessing.freeze_support()
     args = sys.argv if argv is None else argv
     config, config_path = build_startup_config(args)
 

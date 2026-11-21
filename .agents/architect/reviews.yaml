@@ -367,3 +367,27 @@ reviews:
     patch_id: 1386cc9319b148338fb96ffe4ce233273f889121
     verdict: reviewed-ok
     summary: "Added remote_ssh_start_command input to SettingsModal Auto-SSH Tunnel section and AppConfig types; npm run build and 61/61 frontend tests pass."
+
+  - change_id: CHG-016
+    role: backend
+    branch: backend/windows-exe-paths
+    commit_sha: 4ede01a02c5e4bb180258b2c8a6cf0bf480e9d01
+    patch_id: 361088c12979a66886d6df5e94112219a23d78c3
+    verdict: reviewed-ok
+    summary: "Added frozen PyInstaller path resolution for frontend/dist (resolve_frontend_dist_dir) and keys.py/runtime base dir (get_runtime_base_dir, load_api_key); 66/66 backend tests pass."
+
+  - change_id: CHG-F-020
+    role: frontend
+    branch: frontend/windows-exe-main
+    commit_sha: 4bc49a0b4ad227ae66ea871681acb1855d03201a
+    patch_id: b6da57c7eb1a533f5aadbd14aaca0c5a2ffbfa84
+    verdict: reviewed-ok
+    summary: "Added multiprocessing.freeze_support(), get_default_config_path() for exe-relative config.json, and safe _SRC_DIR check in main.py; 62/62 frontend tests pass."
+
+  - change_id: CHG-O-013
+    role: architect-ops
+    branch: architect-ops/windows-exe-build
+    commit_sha: 89f005253972ea1d6a7189ecdbf1b213e7040548
+    patch_id: 49cbb98ff9161ee60b2f6a219849ed60db34891c
+    verdict: reviewed-ok
+    summary: "Added scripts/build_exe.py (--onedir Prompter.exe + optional --shortcut) and README.md build docs, verified PyInstaller build and all 5 run_tests.py suites pass."

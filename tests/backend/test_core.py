@@ -28,6 +28,7 @@ from backend.core.config import (
     AppConfig,
     clamp_layout_ratio,
     clamp_phrase_overlap_ratio,
+    get_runtime_base_dir,
     load_api_key,
     normalize_layout_ratios,
 )
@@ -341,6 +342,39 @@ class TestAppConfig(unittest.TestCase):
 
             over_cfg = AppConfig.from_dict({"phrase_overlap_ratio": 2.0})
             self.assertEqual(over_cfg.phrase_overlap_ratio, PHRASE_OVERLAP_MAX)
+
+    def test_get_runtime_base_dir_frozen_and_source(self) -> None:
+        with patch.object(sys, "frozen", False, create=True):
+            self.assertEqual(get_runtime_base_dir(), Path.cwd())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_path = Path(tmp) / "Prompter.exe"
+            with (
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "executable", str(exe_path)),
+            ):
+                self.assertEqual(get_runtime_base_dir(), Path(tmp).resolve())
+
+    def test_load_api_key_prefers_executable_dir_when_frozen(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            exe_dir = Path(tmp) / "exe_dir"
+            cwd_dir = Path(tmp) / "cwd_dir"
+            exe_dir.mkdir()
+            cwd_dir.mkdir()
+            (cwd_dir / "keys.py").write_text('FROZEN_TEST_KEY = "from-cwd"\n', encoding="utf-8")
+
+            exe_path = exe_dir / "Prompter.exe"
+            with (
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "executable", str(exe_path)),
+                patch("backend.core.config.Path.cwd", return_value=cwd_dir),
+            ):
+                # Falls back to cwd_dir when exe_dir has no keys.py
+                self.assertEqual(load_api_key("FROZEN_TEST_KEY"), "from-cwd")
+
+                # Prefers exe_dir over cwd_dir once keys.py exists next to Prompter.exe
+                (exe_dir / "keys.py").write_text('FROZEN_TEST_KEY = "from-exe"\n', encoding="utf-8")
+                self.assertEqual(load_api_key("FROZEN_TEST_KEY"), "from-exe")
 
 
 class TestChatEvents(unittest.TestCase):
