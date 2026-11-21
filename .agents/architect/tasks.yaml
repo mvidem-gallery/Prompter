@@ -497,7 +497,7 @@ tasks:
 
   - id: T-039
     owner: backend
-    status: ready
+    status: done
     title: "Change AppConfig.auto_respond default to False for manual-send-first transcript workflow"
     branch: backend/transcript-manual-default
     depends_on: []
@@ -512,7 +512,7 @@ tasks:
 
   - id: T-040
     owner: frontend
-    status: ready
+    status: done
     title: "Add renewed transcript message box + Send button, cursor Send-Selected popover, and Live lever in ActionToolbar"
     branch: frontend/transcript-buffer-live-toggle
     depends_on: []

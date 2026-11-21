@@ -303,3 +303,19 @@ reviews:
     patch_id: d74e460e6af6964d9923901ec70eb361ba2ae861
     verdict: reviewed-ok
     summary: "Added standalone scripts/remote_whisper_server.py with --project-dir/--model-dir/CUDA auto-detection and documented RTX 3090 SSH setup in README.md; all 5 run_tests.py suites and 15 .agents/tests/e2e tests pass."
+
+  - change_id: CHG-012
+    role: backend
+    branch: backend/transcript-manual-default
+    commit_sha: 5cdd1f5f0319c1c4e823d8fb0a44a6b842a146c0
+    patch_id: 165e947935af194a880a6bc2c61c9793746d1946
+    verdict: reviewed-ok
+    summary: "Changed AppConfig.auto_respond default to False and updated backend tests; 53/53 backend tests pass."
+
+  - change_id: CHG-F-016
+    role: frontend
+    branch: frontend/transcript-buffer-live-toggle
+    commit_sha: a6218a47b8532c43a4959890b8177ffe33812899
+    patch_id: 95657ab598db1db51547ac0783b1b96f15353d39
+    verdict: reviewed-ok
+    summary: "Added renewed transcript message buffer with Send/Clear controls and cursor-positioned 'Надіслати виділене' selection popover in TranscriptPane.tsx, 'Live' toggle lever in ActionToolbar.tsx wired to config.auto_respond in App.tsx, and updated SettingsData.auto_respond default to False; npm run build and 60/60 frontend tests pass."
