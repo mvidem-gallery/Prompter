@@ -335,3 +335,19 @@ reviews:
     patch_id: e6197c749344100fe231fd13df1ce4f7dcd537d6
     verdict: reviewed-ok
     summary: "Added phrase_overlap_ratio=0.5 sliding-window audio overlap and stitch_overlapping_text word-level deduplication in AudioTranscriber; 56/56 backend tests pass."
+
+  - change_id: CHG-014
+    role: backend
+    branch: backend/pipeline-improvements
+    commit_sha: 339498e9b6c1df14d662d6a2afbf894188f64b36
+    patch_id: e816dff5f48e5fcbf4394d65db3550278c050b50
+    verdict: reviewed-ok
+    summary: "Added POST /api/transcript/clear, is_new_phrase + replace_last in-place phrase updates, WhisperLocalTranscriber anti-hallucination filter, and RemoteWhisperTranscriber beam_size=1; 60/60 backend tests pass."
+
+  - change_id: CHG-F-018
+    role: frontend
+    branch: frontend/ui-improvements
+    commit_sha: 9fa438867a9ce3b2c4544f54f5453aed34ccc1e5
+    patch_id: a599ad53bb9f7d0a97bed68591c70ceab1398796
+    verdict: reviewed-ok
+    summary: "Added Clear & Copy Transcript buttons, in-place WS phrase updates, transcript_cleared handling, and energy_threshold slider in SettingsModal; npm run build and 61/61 frontend tests pass."

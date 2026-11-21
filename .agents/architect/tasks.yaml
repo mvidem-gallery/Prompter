@@ -569,7 +569,7 @@ tasks:
 
   - id: T-043
     owner: backend
-    status: ready
+    status: done
     title: "Add POST /api/transcript/clear, in-place phrase updates (is_new_phrase), local Whisper anti-hallucination filter, and remote beam_size=1"
     branch: backend/pipeline-improvements
     depends_on: []
@@ -593,7 +593,7 @@ tasks:
 
   - id: T-044
     owner: frontend
-    status: ready
+    status: done
     title: "Add Clear Transcript & Copy Transcript buttons, in-place WS phrase updates, and energy_threshold slider in SettingsModal"
     branch: frontend/ui-improvements
     depends_on: []
