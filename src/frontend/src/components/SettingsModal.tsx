@@ -1,6 +1,15 @@
 import React, { useState } from "react";
-import { Save, Settings, X } from "lucide-react";
-import type { AppConfig, AudioDeviceInfo } from "../types/api";
+import { AlertCircle, CheckCircle2, Loader2, Save, Settings, Wifi, X } from "lucide-react";
+import { apiClient } from "../api/client";
+import type { AppConfig, AudioDeviceInfo, RemoteWhisperTestResult } from "../types/api";
+
+const REMOTE_WHISPER_MODEL_PRESETS = [
+  "large-v3-turbo",
+  "large-v3",
+  "distil-large-v3",
+  "medium",
+  "small",
+];
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -24,6 +33,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [draft, setDraft] = useState<AppConfig>({ ...config });
   const [customModel, setCustomModel] = useState("");
   const [saving, setSaving] = useState(false);
+  const [testingRemote, setTestingRemote] = useState(false);
+  const [remoteTestResult, setRemoteTestResult] = useState<RemoteWhisperTestResult | null>(null);
+
+  const handleTestRemote = async () => {
+    setTestingRemote(true);
+    setRemoteTestResult(null);
+    try {
+      const result = await apiClient.testRemoteTranscriber({
+        remote_whisper_url: draft.remote_whisper_url ?? "http://127.0.0.1:8765",
+        remote_whisper_model: draft.remote_whisper_model ?? "large-v3-turbo",
+        remote_whisper_api_key: draft.remote_whisper_api_key ?? "",
+        remote_ssh_enabled: Boolean(draft.remote_ssh_enabled),
+        remote_ssh_host: draft.remote_ssh_host ?? "",
+        remote_ssh_port: draft.remote_ssh_port ?? 22,
+        remote_ssh_local_port: draft.remote_ssh_local_port ?? 8765,
+        remote_ssh_remote_port: draft.remote_ssh_remote_port ?? 8765,
+      });
+      setRemoteTestResult(result);
+    } catch (err) {
+      setRemoteTestResult({
+        ok: false,
+        latency_ms: null,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setTestingRemote(false);
+    }
+  };
 
   const handleAddCustomModel = () => {
     const trimmed = customModel.trim();
@@ -46,6 +83,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         transcription_mode: draft.transcription_mode,
         transcription_language: draft.transcription_language,
         whisper_model_size: draft.whisper_model_size,
+        remote_whisper_url: draft.remote_whisper_url,
+        remote_whisper_model: draft.remote_whisper_model,
+        remote_whisper_api_key: draft.remote_whisper_api_key,
+        remote_ssh_enabled: draft.remote_ssh_enabled,
+        remote_ssh_host: draft.remote_ssh_host,
+        remote_ssh_port: draft.remote_ssh_port,
+        remote_ssh_local_port: draft.remote_ssh_local_port,
+        remote_ssh_remote_port: draft.remote_ssh_remote_port,
         gemini_transcriber_model: draft.gemini_transcriber_model,
         active_responder_model: draft.active_responder_model,
         gemini_responder_models: draft.gemini_responder_models,
@@ -102,6 +147,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="w-full rounded-xl border border-gemini-border bg-gemini-bg px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
               >
                 <option value="local">Local Whisper</option>
+                <option value="remote">Remote GPU (SSH / RTX 3090)</option>
                 <option value="gemini">Gemini Audio</option>
                 <option value="openai">OpenAI Whisper</option>
               </select>
@@ -155,6 +201,223 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </select>
             </label>
           </div>
+
+          {/* Remote GPU (SSH / RTX 3090) */}
+          {draft.transcription_mode === "remote" && (
+            <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gemini-accent">
+                  Remote GPU (SSH / RTX 3090)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleTestRemote}
+                  disabled={testingRemote}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-3 py-1.5 text-xs font-medium text-gemini-text transition hover:bg-gemini-hover disabled:opacity-60"
+                >
+                  {testingRemote ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Wifi className="h-3.5 w-3.5 text-gemini-accent" />
+                  )}
+                  <span>
+                    {testingRemote ? "Перевірка..." : "Перевірити з'єднання"}
+                  </span>
+                </button>
+              </div>
+
+              {remoteTestResult && (
+                <div
+                  className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    remoteTestResult.ok
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+                  }`}
+                >
+                  {remoteTestResult.ok ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <div className="space-y-0.5">
+                    {remoteTestResult.ok ? (
+                      <div>
+                        <span className="font-medium">З&apos;єднано</span>
+                        {remoteTestResult.gpu_name ? ` · ${remoteTestResult.gpu_name}` : ""}
+                        {remoteTestResult.device && !remoteTestResult.gpu_name
+                          ? ` · ${remoteTestResult.device}`
+                          : ""}
+                        {remoteTestResult.model ? ` · ${remoteTestResult.model}` : ""}
+                        {remoteTestResult.latency_ms !== null &&
+                        remoteTestResult.latency_ms !== undefined
+                          ? ` · ${remoteTestResult.latency_ms} ms`
+                          : ""}
+                      </div>
+                    ) : (
+                      <div>{remoteTestResult.error || "Помилка з'єднання"}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-gemini-muted">Server URL</span>
+                  <input
+                    type="text"
+                    value={draft.remote_whisper_url ?? "http://127.0.0.1:8765"}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, remote_whisper_url: e.target.value }))
+                    }
+                    placeholder="http://127.0.0.1:8765"
+                    className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-gemini-muted">
+                    API Token (необов&apos;язково)
+                  </span>
+                  <input
+                    type="password"
+                    value={draft.remote_whisper_api_key ?? ""}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, remote_whisper_api_key: e.target.value }))
+                    }
+                    placeholder="Bearer token..."
+                    className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-gemini-muted">
+                    Remote Whisper Model (пресети)
+                  </span>
+                  <select
+                    value={
+                      REMOTE_WHISPER_MODEL_PRESETS.includes(
+                        draft.remote_whisper_model ?? "large-v3-turbo"
+                      )
+                        ? draft.remote_whisper_model ?? "large-v3-turbo"
+                        : "__custom__"
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== "__custom__") {
+                        setDraft((p) => ({ ...p, remote_whisper_model: e.target.value }));
+                      }
+                    }}
+                    className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                  >
+                    {REMOTE_WHISPER_MODEL_PRESETS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                    <option value="__custom__">Власна модель...</option>
+                  </select>
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-gemini-muted">
+                    Назва моделі (або власна)
+                  </span>
+                  <input
+                    type="text"
+                    value={draft.remote_whisper_model ?? "large-v3-turbo"}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, remote_whisper_model: e.target.value }))
+                    }
+                    placeholder="large-v3-turbo"
+                    className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 border-t border-gemini-border/50 pt-3">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.remote_ssh_enabled)}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, remote_ssh_enabled: e.target.checked }))
+                    }
+                    className="h-4 w-4 accent-gemini-accent"
+                  />
+                  <span className="text-xs font-medium text-gemini-text">
+                    Auto-SSH Tunnel (автоматичний ssh -N -L тунель)
+                  </span>
+                </label>
+
+                {draft.remote_ssh_enabled && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <label className="space-y-1 sm:col-span-2">
+                      <span className="text-xs font-medium text-gemini-muted">SSH Host</span>
+                      <input
+                        type="text"
+                        value={draft.remote_ssh_host ?? ""}
+                        onChange={(e) =>
+                          setDraft((p) => ({ ...p, remote_ssh_host: e.target.value }))
+                        }
+                        placeholder="user@192.168.1.50"
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                      />
+                    </label>
+
+                    <label className="space-y-1">
+                      <span className="text-xs font-medium text-gemini-muted">SSH Port</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={draft.remote_ssh_port ?? 22}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            remote_ssh_port: Math.max(1, Number(e.target.value) || 22),
+                          }))
+                        }
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                      />
+                    </label>
+
+                    <label className="space-y-1">
+                      <span className="text-xs font-medium text-gemini-muted">Local Port</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={draft.remote_ssh_local_port ?? 8765}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            remote_ssh_local_port: Math.max(1, Number(e.target.value) || 8765),
+                          }))
+                        }
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                      />
+                    </label>
+
+                    <label className="space-y-1">
+                      <span className="text-xs font-medium text-gemini-muted">Remote Port</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={draft.remote_ssh_remote_port ?? 8765}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            remote_ssh_remote_port: Math.max(1, Number(e.target.value) || 8765),
+                          }))
+                        }
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Gemini Responder Model */}
           <div className="space-y-2 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">

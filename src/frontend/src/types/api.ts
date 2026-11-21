@@ -9,10 +9,18 @@ export interface LayoutRatios {
 }
 
 export interface AppConfig {
-  transcription_mode: "local" | "gemini" | "openai" | string;
+  transcription_mode: "local" | "gemini" | "openai" | "remote" | string;
   transcription_language: string;
   whisper_model_size: string;
   whisper_initial_prompt: string;
+  remote_whisper_url: string;
+  remote_whisper_model: string;
+  remote_whisper_api_key: string;
+  remote_ssh_enabled: boolean;
+  remote_ssh_host: string;
+  remote_ssh_port: number;
+  remote_ssh_local_port: number;
+  remote_ssh_remote_port: number;
   gemini_transcriber_model: string;
   gemini_transcriber_prompt: string;
   gemini_responder_models: string[];
@@ -96,6 +104,16 @@ export interface ContextFileMeta {
   mime_type: string;
   size_bytes: number;
   enabled: boolean;
+}
+
+export interface RemoteWhisperTestResult {
+  ok: boolean;
+  latency_ms: number | null;
+  model?: string | null;
+  device?: string | null;
+  gpu_name?: string | null;
+  model_dir?: string | null;
+  error?: string | null;
 }
 
 export interface AppStateResponse {
