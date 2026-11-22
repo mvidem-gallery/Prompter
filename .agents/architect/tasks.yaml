@@ -732,7 +732,7 @@ tasks:
 
   - id: T-052
     owner: architect-ops
-    status: ready
+    status: done
     title: "Bundle remote_whisper_server.py and copy config.json/keys.py into dist/Prompter in scripts/build_exe.py"
     branch: architect-ops/exe-bundle-remote-script
     depends_on: []
