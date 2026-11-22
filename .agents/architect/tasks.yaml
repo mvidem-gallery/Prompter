@@ -698,7 +698,7 @@ tasks:
 
   - id: T-050
     owner: backend
-    status: ready
+    status: done
     title: "Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty"
     branch: backend/ssh-tunnel-readiness
     depends_on: []
