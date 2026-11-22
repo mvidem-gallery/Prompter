@@ -21,6 +21,7 @@ export interface AppConfig {
   remote_ssh_port: number;
   remote_ssh_local_port: number;
   remote_ssh_remote_port: number;
+  remote_ssh_dir?: string;
   remote_ssh_start_command?: string;
   gemini_transcriber_model: string;
   gemini_transcriber_prompt: string;
@@ -106,6 +107,19 @@ export interface ContextFileMeta {
   mime_type: string;
   size_bytes: number;
   enabled: boolean;
+}
+
+export interface RemoteWhisperTestRequest {
+  remote_whisper_url?: string;
+  remote_whisper_model?: string;
+  remote_whisper_api_key?: string;
+  remote_ssh_enabled?: boolean;
+  remote_ssh_host?: string;
+  remote_ssh_port?: number;
+  remote_ssh_local_port?: number;
+  remote_ssh_remote_port?: number;
+  remote_ssh_dir?: string;
+  remote_ssh_start_command?: string;
 }
 
 export interface RemoteWhisperTestResult {
