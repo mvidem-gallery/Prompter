@@ -463,3 +463,11 @@ reviews:
     patch_id: 0494c2ce0a1538befd13b6e904f646be75be7c41
     verdict: reviewed-ok
     summary: "Added remote_ssh_dir to AppConfig/RemoteWhisperTestRequest types and SettingsModal Remote Working Dir input; npm run build and 62/62 frontend tests pass."
+
+  - change_id: CHG-F-022
+    role: frontend
+    branch: frontend/preserve-transcript-selection
+    commit_sha: 9bc116639a5568d1bf448d9de7ce96ec95dd4afa
+    patch_id: 932857cedef93f87dea8628c7ac3f2fc6ad41308
+    verdict: reviewed-ok
+    summary: "Rendered continuous transcript chunks as stable keyed <span> elements in TranscriptPane.tsx so appending new chunks preserves user selection; npm run build and 63/63 frontend tests pass."

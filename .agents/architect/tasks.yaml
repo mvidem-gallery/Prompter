@@ -838,7 +838,7 @@ tasks:
 
   - id: T-059
     owner: frontend
-    status: ready
+    status: done
     title: "Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection"
     branch: frontend/preserve-transcript-selection
     depends_on: []
