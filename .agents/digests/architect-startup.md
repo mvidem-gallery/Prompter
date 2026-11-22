@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/fix-remote-cuda-dlls` (active)
+- **Prompt Integration Branch:** `prompt/remote-ssh-dir` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,12 +10,12 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-055` (`backend`, **ready**): Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail
-- `T-056` (`architect-ops`, **ready**): Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe
+- `T-057` (`backend`, **ready**): Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
+- `T-058` (`frontend`, **ready**): Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-055`: Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail
-- `architect-ops` -> `T-056`: Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe
+- `backend` -> `T-057`: Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
+- `frontend` -> `T-058`: Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
 - **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)

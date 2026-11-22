@@ -99,3 +99,8 @@ changes:
     branch: backend/remote-cuda-dlls
     status: active
     summary: "Non-breaking fix in RemoteWhisperTranscriber: install nvidia-cublas-cu12 and nvidia-cudnn-cu12 on Windows when missing in remote .venv site-packages, and log HTTPStatusError response detail[:300]"
+  - id: CHG-021
+    class: medium
+    branch: backend/remote-ssh-dir
+    status: active
+    summary: "Non-breaking addition of optional remote_ssh_dir across AppConfig, schemas, ServerRuntime, create_transcriber(), and RemoteWhisperTranscriber (custom remote base dir, scp slash normalization, and --project-dir)"

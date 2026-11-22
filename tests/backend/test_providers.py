@@ -570,6 +570,7 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
             remote_ssh_enabled=True,
             remote_ssh_host="user@rtx3090",
             remote_ssh_start_command="python remote.py",
+            remote_ssh_dir="E:\\prompter-remote",
         )
         with unittest.mock.patch("backend.providers.RemoteWhisperTranscriber") as mock_cls:
             create_transcriber(
@@ -581,6 +582,10 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
             self.assertEqual(
                 mock_cls.call_args.kwargs["ssh_start_command"],
                 "python remote.py",
+            )
+            self.assertEqual(
+                mock_cls.call_args.kwargs["ssh_dir"],
+                "E:\\prompter-remote",
             )
 
     def test_ssh_tunnel_without_start_command_waits_for_health_readiness(self) -> None:
@@ -871,6 +876,68 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
             entries_empty, _ = log_mgr.get_entries_since(0)
             self.assertEqual(len(entries_empty), 1)
             self.assertNotIn("detail=", entries_empty[0].message)
+
+    def test_auto_bootstrap_custom_ssh_dir_windows_path(self) -> None:
+        mock_client = MagicMock()
+        health_ok_resp = MagicMock()
+        health_ok_resp.json.return_value = {
+            "status": "ok",
+            "model": "large-v3-turbo",
+            "device": "cuda",
+        }
+
+        def fake_get(*_args, **_kwargs):
+            if popen_factory.call_count < 2:
+                raise RuntimeError("connection refused")
+            return health_ok_resp
+
+        mock_client.get.side_effect = fake_get
+
+        plain_proc = MagicMock()
+        plain_proc.poll.return_value = None
+        bootstrap_proc = MagicMock()
+        bootstrap_proc.poll.return_value = None
+        popen_factory = MagicMock(side_effect=[plain_proc, bootstrap_proc])
+        run_factory = MagicMock(
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+            ]
+        )
+
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            provider = RemoteWhisperTranscriber(
+                base_url="http://127.0.0.1:8766",
+                model="large-v3-turbo",
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_port=22,
+                ssh_local_port=8766,
+                ssh_remote_port=8766,
+                ssh_dir="E:\\prompter-remote",
+                ssh_ready_timeout=5.0,
+                ssh_probe_timeout=0.25,
+                ssh_bootstrap_timeout=60.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=popen_factory,
+                run_factory=run_factory,
+            )
+
+        mkdir_cmd = run_factory.call_args_list[0].args[0]
+        self.assertIn("pathlib.Path('E:/prompter-remote').expanduser()", mkdir_cmd[-1])
+
+        scp_cmd = run_factory.call_args_list[1].args[0]
+        self.assertEqual(scp_cmd[-1], "user@rtx3090:E:/prompter-remote/remote_whisper_server.py")
+
+        boot_cmd = popen_factory.call_args_list[1].args[0]
+        remote_py = boot_cmd[-1]
+        self.assertIn("pathlib.Path('E:/prompter-remote').expanduser()", remote_py)
+        self.assertIn("'--project-dir', str(base)", remote_py)
+        self.assertNotIn("Path.home() / '.prompter-remote'", remote_py)
+
+        provider.close()
 
 
 if __name__ == "__main__":

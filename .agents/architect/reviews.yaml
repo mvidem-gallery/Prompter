@@ -447,3 +447,19 @@ reviews:
     patch_id: f0086c320409690756b0ca5411cd75af2d6339d0
     verdict: reviewed-ok
     summary: "Added structured HTTP 500 error details and traceback logging to scripts/remote_whisper_server.py /transcribe."
+
+  - change_id: CHG-021
+    role: backend
+    branch: backend/remote-ssh-dir
+    commit_sha: d3e6729492a7ab70cd2a245e07aa60944b4180ca
+    patch_id: ace359492b57624a239b4429a0f330d8bec624df
+    verdict: reviewed-ok
+    summary: "Added configurable remote_ssh_dir across AppConfig, schemas, ServerRuntime, create_transcriber(), and RemoteWhisperTranscriber (--project-dir + scp path normalization); 75/75 backend tests pass."
+
+  - change_id: CHG-F-021
+    role: frontend
+    branch: frontend/remote-ssh-dir
+    commit_sha: 1a59dd94ca58070385054300063f8e31cc734753
+    patch_id: 0494c2ce0a1538befd13b6e904f646be75be7c41
+    verdict: reviewed-ok
+    summary: "Added remote_ssh_dir to AppConfig/RemoteWhisperTestRequest types and SettingsModal Remote Working Dir input; npm run build and 62/62 frontend tests pass."

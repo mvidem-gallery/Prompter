@@ -494,6 +494,7 @@ class TestServerBridge(unittest.TestCase):
                         "remote_ssh_local_port": 8899,
                         "remote_ssh_remote_port": 8765,
                         "remote_ssh_start_command": "cd ~/Prompter && python scripts/remote_whisper_server.py",
+                        "remote_ssh_dir": "E:\\prompter-remote",
                     },
                 )
                 self.assertEqual(update_res.status_code, 200)
@@ -505,6 +506,7 @@ class TestServerBridge(unittest.TestCase):
                     cfg_data["remote_ssh_start_command"],
                     "cd ~/Prompter && python scripts/remote_whisper_server.py",
                 )
+                self.assertEqual(cfg_data["remote_ssh_dir"], "E:\\prompter-remote")
 
                 fake_http = MagicMock()
                 fake_resp = MagicMock()
@@ -553,6 +555,7 @@ class TestServerBridge(unittest.TestCase):
                             "remote_ssh_enabled": True,
                             "remote_ssh_host": "user@gpu",
                             "remote_ssh_start_command": "python start_remote.py",
+                            "remote_ssh_dir": "D:\\remote-dir",
                         },
                     )
                 self.assertEqual(probe_ssh.status_code, 200)
@@ -700,6 +703,7 @@ class TestServerBridge(unittest.TestCase):
             prewarmed_model.ssh_local_port = 8766
             prewarmed_model.ssh_remote_port = 8766
             prewarmed_model.ssh_start_command = ""
+            prewarmed_model.ssh_dir = ""
             prewarmed_model._closed = False
             prewarmed_model.probe_health.return_value = {
                 "ok": True,
