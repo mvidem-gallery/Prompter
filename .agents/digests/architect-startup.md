@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-055` (`backend`, **ready**): Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail
+- `T-056` (`architect-ops`, **ready**): Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-055`: Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail
+- `architect-ops` -> `T-056`: Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
