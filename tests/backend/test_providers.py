@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 import tempfile
@@ -473,6 +474,9 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         fake_proc = MagicMock()
         fake_proc.poll.return_value = None
+        close_order: list[str] = []
+        fake_proc.stdin.close.side_effect = lambda: close_order.append("stdin.close")
+        fake_proc.terminate.side_effect = lambda: close_order.append("terminate")
         popen_factory = MagicMock(return_value=fake_proc)
 
         start_cmd = "cd ~/Prompter && python scripts/remote_whisper_server.py --port 8766"
@@ -510,9 +514,12 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                 start_cmd,
             ],
         )
+        self.assertEqual(popen_factory.call_args.kwargs["stdin"], subprocess.PIPE)
         self.assertEqual(mock_client.get.call_count, 3)
         provider.close()
+        fake_proc.stdin.close.assert_called_once()
         fake_proc.terminate.assert_called_once()
+        self.assertEqual(close_order, ["stdin.close", "terminate"])
 
     def test_ssh_start_command_fails_fast_and_cleans_up(self) -> None:
         mock_client = MagicMock()
@@ -590,6 +597,9 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         fake_proc = MagicMock()
         fake_proc.poll.return_value = None
+        close_order: list[str] = []
+        fake_proc.stdin.close.side_effect = lambda: close_order.append("stdin.close")
+        fake_proc.terminate.side_effect = lambda: close_order.append("terminate")
         popen_factory = MagicMock(return_value=fake_proc)
 
         with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
@@ -610,9 +620,12 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         cmd = popen_factory.call_args.args[0]
         self.assertIn("-N", cmd)
+        self.assertEqual(popen_factory.call_args.kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(mock_client.get.call_count, 3)
         provider.close()
+        fake_proc.stdin.close.assert_called_once()
         fake_proc.terminate.assert_called_once()
+        self.assertEqual(close_order, ["stdin.close", "terminate"])
 
     def test_ssh_tunnel_without_start_command_early_exit_and_timeout(self) -> None:
         mock_client = MagicMock()
@@ -716,6 +729,9 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
         plain_proc.poll.return_value = None
         bootstrap_proc = MagicMock()
         bootstrap_proc.poll.return_value = None
+        boot_close_order: list[str] = []
+        bootstrap_proc.stdin.close.side_effect = lambda: boot_close_order.append("stdin.close")
+        bootstrap_proc.terminate.side_effect = lambda: boot_close_order.append("terminate")
         popen_factory = MagicMock(side_effect=[plain_proc, bootstrap_proc])
 
         run_results = [
@@ -759,6 +775,8 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
         self.assertEqual(scp_cmd[4], "user@rtx3090:~/.prompter-remote/remote_whisper_server.py")
 
         # Verify bootstrap ssh -L command (no -N, shell-agnostic python -c)
+        self.assertEqual(popen_factory.call_args_list[0].kwargs["stdin"], subprocess.DEVNULL)
+        self.assertEqual(popen_factory.call_args_list[1].kwargs["stdin"], subprocess.PIPE)
         boot_cmd = popen_factory.call_args_list[1].args[0]
         self.assertNotIn("-N", boot_cmd)
         self.assertEqual(boot_cmd[0:3], ["ssh", "-L", "8766:127.0.0.1:9000"])
@@ -769,10 +787,13 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
         self.assertIn("faster-whisper", remote_py)
         self.assertIn("'--port', '9000'", remote_py)
         self.assertIn("'--model', 'large-v3-turbo'", remote_py)
+        self.assertIn("'--exit-on-disconnect'", remote_py)
         self.assertIn("'--api-key', 'sec-tok'", remote_py)
 
         provider.close()
+        bootstrap_proc.stdin.close.assert_called_once()
         bootstrap_proc.terminate.assert_called_once()
+        self.assertEqual(boot_close_order, ["stdin.close", "terminate"])
 
         # Verify scp failure surfaces RuntimeError
         mock_client_fail = MagicMock()
