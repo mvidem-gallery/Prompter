@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-050` (`backend`, **ready**): Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-050`: Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
 
 ## Review SLA Queue (Backend)
 - None
