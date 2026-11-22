@@ -1,8 +1,8 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/auto-remote-startup` (active)
+- **Prompt Integration Branch:** `prompt/fix-remote-cuda-dlls` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
-- **Unreviewed Cap Status:** Backend `1/3` | Frontend `0/3`
+- **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
 
 ## Last Sub-Run Exit Signals
 - `backend`: _no exit.json_
@@ -10,16 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-053` (`architect-ops`, **ready**): Add --exit-on-disconnect stdin-EOF watchdog to scripts/remote_whisper_server.py for automatic GPU/process cleanup
-- `T-054` (`backend`, **ready**): Pass --exit-on-disconnect and keep live SSH stdin pipe in RemoteWhisperTranscriber so server cleans up on disconnect
+- None
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-053`: Add --exit-on-disconnect stdin-EOF watchdog to scripts/remote_whisper_server.py for automatic GPU/process cleanup
-- `backend` -> `T-054`: Pass --exit-on-disconnect and keep live SSH stdin pipe in RemoteWhisperTranscriber so server cleans up on disconnect
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
-- `CHG-018` [medium] (`backend/auto-remote-startup`): Non-breaking extension of RemoteWhisperTranscriber and ServerRuntime: auto-bootstrap remote_whisper_server.py over scp/ssh when /health is unreachable, and pre-warm/reuse RemoteWhisperTranscriber in background on startup
+- None
 
 ## Review SLA Queue (Frontend)
 - None
