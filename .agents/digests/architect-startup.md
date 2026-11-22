@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-057` (`backend`, **ready**): Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
+- `T-058` (`frontend`, **ready**): Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-057`: Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
+- `frontend` -> `T-058`: Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
