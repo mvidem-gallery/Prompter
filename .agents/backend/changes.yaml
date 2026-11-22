@@ -89,3 +89,8 @@ changes:
     branch: backend/auto-remote-startup
     status: active
     summary: "Non-breaking extension of RemoteWhisperTranscriber and ServerRuntime: auto-bootstrap remote_whisper_server.py over scp/ssh when /health is unreachable, and pre-warm/reuse RemoteWhisperTranscriber in background on startup"
+  - id: CHG-019
+    class: medium
+    branch: backend/ssh-exit-on-disconnect
+    status: active
+    summary: "Non-breaking extension of RemoteWhisperTranscriber: pass --exit-on-disconnect in auto-bootstrap command, use stdin=subprocess.PIPE for remote SSH commands, and close proc.stdin before proc.terminate() on close()"

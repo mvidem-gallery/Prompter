@@ -250,7 +250,7 @@ class RemoteWhisperTranscriber:
         emit_status(self._log_manager, "whisper", f"Запуск SSH-тунелю до {self.ssh_host}...", "busy")
         proc = self._popen_factory(
             cmd,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if remote_cmd else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
@@ -331,6 +331,7 @@ class RemoteWhisperTranscriber:
             repr(str(self.ssh_remote_port)),
             "'--model'",
             repr(self.model),
+            "'--exit-on-disconnect'",
         ]
         if self.api_key:
             args_list.extend(["'--api-key'", repr(self.api_key)])
@@ -395,10 +396,16 @@ class RemoteWhisperTranscriber:
         self._wait_for_remote_ready(timeout=self.ssh_bootstrap_timeout)
 
     def _stop_ssh_process(self) -> None:
-        """Terminate the managed SSH subprocess if it is running."""
+        """Close stdin and terminate the managed SSH subprocess if it is running."""
         proc = self._ssh_process
         self._ssh_process = None
         if proc is not None:
+            stdin = getattr(proc, "stdin", None)
+            if stdin is not None:
+                try:
+                    stdin.close()
+                except Exception:
+                    pass
             try:
                 if proc.poll() is None:
                     proc.terminate()
