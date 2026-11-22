@@ -12,6 +12,8 @@ import unittest
 from unittest.mock import MagicMock
 import wave
 
+import httpx
+
 _SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
@@ -785,6 +787,10 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
         self.assertIn(".prompter-remote", remote_py)
         self.assertIn(".venv", remote_py)
         self.assertIn("faster-whisper", remote_py)
+        self.assertIn("nvidia/cublas/bin", remote_py)
+        self.assertIn("nvidia/cudnn/bin", remote_py)
+        self.assertIn("nvidia-cublas-cu12", remote_py)
+        self.assertIn("nvidia-cudnn-cu12", remote_py)
         self.assertIn("'--port', '9000'", remote_py)
         self.assertIn("'--model', 'large-v3-turbo'", remote_py)
         self.assertIn("'--exit-on-disconnect'", remote_py)
@@ -819,6 +825,52 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                     run_factory=run_fail,
                 )
         self.assertIn("scp", str(ctx.exception))
+
+    def test_get_transcription_logs_http_status_error_detail(self) -> None:
+        mock_client = MagicMock()
+        log_mgr = LogManager(emit_to_stdlib=False)
+        provider = RemoteWhisperTranscriber(
+            base_url="http://127.0.0.1:8765",
+            log_manager=log_mgr,
+            client=mock_client,
+        )
+
+        req = httpx.Request("POST", "http://127.0.0.1:8765/transcribe")
+        long_detail = "Library cublas64_12.dll is not found or cannot be loaded: " + ("x" * 400)
+        resp = httpx.Response(500, request=req, text=long_detail)
+        err_resp = MagicMock()
+        err_resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "Server error '500 Internal Server Error'",
+            request=req,
+            response=resp,
+        )
+        mock_client.post.return_value = err_resp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "sample.wav"
+            _write_test_wav(wav_path)
+            log_mgr.clear_logs()
+            self.assertEqual(provider.get_transcription(str(wav_path)), "")
+
+            entries, _ = log_mgr.get_entries_since(0)
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0].level, "ERROR")
+            self.assertIn("500", entries[0].message)
+            self.assertIn("Library cublas64_12.dll is not found", entries[0].message)
+            self.assertNotIn("x" * 310, entries[0].message)
+
+            # Empty response body should still log cleanly without trailing detail=
+            log_mgr.clear_logs()
+            empty_resp = httpx.Response(500, request=req, text="")
+            err_resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+                "Server error '500 Internal Server Error'",
+                request=req,
+                response=empty_resp,
+            )
+            self.assertEqual(provider.get_transcription(str(wav_path)), "")
+            entries_empty, _ = log_mgr.get_entries_since(0)
+            self.assertEqual(len(entries_empty), 1)
+            self.assertNotIn("detail=", entries_empty[0].message)
 
 
 if __name__ == "__main__":
