@@ -140,6 +140,7 @@ class RemoteWhisperTranscriber:
         ssh_local_port: int = 8766,
         ssh_remote_port: int = 8766,
         ssh_start_command: str = "",
+        ssh_dir: str = "",
         ssh_ready_timeout: float = 25.0,
         ssh_bootstrap_timeout: float = 300.0,
         ssh_probe_timeout: float = 2.0,
@@ -164,6 +165,7 @@ class RemoteWhisperTranscriber:
         self.ssh_local_port = int(ssh_local_port)
         self.ssh_remote_port = int(ssh_remote_port)
         self.ssh_start_command = (ssh_start_command or "").strip()
+        self.ssh_dir = (ssh_dir or "").strip()
         self.ssh_ready_timeout = max(0.5, float(ssh_ready_timeout))
         self.ssh_bootstrap_timeout = max(self.ssh_ready_timeout, float(ssh_bootstrap_timeout))
         self.ssh_probe_timeout = max(0.2, float(ssh_probe_timeout))
@@ -322,8 +324,27 @@ class RemoteWhisperTranscriber:
             f"Віддалений Whisper не відповів на /health протягом {wait_timeout:.0f}с: {last_error}"
         )
 
+    def _remote_base_expr(self) -> str:
+        """Return the Python expression for the remote base directory."""
+        if self.ssh_dir:
+            normalized = self.ssh_dir.replace("\\", "/")
+            if len(normalized) > 1 and not normalized.endswith(":/"):
+                normalized = normalized.rstrip("/")
+            return f"pathlib.Path({repr(normalized)}).expanduser()"
+        return "pathlib.Path.home() / '.prompter-remote'"
+
+    def _scp_destination(self) -> str:
+        """Return the scp destination path for remote_whisper_server.py."""
+        if self.ssh_dir:
+            base = self.ssh_dir.replace("\\", "/")
+            if not base.endswith("/"):
+                base = f"{base}/"
+            return f"{self.ssh_host}:{base}remote_whisper_server.py"
+        return f"{self.ssh_host}:~/.prompter-remote/remote_whisper_server.py"
+
     def _build_remote_bootstrap_command(self) -> str:
         """Build a shell-agnostic python -c command to bootstrap and run remote_whisper_server.py."""
+        base_expr = self._remote_base_expr()
         args_list = [
             "str(py)",
             "str(base / 'remote_whisper_server.py')",
@@ -333,12 +354,14 @@ class RemoteWhisperTranscriber:
             repr(self.model),
             "'--exit-on-disconnect'",
         ]
+        if self.ssh_dir:
+            args_list.extend(["'--project-dir'", "str(base)"])
         if self.api_key:
             args_list.extend(["'--api-key'", repr(self.api_key)])
         args_expr = "[" + ", ".join(args_list) + "]"
         py_code = (
             "import os, pathlib, subprocess, sys, venv; "
-            "base = pathlib.Path.home() / '.prompter-remote'; "
+            f"base = {base_expr}; "
             "base.mkdir(parents=True, exist_ok=True); "
             "vdir = base / '.venv'; "
             "py = vdir / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'); "
@@ -356,12 +379,14 @@ class RemoteWhisperTranscriber:
     def _bootstrap_remote_server(self, script_path: Path) -> None:
         """Upload remote_whisper_server.py via scp and bootstrap/start it over SSH."""
         self._stop_ssh_process()
+        remote_label = self.ssh_dir or "~/.prompter-remote"
+        base_expr = self._remote_base_expr()
         emit_status(self._log_manager, "whisper", "Розгортання віддаленого Whisper...", "busy")
         emit_log(
             self._log_manager,
             "INFO",
             "RemoteWhisper",
-            f"Авто-розгортання {script_path.name} на {self.ssh_host} (~/.prompter-remote)...",
+            f"Авто-розгортання {script_path.name} на {self.ssh_host} ({remote_label})...",
         )
 
         mkdir_cmd = [
@@ -369,14 +394,14 @@ class RemoteWhisperTranscriber:
             "-p",
             str(self.ssh_port),
             self.ssh_host,
-            'python -c "import pathlib; (pathlib.Path.home() / \'.prompter-remote\').mkdir(parents=True, exist_ok=True)"',
+            f'python -c "import pathlib; ({base_expr}).mkdir(parents=True, exist_ok=True)"',
         ]
         mkdir_res = self._run_factory(mkdir_cmd, capture_output=True, text=True, timeout=30.0)
         if getattr(mkdir_res, "returncode", 0) != 0:
             err = (getattr(mkdir_res, "stderr", "") or "").strip()
             emit_status(self._log_manager, "whisper", "Помилка підготовки SSH-каталогу", "error")
             raise RuntimeError(
-                f"Не вдалося створити ~/.prompter-remote на {self.ssh_host}: {err or mkdir_res.returncode}"
+                f"Не вдалося створити {remote_label} на {self.ssh_host}: {err or mkdir_res.returncode}"
             )
 
         scp_cmd = [
@@ -384,7 +409,7 @@ class RemoteWhisperTranscriber:
             "-P",
             str(self.ssh_port),
             str(script_path),
-            f"{self.ssh_host}:~/.prompter-remote/remote_whisper_server.py",
+            self._scp_destination(),
         ]
         scp_res = self._run_factory(scp_cmd, capture_output=True, text=True, timeout=60.0)
         if getattr(scp_res, "returncode", 0) != 0:

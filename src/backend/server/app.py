@@ -110,6 +110,7 @@ _AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
     "remote_ssh_local_port",
     "remote_ssh_remote_port",
     "remote_ssh_start_command",
+    "remote_ssh_dir",
     "gemini_transcriber_model",
     "transcription_language",
 )
@@ -205,6 +206,7 @@ def _remote_model_key(cfg: AppConfig) -> tuple[Any, ...]:
         int(cfg.remote_ssh_local_port),
         int(cfg.remote_ssh_remote_port),
         (cfg.remote_ssh_start_command or "").strip(),
+        (cfg.remote_ssh_dir or "").strip(),
     )
 
 
@@ -219,6 +221,7 @@ def _remote_connection_matches(
     ssh_local_port: int,
     ssh_remote_port: int,
     ssh_start_command: str,
+    ssh_dir: str = "",
 ) -> bool:
     """Check whether an existing RemoteWhisperTranscriber matches the given connection settings."""
     if model is None or getattr(model, "_closed", False):
@@ -234,6 +237,7 @@ def _remote_connection_matches(
         and int(getattr(model, "ssh_local_port", 8766)) == int(ssh_local_port)
         and int(getattr(model, "ssh_remote_port", 8766)) == int(ssh_remote_port)
         and (getattr(model, "ssh_start_command", "") or "").strip() == (ssh_start_command or "").strip()
+        and (getattr(model, "ssh_dir", "") or "").strip() == (ssh_dir or "").strip()
     )
 
 
@@ -1103,6 +1107,11 @@ class ServerRuntime:
                 if request is not None and request.remote_ssh_start_command is not None
                 else cfg.remote_ssh_start_command
             )
+            ssh_dir = (
+                request.remote_ssh_dir
+                if request is not None and request.remote_ssh_dir is not None
+                else cfg.remote_ssh_dir
+            )
             active_model = getattr(self.transcriber, "audio_model", None) if self.recording else None
             prewarmed_model = self._prewarmed_remote_model
 
@@ -1117,6 +1126,7 @@ class ServerRuntime:
                 ssh_local_port=ssh_local_port,
                 ssh_remote_port=ssh_remote_port,
                 ssh_start_command=ssh_start_command,
+                ssh_dir=ssh_dir,
             ):
                 return RemoteWhisperTestResponse(**candidate.probe_health())
 
@@ -1133,6 +1143,7 @@ class ServerRuntime:
                     ssh_local_port=ssh_local_port,
                     ssh_remote_port=ssh_remote_port,
                     ssh_start_command=ssh_start_command,
+                    ssh_dir=ssh_dir,
                     log_manager=self.log_manager,
                 )
                 return RemoteWhisperTestResponse(**temp_provider.probe_health())
