@@ -94,3 +94,8 @@ changes:
     branch: backend/ssh-exit-on-disconnect
     status: active
     summary: "Non-breaking extension of RemoteWhisperTranscriber: pass --exit-on-disconnect in auto-bootstrap command, use stdin=subprocess.PIPE for remote SSH commands, and close proc.stdin before proc.terminate() on close()"
+  - id: CHG-020
+    class: medium
+    branch: backend/remote-cuda-dlls
+    status: active
+    summary: "Non-breaking fix in RemoteWhisperTranscriber: install nvidia-cublas-cu12 and nvidia-cudnn-cu12 on Windows when missing in remote .venv site-packages, and log HTTPStatusError response detail[:300]"

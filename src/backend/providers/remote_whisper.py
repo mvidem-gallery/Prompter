@@ -343,8 +343,11 @@ class RemoteWhisperTranscriber:
             "vdir = base / '.venv'; "
             "py = vdir / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'); "
             "not py.exists() and venv.create(str(vdir), with_pip=True); "
+            "sp = vdir / ('Lib/site-packages' if os.name == 'nt' else ''); "
+            "need_cuda = os.name == 'nt' and not ((sp / 'nvidia/cublas/bin').is_dir() and (sp / 'nvidia/cudnn/bin').is_dir()); "
             "chk = subprocess.run([str(py), '-c', 'import fastapi, uvicorn, multipart, faster_whisper'], capture_output=True); "
-            "chk.returncode != 0 and subprocess.check_call([str(py), '-m', 'pip', 'install', 'fastapi', 'uvicorn', 'python-multipart', 'faster-whisper']); "
+            "pkgs = ['fastapi', 'uvicorn', 'python-multipart', 'faster-whisper'] + (['nvidia-cublas-cu12', 'nvidia-cudnn-cu12'] if os.name == 'nt' else []); "
+            "(chk.returncode != 0 or need_cuda) and subprocess.check_call([str(py), '-m', 'pip', 'install', *pkgs]); "
             f"sys.exit(subprocess.call({args_expr}))"
         )
         safe_py_code = py_code.replace('"', '\\"')
@@ -455,6 +458,18 @@ class RemoteWhisperTranscriber:
             response.raise_for_status()
             payload = response.json()
             return str(payload.get("text", "") or "").strip()
+        except httpx.HTTPStatusError as exc:
+            detail = (exc.response.text or "").strip()[:300] if exc.response is not None else ""
+            msg = f"Помилка віддаленої транскрибації: {exc}"
+            if detail:
+                msg = f"{msg} | detail={detail}"
+            emit_log(
+                self._log_manager,
+                "ERROR",
+                "RemoteWhisper",
+                msg,
+            )
+            return ""
         except Exception as exc:
             emit_log(
                 self._log_manager,

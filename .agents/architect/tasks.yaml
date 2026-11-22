@@ -771,3 +771,30 @@ tasks:
       - "When launching the SSH command with --exit-on-disconnect (or ssh_start_command), use stdin=subprocess.PIPE (instead of subprocess.DEVNULL) so SSH keeps remote stdin open while the connection is active, and close proc.stdin before proc.terminate() in RemoteWhisperTranscriber.close() so the remote server immediately detects disconnect and frees GPU resources."
       - "Add/update unit tests in tests/backend/test_providers.py verifying --exit-on-disconnect is passed and stdin=subprocess.PIPE is used & closed on close(); verify python -m unittest discover -s tests/backend passes."
       - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-055
+    owner: backend
+    status: done
+    title: "Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail"
+    branch: backend/remote-cuda-dlls
+    depends_on: []
+    targets:
+      - "src/backend/providers/remote_whisper.py"
+      - "tests/backend/test_providers.py"
+    acceptance:
+      - "In src/backend/providers/remote_whisper.py, update the remote auto-bootstrap command so on Windows (os.name == 'nt') it checks whether nvidia/cublas/bin and nvidia/cudnn/bin exist in the remote .venv site-packages, and if missing installs nvidia-cublas-cu12 and nvidia-cudnn-cu12 alongside fastapi/uvicorn/python-multipart/faster-whisper (fixing 'Library cublas64_12.dll is not found or cannot be loaded')."
+      - "In RemoteWhisperTranscriber.get_transcription(), when httpx.HTTPStatusError is raised, include exc.response.text[:300] (if non-empty) in the logged error message so remote server error details are visible."
+      - "Add/update unit tests in tests/backend/test_providers.py verifying the CUDA DLL package bootstrap check and HTTPStatusError response detail logging; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-056
+    owner: architect-ops
+    status: done
+    title: "Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe"
+    branch: architect-ops/remote-error-detail
+    depends_on: []
+    targets:
+      - "scripts/remote_whisper_server.py"
+    acceptance:
+      - "In scripts/remote_whisper_server.py /transcribe endpoint, catch unexpected exceptions (after HTTPException re-raise), log traceback via traceback.print_exc(), and raise HTTPException(status_code=500, detail=f'{type(exc).__name__}: {exc}') so clients see the exact failure reason."
+      - "Verify syntax/tests pass and register as Medium in .agents/architect-ops/changes.yaml, exiting with DONE or AWAITING_REVIEW."

@@ -89,3 +89,9 @@ changes:
     branch: architect-ops/remote-exit-on-disconnect
     status: active
     summary: "Non-breaking remote server lifecycle update: add --exit-on-disconnect stdin-EOF watchdog and shared GPU/model cleanup helper in scripts/remote_whisper_server.py."
+  - id: CHG-O-016
+    task_id: T-056
+    class: medium
+    branch: architect-ops/remote-error-detail
+    status: active
+    summary: "Non-breaking error-handling update: log tracebacks and return structured HTTP 500 error details on unexpected exceptions in scripts/remote_whisper_server.py /transcribe."
