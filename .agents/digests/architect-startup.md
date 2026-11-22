@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/fix-ssh-tunnel-readiness` (active)
+- **Prompt Integration Branch:** `prompt/auto-remote-startup` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-050` (`backend`, **ready**): Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-050`: Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
+- None
 
 ## Review SLA Queue (Backend)
 - None
