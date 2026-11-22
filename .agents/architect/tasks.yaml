@@ -713,7 +713,7 @@ tasks:
 
   - id: T-051
     owner: backend
-    status: ready
+    status: done
     title: "Auto-bootstrap remote_whisper_server.py over SSH and pre-warm RemoteWhisperTranscriber on app startup"
     branch: backend/auto-remote-startup
     depends_on: []
@@ -743,3 +743,31 @@ tasks:
       - "In scripts/build_exe.py, after building dist/Prompter/ (--onedir), copy config.json and keys.py from repo root into dist/Prompter/ if they exist on disk, so Prompter.exe immediately picks up the user's configuration."
       - "Run python scripts/build_exe.py --skip-frontend-build to verify dist/Prompter/Prompter.exe builds cleanly and dist/Prompter/ contains config.json/keys.py (if present) and bundled scripts/remote_whisper_server.py; clean temporary build/spec artifacts so git status remains clean."
       - "Register as Medium in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-053
+    owner: architect-ops
+    status: ready
+    title: "Add --exit-on-disconnect stdin-EOF watchdog to scripts/remote_whisper_server.py for automatic GPU/process cleanup"
+    branch: architect-ops/remote-exit-on-disconnect
+    depends_on: [T-052]
+    targets:
+      - "scripts/remote_whisper_server.py"
+    acceptance:
+      - "In scripts/remote_whisper_server.py, add --exit-on-disconnect CLI flag (default False so manual runs stay alive)."
+      - "When --exit-on-disconnect is passed, start a daemon watchdog thread that reads sys.stdin (e.g. sys.stdin.buffer.read(1) / sys.stdin.read(1)) until EOF or OSError/ValueError; when stdin closes (SSH disconnected or client exited), clear the loaded Whisper model from state, run gc.collect() (and torch.cuda.empty_cache() if torch is loaded), signal server.should_exit = True (with a short grace period fallback os._exit(0)), so all GPU VRAM and server processes are released immediately."
+      - "Verify syntax/existing tests pass and register as Medium in .agents/architect-ops/changes.yaml, exiting with DONE or AWAITING_REVIEW."
+
+  - id: T-054
+    owner: backend
+    status: ready
+    title: "Pass --exit-on-disconnect and keep live SSH stdin pipe in RemoteWhisperTranscriber so server cleans up on disconnect"
+    branch: backend/ssh-exit-on-disconnect
+    depends_on: []
+    targets:
+      - "src/backend/providers/remote_whisper.py"
+      - "tests/backend/test_providers.py"
+    acceptance:
+      - "In src/backend/providers/remote_whisper.py, pass --exit-on-disconnect in the auto-bootstrap remote_whisper_server.py command."
+      - "When launching the SSH command with --exit-on-disconnect (or ssh_start_command), use stdin=subprocess.PIPE (instead of subprocess.DEVNULL) so SSH keeps remote stdin open while the connection is active, and close proc.stdin before proc.terminate() in RemoteWhisperTranscriber.close() so the remote server immediately detects disconnect and frees GPU resources."
+      - "Add/update unit tests in tests/backend/test_providers.py verifying --exit-on-disconnect is passed and stdin=subprocess.PIPE is used & closed on close(); verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
