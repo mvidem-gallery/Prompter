@@ -835,3 +835,18 @@ tasks:
       - "In src/frontend/src/components/SettingsModal.tsx (Auto-SSH Tunnel section), add a Remote Working Dir input bound to draft.remote_ssh_dir ?? '' (placeholder 'E:\\prompter-remote') and include remote_ssh_dir in handleSave() and handleTestRemote()."
       - "Verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
       - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-059
+    owner: frontend
+    status: done
+    title: "Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection"
+    branch: frontend/preserve-transcript-selection
+    depends_on: []
+    targets:
+      - "src/frontend/src/components/TranscriptPane.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "In src/frontend/src/components/TranscriptPane.tsx (!liveMode continuous transcript card), replace the single concatenated {continuousText} text node with a memoized list of non-empty entries rendered as stable keyed <span> elements (e.g. key={idx} with leading space separator) inside the <p> container, so appending new transcript chunks only appends new DOM <span> nodes without mutating or remounting earlier <span> text nodes."
+      - "Keep the existing visual continuous-text appearance, Copy button, pending buffer, and floating selection popover working identically."
+      - "Update/add unit checks in tests/frontend/test_react_and_main.py verifying TranscriptPane renders per-chunk spans instead of replacing a single continuousText node; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
+      - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."

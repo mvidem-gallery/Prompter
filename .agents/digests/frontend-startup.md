@@ -4,13 +4,12 @@
 - **Unreviewed Changes:** `0/3` (4th forces `AWAITING_REVIEW`)
 
 ## Assigned Tasks
-- `T-058` [ready] (`frontend/remote-ssh-dir`): Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
-  - Target / Integrate: `src/frontend/src/types/api.ts`
-  - Target / Integrate: `src/frontend/src/components/SettingsModal.tsx`
+- `T-059` [ready] (`frontend/preserve-transcript-selection`): Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
+  - Target / Integrate: `src/frontend/src/components/TranscriptPane.tsx`
   - Target / Integrate: `tests/frontend/test_react_and_main.py`
-  - Acceptance: Add remote_ssh_dir?: string; to AppConfig and RemoteWhisperTestRequest in src/frontend/src/types/api.ts.
-  - Acceptance: In src/frontend/src/components/SettingsModal.tsx (Auto-SSH Tunnel section), add a Remote Working Dir input bound to draft.remote_ssh_dir ?? '' (placeholder 'E:\prompter-remote') and include remote_ssh_dir in handleSave() and handleTestRemote().
-  - Acceptance: Verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass.
+  - Acceptance: In src/frontend/src/components/TranscriptPane.tsx (!liveMode continuous transcript card), replace the single concatenated {continuousText} text node with a memoized list of non-empty entries rendered as stable keyed <span> elements (e.g. key={idx} with leading space separator) inside the <p> container, so appending new transcript chunks only appends new DOM <span> nodes without mutating or remounting earlier <span> text nodes.
+  - Acceptance: Keep the existing visual continuous-text appearance, Copy button, pending buffer, and floating selection popover working identically.
+  - Acceptance: Update/add unit checks in tests/frontend/test_react_and_main.py verifying TranscriptPane renders per-chunk spans instead of replacing a single continuousText node; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass.
   - Acceptance: Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW.
 
 ## Flagged Changes (Fix Required)

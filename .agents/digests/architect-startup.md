@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/remote-ssh-dir` (active)
+- **Prompt Integration Branch:** `prompt/preserve-transcript-selection` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,13 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-057` (`backend`, **ready**): Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
-- `T-058` (`frontend`, **ready**): Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
+- `T-059` (`frontend`, **ready**): Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-057`: Add configurable remote_ssh_dir (e.g. E:\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime
-- `frontend` -> `T-058`: Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- `frontend` -> `T-059`: Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
 
 ## Review SLA Queue (Backend)
 - None
