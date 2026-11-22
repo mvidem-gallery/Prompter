@@ -74,13 +74,17 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
     );
   }, [entries, query]);
 
-  const continuousText = useMemo(
+  const continuousChunks = useMemo(
     () =>
       filtered
         .map((entry) => entry.text.trim())
-        .filter(Boolean)
-        .join(" "),
+        .filter(Boolean),
     [filtered]
+  );
+
+  const continuousText = useMemo(
+    () => continuousChunks.join(" "),
+    [continuousChunks]
   );
 
   const {
@@ -278,7 +282,12 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
           ) : !liveMode ? (
             <div className="rounded-xl border border-gemini-border/40 bg-gemini-bg/60 p-3">
               <p className="select-text whitespace-pre-wrap text-[0.94em] leading-relaxed text-gemini-text">
-                {continuousText}
+                {continuousChunks.map((chunk, idx) => (
+                  <span key={idx}>
+                    {idx > 0 ? " " : ""}
+                    {chunk}
+                  </span>
+                ))}
               </p>
             </div>
           ) : (

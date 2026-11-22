@@ -322,6 +322,19 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, settings_src)
 
+    def test_transcript_pane_renders_stable_keyed_chunks(self) -> None:
+        transcript_src = (
+            FRONTEND_DIR / "src" / "components" / "TranscriptPane.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "continuousChunks",
+            "continuousChunks.map((chunk, idx) => (",
+            "<span key={idx}>",
+            'idx > 0 ? " " : ""',
+        ):
+            self.assertIn(token, transcript_src)
+        self.assertNotIn("{continuousText}", transcript_src)
+
 
 if __name__ == "__main__":
     unittest.main()
