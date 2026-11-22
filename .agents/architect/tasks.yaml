@@ -759,7 +759,7 @@ tasks:
 
   - id: T-054
     owner: backend
-    status: ready
+    status: done
     title: "Pass --exit-on-disconnect and keep live SSH stdin pipe in RemoteWhisperTranscriber so server cleans up on disconnect"
     branch: backend/ssh-exit-on-disconnect
     depends_on: []
