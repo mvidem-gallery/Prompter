@@ -822,7 +822,7 @@ tasks:
 
   - id: T-058
     owner: frontend
-    status: ready
+    status: done
     title: "Add remote_ssh_dir (Remote Working Dir) input to SettingsModal and API types"
     branch: frontend/remote-ssh-dir
     depends_on: []
