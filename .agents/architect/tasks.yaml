@@ -746,7 +746,7 @@ tasks:
 
   - id: T-053
     owner: architect-ops
-    status: ready
+    status: done
     title: "Add --exit-on-disconnect stdin-EOF watchdog to scripts/remote_whisper_server.py for automatic GPU/process cleanup"
     branch: architect-ops/remote-exit-on-disconnect
     depends_on: [T-052]
