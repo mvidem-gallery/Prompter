@@ -162,8 +162,7 @@ class RemoteWhisperTranscriber:
         try:
             if self.ssh_enabled:
                 self._start_ssh_tunnel()
-                if self.ssh_start_command:
-                    self._wait_for_remote_ready()
+                self._wait_for_remote_ready()
         except Exception:
             self.close()
             raise

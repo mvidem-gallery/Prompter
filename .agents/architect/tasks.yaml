@@ -695,3 +695,18 @@ tasks:
       - "Update README.md with instructions for building Prompter.exe via python scripts/build_exe.py (and --shortcut)."
       - "Run python scripts/build_exe.py to verify dist/Prompter/Prompter.exe builds cleanly without errors, then clean temporary build artifacts (keep git status clean — do NOT commit dist/ or build/ or *.spec)."
       - "Register as Medium in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-050
+    owner: backend
+    status: done
+    title: "Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty"
+    branch: backend/ssh-tunnel-readiness
+    depends_on: []
+    targets:
+      - "src/backend/providers/remote_whisper.py"
+      - "tests/backend/test_providers.py"
+    acceptance:
+      - "In src/backend/providers/remote_whisper.py, when ssh_enabled is True, always call self._wait_for_remote_ready() after self._start_ssh_tunnel() regardless of whether ssh_start_command is set or empty, so test_remote_transcriber() and audio transcription never race ahead of SSH tunnel setup."
+      - "Preserve early SSH process exit detection (proc.poll() + stderr reporting) and timeout/polling behavior in _wait_for_remote_ready()."
+      - "Check existing RemoteWhisperTranscriber tests in tests/backend/test_providers.py and add/update unit tests covering ssh_enabled=True with empty ssh_start_command (delayed /health readiness, early SSH exit, and timeout); verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."

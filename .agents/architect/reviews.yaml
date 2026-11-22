@@ -391,3 +391,11 @@ reviews:
     patch_id: 49cbb98ff9161ee60b2f6a219849ed60db34891c
     verdict: reviewed-ok
     summary: "Added scripts/build_exe.py (--onedir Prompter.exe + optional --shortcut) and README.md build docs, verified PyInstaller build and all 5 run_tests.py suites pass."
+
+  - change_id: CHG-017
+    role: backend
+    branch: backend/ssh-tunnel-readiness
+    commit_sha: c99cf6db70ec6fe70329d455baf49481ee017351
+    patch_id: 9a902fe0b01ad8871dd616a5a636be3e885258ea
+    verdict: reviewed-ok
+    summary: "Always wait for SSH tunnel /health readiness in RemoteWhisperTranscriber.__init__() when ssh_enabled=True (even with empty ssh_start_command); 68/68 backend tests pass."

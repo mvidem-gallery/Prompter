@@ -1,8 +1,8 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/windows-exe-launcher` (active)
+- **Prompt Integration Branch:** `prompt/fix-ssh-tunnel-readiness` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
-- **Unreviewed Cap Status:** Backend `1/3` | Frontend `1/3`
+- **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
 
 ## Last Sub-Run Exit Signals
 - `backend`: _no exit.json_
@@ -10,16 +10,16 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-049` (`architect-ops`, **ready**): Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md
+- `T-050` (`backend`, **ready**): Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
 
 ## Ready to Launch in Parallel
-- `architect-ops` -> `T-049`: Add scripts/build_exe.py (PyInstaller --onedir Prompter.exe + optional Desktop shortcut) and update README.md
+- `backend` -> `T-050`: Wait for SSH tunnel readiness in RemoteWhisperTranscriber even when ssh_start_command is empty
 
 ## Review SLA Queue (Backend)
-- `CHG-016` [medium] (`backend/windows-exe-paths`): Non-breaking frozen PyInstaller path support: add resolve_frontend_dist_dir() in src/backend/server/app.py and get_runtime_base_dir() + frozen executable dir keys.py lookup in src/backend/core/config.py
+- None
 
 ## Review SLA Queue (Frontend)
-- `CHG-F-020` [medium] (`frontend/windows-exe-main`): Non-breaking frozen-exe compatibility in main.py: add multiprocessing.freeze_support(), get_default_config_path() for exe-relative config.json, and safe _SRC_DIR check with unit tests
+- None
 
 ## Draft Questions & Proposals to Promote
 - Question draft: `.agents/architect-ops/draft-t006-tests-e2e-ownership.md`
