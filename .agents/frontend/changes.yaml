@@ -104,3 +104,8 @@ changes:
     branch: frontend/remote-ssh-dir
     status: active
     summary: "Non-breaking additive UI field: add optional remote_ssh_dir to AppConfig, RemoteWhisperTestRequest, and SettingsModal Auto-SSH Tunnel section"
+  - id: CHG-F-022
+    class: medium
+    branch: frontend/preserve-transcript-selection
+    status: active
+    summary: "Non-breaking UI rendering fix: render continuous transcript chunks as stable keyed spans in TranscriptPane so appending text preserves user selection"
