@@ -52,6 +52,7 @@ class ConfigUpdateRequest(BaseModel):
     remote_ssh_local_port: int | None = None
     remote_ssh_remote_port: int | None = None
     remote_ssh_start_command: str | None = None
+    remote_ssh_dir: str | None = None
     gemini_transcriber_model: str | None = None
     gemini_transcriber_prompt: str | None = None
     gemini_responder_models: list[str] | None = None
@@ -98,6 +99,7 @@ class RemoteWhisperTestRequest(BaseModel):
     remote_ssh_local_port: int | None = None
     remote_ssh_remote_port: int | None = None
     remote_ssh_start_command: str | None = None
+    remote_ssh_dir: str | None = None
 
 
 class RemoteWhisperTestResponse(BaseModel):

@@ -343,6 +343,17 @@ class TestAppConfig(unittest.TestCase):
             over_cfg = AppConfig.from_dict({"phrase_overlap_ratio": 2.0})
             self.assertEqual(over_cfg.phrase_overlap_ratio, PHRASE_OVERLAP_MAX)
 
+    def test_remote_ssh_dir_default_and_persistence(self) -> None:
+        self.assertEqual(AppConfig().remote_ssh_dir, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "remote_ssh_dir.json"
+            AppConfig(remote_ssh_dir="E:\\prompter-remote").save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertEqual(loaded.remote_ssh_dir, "E:\\prompter-remote")
+
+            from_dict = AppConfig.from_dict({"remote_ssh_dir": "/opt/prompter-remote"})
+            self.assertEqual(from_dict.remote_ssh_dir, "/opt/prompter-remote")
+
     def test_get_runtime_base_dir_frozen_and_source(self) -> None:
         with patch.object(sys, "frozen", False, create=True):
             self.assertEqual(get_runtime_base_dir(), Path.cwd())
