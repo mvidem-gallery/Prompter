@@ -571,6 +571,85 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                 "python remote.py",
             )
 
+    def test_ssh_tunnel_without_start_command_waits_for_health_readiness(self) -> None:
+        mock_client = MagicMock()
+        health_ok_resp = MagicMock()
+        health_ok_resp.json.return_value = {
+            "status": "ok",
+            "model": "large-v3-turbo",
+            "device": "cuda",
+        }
+        mock_client.get.side_effect = [
+            RuntimeError("connection refused"),
+            RuntimeError("connection refused"),
+            health_ok_resp,
+        ]
+
+        fake_proc = MagicMock()
+        fake_proc.poll.return_value = None
+        popen_factory = MagicMock(return_value=fake_proc)
+
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            provider = RemoteWhisperTranscriber(
+                base_url="http://127.0.0.1:8765",
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_port=2222,
+                ssh_local_port=8765,
+                ssh_remote_port=8765,
+                ssh_start_command="",
+                ssh_ready_timeout=5.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=popen_factory,
+            )
+
+        cmd = popen_factory.call_args.args[0]
+        self.assertIn("-N", cmd)
+        self.assertEqual(mock_client.get.call_count, 3)
+        provider.close()
+        fake_proc.terminate.assert_called_once()
+
+    def test_ssh_tunnel_without_start_command_early_exit_and_timeout(self) -> None:
+        mock_client = MagicMock()
+        mock_client.get.side_effect = RuntimeError("connection refused")
+
+        exited_proc = MagicMock()
+        exited_proc.poll.side_effect = [None, 255, 255]
+        exited_proc.stderr.read.return_value = b"bind: Address already in use"
+
+        with self.assertRaises(RuntimeError) as ctx:
+            RemoteWhisperTranscriber(
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_start_command="",
+                ssh_ready_timeout=5.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=MagicMock(return_value=exited_proc),
+            )
+        self.assertIn("255", str(ctx.exception))
+        self.assertIn("Address already in use", str(ctx.exception))
+        mock_client.get.assert_not_called()
+
+        hanging_proc = MagicMock()
+        hanging_proc.poll.return_value = None
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            with self.assertRaises(RuntimeError):
+                RemoteWhisperTranscriber(
+                    ssh_enabled=True,
+                    ssh_host="user@rtx3090",
+                    ssh_start_command="",
+                    ssh_ready_timeout=0.5,
+                    ssh_poll_interval=0.2,
+                    log_manager=LogManager(emit_to_stdlib=False),
+                    client=mock_client,
+                    popen_factory=MagicMock(return_value=hanging_proc),
+                )
+        hanging_proc.terminate.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

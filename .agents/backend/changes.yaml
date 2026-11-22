@@ -79,3 +79,8 @@ changes:
     branch: backend/windows-exe-paths
     status: active
     summary: "Non-breaking frozen PyInstaller path support: add resolve_frontend_dist_dir() in src/backend/server/app.py and get_runtime_base_dir() + frozen executable dir keys.py lookup in src/backend/core/config.py"
+  - id: CHG-017
+    class: medium
+    branch: backend/ssh-tunnel-readiness
+    status: active
+    summary: "Non-breaking, non-structural reliability fix: always call _wait_for_remote_ready() after _start_ssh_tunnel() in RemoteWhisperTranscriber even when ssh_start_command is empty"
