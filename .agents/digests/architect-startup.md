@@ -10,10 +10,13 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-051` (`backend`, **ready**): Auto-bootstrap remote_whisper_server.py over SSH and pre-warm RemoteWhisperTranscriber on app startup
+- `T-052` (`architect-ops`, **ready**): Bundle remote_whisper_server.py and copy config.json/keys.py into dist/Prompter in scripts/build_exe.py
 
 ## Ready to Launch in Parallel
-- None
+- `backend` -> `T-051`: Auto-bootstrap remote_whisper_server.py over SSH and pre-warm RemoteWhisperTranscriber on app startup
+- `architect-ops` -> `T-052`: Bundle remote_whisper_server.py and copy config.json/keys.py into dist/Prompter in scripts/build_exe.py
+- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
 
 ## Review SLA Queue (Backend)
 - None
