@@ -399,3 +399,35 @@ reviews:
     patch_id: 9a902fe0b01ad8871dd616a5a636be3e885258ea
     verdict: reviewed-ok
     summary: "Always wait for SSH tunnel /health readiness in RemoteWhisperTranscriber.__init__() when ssh_enabled=True (even with empty ssh_start_command); 68/68 backend tests pass."
+
+  - change_id: CHG-018
+    role: backend
+    branch: backend/auto-remote-startup
+    commit_sha: 2ed87cc96c09f06e88ab84c42cb0f48066e544d2
+    patch_id: 067308acdf50ff0148588998761191a7a70ca744
+    verdict: reviewed-ok
+    summary: "Added auto-bootstrap of remote_whisper_server.py over scp/ssh when /health is unreachable and background pre-warming/reuse in ServerRuntime; 72/72 backend tests pass."
+
+  - change_id: CHG-O-014
+    role: architect-ops
+    branch: architect-ops/exe-bundle-remote-script
+    commit_sha: da4a10e747e6b903f02dcf02a30b074e081d524b
+    patch_id: 85c3ac891ee73768fa9a49258e21972508e90d1f
+    verdict: reviewed-ok
+    summary: "Bundled scripts/remote_whisper_server.py via --add-data and copied optional config.json/keys.py into dist/Prompter in scripts/build_exe.py."
+
+  - change_id: CHG-019
+    role: backend
+    branch: backend/ssh-exit-on-disconnect
+    commit_sha: d4d1ae278f359fb86bb75bc385bafa5c99dca1de
+    patch_id: 9aaea9c0777d0d89290e2040285570cd65088a57
+    verdict: reviewed-ok
+    summary: "Passed --exit-on-disconnect in auto-bootstrap command, used stdin=subprocess.PIPE for remote SSH commands, and closed proc.stdin before terminate() on close(); 72/72 backend tests pass."
+
+  - change_id: CHG-O-015
+    role: architect-ops
+    branch: architect-ops/remote-exit-on-disconnect
+    commit_sha: 3e5652f177e00c94ffe82516dca737b7fb16b90e
+    patch_id: 5a93f4b5c09885006dd46287051be21104437a70
+    verdict: reviewed-ok
+    summary: "Added --exit-on-disconnect stdin-EOF watchdog and release_model_resources() GPU/CPU cleanup to scripts/remote_whisper_server.py."

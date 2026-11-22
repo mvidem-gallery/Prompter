@@ -20,7 +20,7 @@ from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
 from backend.providers.base import StreamChunk
 from backend.server.app import ServerRuntime, create_app, resolve_frontend_dist_dir
-from backend.server.schemas import AudioDeviceSchema, AudioDevicesResponse
+from backend.server.schemas import AudioDeviceSchema, AudioDevicesResponse, ConfigUpdateRequest
 from backend.session.store import SessionStore
 
 
@@ -675,6 +675,141 @@ class TestServerBridge(unittest.TestCase):
                 patch.object(sys, "executable", str(exe_path)),
             ):
                 self.assertEqual(resolve_frontend_dist_dir(), exe_dist.resolve())
+
+    def test_remote_prewarm_reused_across_start_stop_and_closed_on_shutdown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = AppConfig(
+                transcription_mode="remote",
+                remote_whisper_url="http://127.0.0.1:8766",
+                remote_whisper_model="large-v3-turbo",
+                remote_whisper_api_key="tok",
+                remote_ssh_enabled=True,
+                remote_ssh_host="user@rtx3090",
+                remote_ssh_port=22,
+                remote_ssh_local_port=8766,
+                remote_ssh_remote_port=8766,
+                remote_ssh_start_command="",
+            )
+
+            prewarmed_model = MagicMock()
+            prewarmed_model.base_url = "http://127.0.0.1:8766"
+            prewarmed_model.api_key = "tok"
+            prewarmed_model.ssh_enabled = True
+            prewarmed_model.ssh_host = "user@rtx3090"
+            prewarmed_model.ssh_port = 22
+            prewarmed_model.ssh_local_port = 8766
+            prewarmed_model.ssh_remote_port = 8766
+            prewarmed_model.ssh_start_command = ""
+            prewarmed_model._closed = False
+            prewarmed_model.probe_health.return_value = {
+                "ok": True,
+                "latency_ms": 4.2,
+                "model": "large-v3-turbo",
+                "device": "cuda",
+                "gpu_name": "NVIDIA GeForce RTX 3090",
+                "model_dir": "/models",
+                "error": None,
+            }
+
+            factory_calls = 0
+
+            def fake_model_factory(_cfg, _lm):
+                nonlocal factory_calls
+                factory_calls += 1
+                return prewarmed_model
+
+            class _FakeTranscriberWithModel(_FakeTranscriber):
+                def __init__(self, **kwargs) -> None:
+                    super().__init__(**kwargs)
+                    self.audio_model = kwargs.get("model")
+
+            bus = EventBus()
+            lm = LogManager(event_bus=bus, emit_to_stdlib=False)
+            runtime = ServerRuntime(
+                config=cfg,
+                config_path=Path(tmp) / "config.json",
+                event_bus=bus,
+                log_manager=lm,
+                session_store=SessionStore(event_bus=bus),
+                responder=_FakeResponder(),
+                speaker_recorder_factory=lambda _c, _l: _FakeRecorder("spk"),
+                mic_recorder_factory=lambda _c, _l: _FakeRecorder("mic"),
+                transcriber_model_factory=fake_model_factory,
+                transcriber_factory=lambda **kw: _FakeTranscriberWithModel(**kw),
+                device_lister=lambda: AudioDevicesResponse(inputs=[], loopbacks=[]),
+            )
+
+            self.assertIsNotNone(runtime._prewarm_thread)
+            runtime._prewarm_thread.join(timeout=2.0)
+            self.assertEqual(factory_calls, 1)
+            self.assertIs(runtime._prewarmed_remote_model, prewarmed_model)
+
+            # test_remote_transcriber reuses pre-warmed model
+            probe_res = runtime.test_remote_transcriber()
+            self.assertTrue(probe_res.ok)
+            self.assertEqual(probe_res.gpu_name, "NVIDIA GeForce RTX 3090")
+            prewarmed_model.probe_health.assert_called_once()
+            self.assertEqual(factory_calls, 1)
+
+            # start_recording reuses pre-warmed model, stop_recording keeps it alive
+            runtime.start_recording()
+            self.assertEqual(factory_calls, 1)
+            self.assertIs(runtime.transcriber.audio_model, prewarmed_model)
+            runtime.stop_recording()
+            prewarmed_model.close.assert_not_called()
+
+            # Second start/stop cycle still reuses it
+            runtime.start_recording()
+            self.assertEqual(factory_calls, 1)
+            runtime.stop_recording()
+            prewarmed_model.close.assert_not_called()
+
+            # shutdown closes the pre-warmed model
+            runtime.shutdown()
+            prewarmed_model.close.assert_called_once()
+
+    def test_remote_prewarm_invalidated_on_remote_config_change(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = AppConfig(
+                transcription_mode="remote",
+                remote_whisper_url="http://127.0.0.1:8766",
+                remote_whisper_model="large-v3-turbo",
+                remote_ssh_enabled=True,
+                remote_ssh_host="user@rtx3090",
+            )
+            models = [MagicMock(_closed=False), MagicMock(_closed=False)]
+            idx = 0
+
+            def fake_factory(_cfg, _lm):
+                nonlocal idx
+                m = models[idx]
+                idx += 1
+                return m
+
+            bus = EventBus()
+            runtime = ServerRuntime(
+                config=cfg,
+                config_path=Path(tmp) / "config.json",
+                event_bus=bus,
+                log_manager=LogManager(event_bus=bus, emit_to_stdlib=False),
+                session_store=SessionStore(event_bus=bus),
+                responder=_FakeResponder(),
+                speaker_recorder_factory=lambda _c, _l: _FakeRecorder("spk"),
+                mic_recorder_factory=lambda _c, _l: _FakeRecorder("mic"),
+                transcriber_model_factory=fake_factory,
+                transcriber_factory=lambda **kw: _FakeTranscriber(**kw),
+                device_lister=lambda: AudioDevicesResponse(inputs=[], loopbacks=[]),
+            )
+            runtime._prewarm_thread.join(timeout=2.0)
+            self.assertIs(runtime._prewarmed_remote_model, models[0])
+
+            runtime.update_config(ConfigUpdateRequest(remote_whisper_model="large-v3"))
+            models[0].close.assert_called_once()
+            runtime._prewarm_thread.join(timeout=2.0)
+            self.assertIs(runtime._prewarmed_remote_model, models[1])
+
+            runtime.shutdown()
+            models[1].close.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 import tempfile
@@ -28,6 +29,9 @@ from backend.providers import (
     WhisperLocalTranscriber,
     create_transcriber,
 )
+
+
+from backend.providers.remote_whisper import resolve_remote_whisper_server_script
 
 
 def _write_test_wav(path: Path, frames: bytes = b"\x00\x01" * 160, rate: int = 16000) -> None:
@@ -470,6 +474,9 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         fake_proc = MagicMock()
         fake_proc.poll.return_value = None
+        close_order: list[str] = []
+        fake_proc.stdin.close.side_effect = lambda: close_order.append("stdin.close")
+        fake_proc.terminate.side_effect = lambda: close_order.append("terminate")
         popen_factory = MagicMock(return_value=fake_proc)
 
         start_cmd = "cd ~/Prompter && python scripts/remote_whisper_server.py --port 8766"
@@ -507,9 +514,12 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                 start_cmd,
             ],
         )
+        self.assertEqual(popen_factory.call_args.kwargs["stdin"], subprocess.PIPE)
         self.assertEqual(mock_client.get.call_count, 3)
         provider.close()
+        fake_proc.stdin.close.assert_called_once()
         fake_proc.terminate.assert_called_once()
+        self.assertEqual(close_order, ["stdin.close", "terminate"])
 
     def test_ssh_start_command_fails_fast_and_cleans_up(self) -> None:
         mock_client = MagicMock()
@@ -587,6 +597,9 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         fake_proc = MagicMock()
         fake_proc.poll.return_value = None
+        close_order: list[str] = []
+        fake_proc.stdin.close.side_effect = lambda: close_order.append("stdin.close")
+        fake_proc.terminate.side_effect = lambda: close_order.append("terminate")
         popen_factory = MagicMock(return_value=fake_proc)
 
         with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
@@ -607,9 +620,12 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         cmd = popen_factory.call_args.args[0]
         self.assertIn("-N", cmd)
+        self.assertEqual(popen_factory.call_args.kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(mock_client.get.call_count, 3)
         provider.close()
+        fake_proc.stdin.close.assert_called_once()
         fake_proc.terminate.assert_called_once()
+        self.assertEqual(close_order, ["stdin.close", "terminate"])
 
     def test_ssh_tunnel_without_start_command_early_exit_and_timeout(self) -> None:
         mock_client = MagicMock()
@@ -636,7 +652,13 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
 
         hanging_proc = MagicMock()
         hanging_proc.poll.return_value = None
-        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+        with (
+            unittest.mock.patch("backend.providers.remote_whisper.time.sleep"),
+            unittest.mock.patch(
+                "backend.providers.remote_whisper.resolve_remote_whisper_server_script",
+                return_value=None,
+            ),
+        ):
             with self.assertRaises(RuntimeError):
                 RemoteWhisperTranscriber(
                     ssh_enabled=True,
@@ -649,6 +671,154 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
                     popen_factory=MagicMock(return_value=hanging_proc),
                 )
         hanging_proc.terminate.assert_called_once()
+
+    def test_resolve_remote_whisper_server_script_frozen_and_repo(self) -> None:
+        resolved = resolve_remote_whisper_server_script()
+        self.assertIsNotNone(resolved)
+        self.assertTrue(resolved.is_file())
+        self.assertEqual(resolved.name, "remote_whisper_server.py")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            meipass_dir = tmp_path / "meipass"
+            (meipass_dir / "scripts").mkdir(parents=True)
+            meipass_script = meipass_dir / "scripts" / "remote_whisper_server.py"
+            meipass_script.write_text("# meipass", encoding="utf-8")
+
+            exe_dir = tmp_path / "exe"
+            (exe_dir / "scripts").mkdir(parents=True)
+            exe_script = exe_dir / "scripts" / "remote_whisper_server.py"
+            exe_script.write_text("# exe", encoding="utf-8")
+
+            with (
+                unittest.mock.patch.object(sys, "frozen", True, create=True),
+                unittest.mock.patch.object(sys, "_MEIPASS", str(meipass_dir), create=True),
+                unittest.mock.patch.object(sys, "executable", str(exe_dir / "Prompter.exe")),
+            ):
+                self.assertEqual(resolve_remote_whisper_server_script(), meipass_script)
+
+            meipass_script.unlink()
+            with (
+                unittest.mock.patch.object(sys, "frozen", True, create=True),
+                unittest.mock.patch.object(sys, "_MEIPASS", str(meipass_dir), create=True),
+                unittest.mock.patch.object(sys, "executable", str(exe_dir / "Prompter.exe")),
+            ):
+                self.assertEqual(resolve_remote_whisper_server_script(), exe_script)
+
+    def test_auto_bootstrap_when_health_unreachable_and_script_found(self) -> None:
+        mock_client = MagicMock()
+        health_ok_resp = MagicMock()
+        health_ok_resp.json.return_value = {
+            "status": "ok",
+            "model": "large-v3-turbo",
+            "device": "cuda",
+        }
+        # First probe attempts on plain tunnel fail, then bootstrap tunnel /health succeeds
+        probe_calls = 0
+
+        def fake_get(*_args, **_kwargs):
+            nonlocal probe_calls
+            probe_calls += 1
+            if popen_factory.call_count < 2:
+                raise RuntimeError("connection refused")
+            return health_ok_resp
+
+        mock_client.get.side_effect = fake_get
+
+        plain_proc = MagicMock()
+        plain_proc.poll.return_value = None
+        bootstrap_proc = MagicMock()
+        bootstrap_proc.poll.return_value = None
+        boot_close_order: list[str] = []
+        bootstrap_proc.stdin.close.side_effect = lambda: boot_close_order.append("stdin.close")
+        bootstrap_proc.terminate.side_effect = lambda: boot_close_order.append("terminate")
+        popen_factory = MagicMock(side_effect=[plain_proc, bootstrap_proc])
+
+        run_results = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+        ]
+        run_factory = MagicMock(side_effect=run_results)
+
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            provider = RemoteWhisperTranscriber(
+                base_url="http://127.0.0.1:8766",
+                model="large-v3-turbo",
+                api_key="sec-tok",
+                ssh_enabled=True,
+                ssh_host="user@rtx3090",
+                ssh_port=2222,
+                ssh_local_port=8766,
+                ssh_remote_port=9000,
+                ssh_start_command="",
+                ssh_ready_timeout=5.0,
+                ssh_probe_timeout=0.25,
+                ssh_bootstrap_timeout=60.0,
+                ssh_poll_interval=0.05,
+                log_manager=LogManager(emit_to_stdlib=False),
+                client=mock_client,
+                popen_factory=popen_factory,
+                run_factory=run_factory,
+            )
+
+        self.assertGreaterEqual(probe_calls, 2)
+        self.assertEqual(popen_factory.call_count, 2)
+        plain_proc.terminate.assert_called_once()
+
+        # Verify scp command
+        self.assertEqual(run_factory.call_count, 2)
+        scp_cmd = run_factory.call_args_list[1].args[0]
+        self.assertEqual(scp_cmd[0], "scp")
+        self.assertIn("-P", scp_cmd)
+        self.assertIn("2222", scp_cmd)
+        self.assertTrue(scp_cmd[3].endswith("remote_whisper_server.py"))
+        self.assertEqual(scp_cmd[4], "user@rtx3090:~/.prompter-remote/remote_whisper_server.py")
+
+        # Verify bootstrap ssh -L command (no -N, shell-agnostic python -c)
+        self.assertEqual(popen_factory.call_args_list[0].kwargs["stdin"], subprocess.DEVNULL)
+        self.assertEqual(popen_factory.call_args_list[1].kwargs["stdin"], subprocess.PIPE)
+        boot_cmd = popen_factory.call_args_list[1].args[0]
+        self.assertNotIn("-N", boot_cmd)
+        self.assertEqual(boot_cmd[0:3], ["ssh", "-L", "8766:127.0.0.1:9000"])
+        remote_py = boot_cmd[-1]
+        self.assertTrue(remote_py.startswith('python -c "'))
+        self.assertIn(".prompter-remote", remote_py)
+        self.assertIn(".venv", remote_py)
+        self.assertIn("faster-whisper", remote_py)
+        self.assertIn("'--port', '9000'", remote_py)
+        self.assertIn("'--model', 'large-v3-turbo'", remote_py)
+        self.assertIn("'--exit-on-disconnect'", remote_py)
+        self.assertIn("'--api-key', 'sec-tok'", remote_py)
+
+        provider.close()
+        bootstrap_proc.stdin.close.assert_called_once()
+        bootstrap_proc.terminate.assert_called_once()
+        self.assertEqual(boot_close_order, ["stdin.close", "terminate"])
+
+        # Verify scp failure surfaces RuntimeError
+        mock_client_fail = MagicMock()
+        mock_client_fail.get.side_effect = RuntimeError("connection refused")
+        plain_proc_fail = MagicMock()
+        plain_proc_fail.poll.return_value = None
+        run_fail = MagicMock(
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(returncode=1, stdout="", stderr="scp: permission denied"),
+            ]
+        )
+        with unittest.mock.patch("backend.providers.remote_whisper.time.sleep"):
+            with self.assertRaises(RuntimeError) as ctx:
+                RemoteWhisperTranscriber(
+                    ssh_enabled=True,
+                    ssh_host="user@rtx3090",
+                    ssh_probe_timeout=0.2,
+                    ssh_poll_interval=0.05,
+                    log_manager=LogManager(emit_to_stdlib=False),
+                    client=mock_client_fail,
+                    popen_factory=MagicMock(return_value=plain_proc_fail),
+                    run_factory=run_fail,
+                )
+        self.assertIn("scp", str(ctx.exception))
 
 
 if __name__ == "__main__":
