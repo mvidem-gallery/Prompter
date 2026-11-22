@@ -5,8 +5,11 @@ Default behavior:
    (unless ``--skip-frontend-build`` is passed).
 2. Runs PyInstaller in ``--onedir --windowed`` mode (or ``--onefile`` when
    requested) with ``workpath`` and ``specpath`` placed in a temporary
-   directory so ``build/`` and ``*.spec`` never clutter the repository.
-3. Optionally creates a Windows Desktop ``.lnk`` shortcut pointing to the
+   directory so ``build/`` and ``*.spec`` never clutter the repository,
+   bundling ``src/frontend/dist`` and ``scripts/remote_whisper_server.py``.
+3. In ``--onedir`` mode, copies ``config.json`` and ``keys.py`` from the
+   repository root into ``dist/<name>/`` if they exist on disk.
+4. Optionally creates a Windows Desktop ``.lnk`` shortcut pointing to the
    generated ``Prompter.exe`` when ``--shortcut`` is passed.
 """
 
@@ -22,6 +25,7 @@ import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_APP_NAME = "Prompter"
+RUNTIME_CONFIG_FILES: tuple[str, ...] = ("config.json", "keys.py")
 
 HIDDEN_IMPORTS: tuple[str, ...] = (
     # FastAPI / Uvicorn / WebSocket stack
@@ -150,7 +154,16 @@ def build_pyinstaller_command(
     """Assemble the PyInstaller CLI command."""
     entrypoint = repo_root / "main.py"
     src_dir = repo_root / "src"
-    add_data_arg = f"{frontend_dist}{os.pathsep}frontend/dist"
+    remote_whisper_script = repo_root / "scripts" / "remote_whisper_server.py"
+    if not remote_whisper_script.is_file():
+        raise FileNotFoundError(
+            f"Remote Whisper server script not found: {remote_whisper_script}"
+        )
+
+    add_data_args = (
+        f"{frontend_dist}{os.pathsep}frontend/dist",
+        f"{remote_whisper_script}{os.pathsep}scripts",
+    )
 
     cmd: list[str] = [
         sys.executable,
@@ -170,9 +183,9 @@ def build_pyinstaller_command(
         str(work_dir),
         "--specpath",
         str(spec_dir),
-        "--add-data",
-        add_data_arg,
     ]
+    for add_data_arg in add_data_args:
+        cmd.extend(["--add-data", add_data_arg])
     for hidden_import in HIDDEN_IMPORTS:
         cmd.extend(["--hidden-import", hidden_import])
 
@@ -186,6 +199,18 @@ def resolve_built_executable(dist_dir: Path, app_name: str, onefile: bool) -> Pa
     if onefile:
         return dist_dir / exe_name
     return dist_dir / app_name / exe_name
+
+
+def copy_runtime_files(repo_root: Path, bundle_dir: Path) -> list[Path]:
+    """Copy optional runtime config/key files from repo_root into bundle_dir if present."""
+    copied: list[Path] = []
+    for filename in RUNTIME_CONFIG_FILES:
+        src = repo_root / filename
+        if src.is_file():
+            dst = bundle_dir / filename
+            shutil.copy2(src, dst)
+            copied.append(dst)
+    return copied
 
 
 def create_desktop_shortcut(target_exe: Path, shortcut_name: str = DEFAULT_APP_NAME) -> Path:
@@ -261,6 +286,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"[build_exe] Successfully built: {exe_path}")
+
+    if not args.onefile:
+        for copied_file in copy_runtime_files(REPO_ROOT, exe_path.parent):
+            print(f"[build_exe] Copied runtime file: {copied_file}")
 
     if args.shortcut:
         shortcut_path = create_desktop_shortcut(exe_path, shortcut_name=args.name)
