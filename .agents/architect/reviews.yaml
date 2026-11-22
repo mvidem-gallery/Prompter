@@ -431,3 +431,19 @@ reviews:
     patch_id: 5a93f4b5c09885006dd46287051be21104437a70
     verdict: reviewed-ok
     summary: "Added --exit-on-disconnect stdin-EOF watchdog and release_model_resources() GPU/CPU cleanup to scripts/remote_whisper_server.py."
+
+  - change_id: CHG-020
+    role: backend
+    branch: backend/remote-cuda-dlls
+    commit_sha: af83370b45c350a3f76a363baac5d994bf184400
+    patch_id: 35f68945bc6ed29e4fc544d6e270bee68f1eb89e
+    verdict: reviewed-ok
+    summary: "Updated Windows remote bootstrap to install nvidia-cublas-cu12 and nvidia-cudnn-cu12 when missing and logged HTTP 500 response detail in get_transcription(); 73/73 backend tests pass."
+
+  - change_id: CHG-O-016
+    role: architect-ops
+    branch: architect-ops/remote-error-detail
+    commit_sha: c6a289f9a67d17d32da3def8dcf00bc2bfcace26
+    patch_id: f0086c320409690756b0ca5411cd75af2d6339d0
+    verdict: reviewed-ok
+    summary: "Added structured HTTP 500 error details and traceback logging to scripts/remote_whisper_server.py /transcribe."

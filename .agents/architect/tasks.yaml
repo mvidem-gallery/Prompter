@@ -774,7 +774,7 @@ tasks:
 
   - id: T-055
     owner: backend
-    status: ready
+    status: done
     title: "Install nvidia-cublas-cu12 and nvidia-cudnn-cu12 in Windows remote bootstrap and log HTTP 500 response detail"
     branch: backend/remote-cuda-dlls
     depends_on: []
@@ -789,7 +789,7 @@ tasks:
 
   - id: T-056
     owner: architect-ops
-    status: ready
+    status: done
     title: "Return structured HTTP 500 error details and log tracebacks in scripts/remote_whisper_server.py /transcribe"
     branch: architect-ops/remote-error-detail
     depends_on: []
