@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as email_default_policy
@@ -189,6 +190,53 @@ def _safe_list_devices() -> AudioDevicesResponse:
     return AudioDevicesResponse(inputs=inputs, loopbacks=loopbacks)
 
 
+def _remote_model_key(cfg: AppConfig) -> tuple[Any, ...]:
+    """Return a hashable key of all settings affecting RemoteWhisperTranscriber."""
+    return (
+        cfg.transcription_mode,
+        (cfg.remote_whisper_url or "").strip().rstrip("/"),
+        (cfg.remote_whisper_model or "").strip(),
+        (cfg.remote_whisper_api_key or "").strip(),
+        cfg.transcription_language,
+        cfg.whisper_initial_prompt,
+        bool(cfg.remote_ssh_enabled),
+        (cfg.remote_ssh_host or "").strip(),
+        int(cfg.remote_ssh_port),
+        int(cfg.remote_ssh_local_port),
+        int(cfg.remote_ssh_remote_port),
+        (cfg.remote_ssh_start_command or "").strip(),
+    )
+
+
+def _remote_connection_matches(
+    model: Any,
+    *,
+    base_url: str,
+    api_key: str,
+    ssh_enabled: bool,
+    ssh_host: str,
+    ssh_port: int,
+    ssh_local_port: int,
+    ssh_remote_port: int,
+    ssh_start_command: str,
+) -> bool:
+    """Check whether an existing RemoteWhisperTranscriber matches the given connection settings."""
+    if model is None or getattr(model, "_closed", False):
+        return False
+    if not hasattr(model, "probe_health"):
+        return False
+    return (
+        (getattr(model, "base_url", "") or "").strip().rstrip("/") == (base_url or "").strip().rstrip("/")
+        and (getattr(model, "api_key", "") or "").strip() == (api_key or "").strip()
+        and bool(getattr(model, "ssh_enabled", False)) == bool(ssh_enabled)
+        and (getattr(model, "ssh_host", "") or "").strip() == (ssh_host or "").strip()
+        and int(getattr(model, "ssh_port", 22)) == int(ssh_port)
+        and int(getattr(model, "ssh_local_port", 8766)) == int(ssh_local_port)
+        and int(getattr(model, "ssh_remote_port", 8766)) == int(ssh_remote_port)
+        and (getattr(model, "ssh_start_command", "") or "").strip() == (ssh_start_command or "").strip()
+    )
+
+
 class ServerRuntime:
     """Stateful bridge coordinating EventBus, config, session, audio, and LLM providers."""
 
@@ -241,6 +289,12 @@ class ServerRuntime:
         self.transcriber: Any | None = None
         self.responder: Any | None = responder
 
+        self._prewarmed_remote_model: Any | None = None
+        self._prewarmed_remote_key: tuple[Any, ...] | None = None
+        self._prewarm_thread: threading.Thread | None = None
+        self._prewarm_generation: int = 0
+        self._shutting_down: bool = False
+
         self.recording: bool = False
         self.pipeline_ready: bool = False
         self.chat_streaming: bool = False
@@ -250,6 +304,87 @@ class ServerRuntime:
         self.ws_hub.subscribe(self.event_bus)
         self._unsub_transcript = self.event_bus.subscribe(TOPIC_TRANSCRIPT, self._on_transcript_event)
         self._unsub_response = self.event_bus.subscribe(TOPIC_RESPONSE, self._on_response_event)
+
+        if self.config.transcription_mode == "remote" and self.config.remote_ssh_enabled:
+            self._start_remote_prewarm()
+
+    def _close_prewarmed_remote_model(self) -> None:
+        """Close and clear any cached pre-warmed RemoteWhisperTranscriber."""
+        model = self._prewarmed_remote_model
+        self._prewarmed_remote_model = None
+        self._prewarmed_remote_key = None
+        if model is not None and hasattr(model, "close"):
+            try:
+                model.close()
+            except Exception:
+                pass
+
+    def _start_remote_prewarm(self) -> None:
+        """Launch a daemon thread to pre-warm RemoteWhisperTranscriber without blocking startup."""
+        with self._lock:
+            if self._shutting_down:
+                return
+            if self.config.transcription_mode != "remote" or not self.config.remote_ssh_enabled:
+                return
+            key = _remote_model_key(self.config)
+            if (
+                self._prewarmed_remote_model is not None
+                and self._prewarmed_remote_key == key
+                and not getattr(self._prewarmed_remote_model, "_closed", False)
+            ):
+                return
+            self._prewarm_generation += 1
+            generation = self._prewarm_generation
+            cfg_snapshot = AppConfig(**asdict(self.config))
+            thread = threading.Thread(
+                target=self._run_remote_prewarm,
+                args=(generation, key, cfg_snapshot),
+                daemon=True,
+                name="prompter-remote-prewarm",
+            )
+            self._prewarm_thread = thread
+        thread.start()
+
+    def _run_remote_prewarm(
+        self,
+        generation: int,
+        key: tuple[Any, ...],
+        cfg: AppConfig,
+    ) -> None:
+        """Background worker that initializes RemoteWhisperTranscriber and caches it if still current."""
+        self.log_manager.set_status("whisper", "Підготовка віддаленого Whisper...", "busy")
+        self.log_manager.log_info(
+            "RemoteWhisper",
+            "Фоновий прогрів віддаленого Whisper та SSH-тунелю...",
+        )
+        try:
+            model = self._transcriber_model_factory(cfg, self.log_manager)
+        except Exception as exc:
+            with self._lock:
+                is_current = not self._shutting_down and generation == self._prewarm_generation
+            if is_current:
+                self.log_manager.set_status("whisper", "Помилка прогріву Whisper", "error")
+                self.log_manager.log_warn(
+                    "RemoteWhisper",
+                    f"Фоновий прогрів віддаленого Whisper не вдався: {exc}",
+                )
+            return
+
+        stale = False
+        with self._lock:
+            if self._shutting_down or generation != self._prewarm_generation:
+                stale = True
+            else:
+                if self._prewarmed_remote_model is not None and self._prewarmed_remote_model is not model:
+                    self._close_prewarmed_remote_model()
+                self._prewarmed_remote_model = model
+                self._prewarmed_remote_key = key
+
+        if stale and model is not None and hasattr(model, "close"):
+            try:
+                model.close()
+            except Exception:
+                pass
 
     def _get_active_gemini_model(self) -> str:
         active = (self.config.active_responder_model or "").strip()
@@ -422,6 +557,21 @@ class ServerRuntime:
                     self.responder.chat_system_prompt = self.config.chat_system_prompt
 
             self.log_manager.log_info("Налаштування", "Конфігурацію оновлено.")
+
+            current_remote_key = _remote_model_key(self.config)
+            remote_prewarm_wanted = (
+                self.config.transcription_mode == "remote" and self.config.remote_ssh_enabled
+            )
+            if self._prewarmed_remote_key != current_remote_key or not remote_prewarm_wanted:
+                self._prewarm_generation += 1
+                if self.recording:
+                    self._prewarmed_remote_model = None
+                    self._prewarmed_remote_key = None
+                else:
+                    self._close_prewarmed_remote_model()
+            if not self.recording and remote_prewarm_wanted:
+                self._start_remote_prewarm()
+
             if self.recording and changed_pipeline_fields:
                 fields_str = ", ".join(changed_pipeline_fields)
                 self.log_manager.log_warn(
@@ -466,7 +616,9 @@ class ServerRuntime:
         if transcriber is None:
             return
         for target in (transcriber, getattr(transcriber, "audio_model", None)):
-            if target is not None and hasattr(target, "close"):
+            if target is None or target is self._prewarmed_remote_model:
+                continue
+            if hasattr(target, "close"):
                 try:
                     target.close()
                 except Exception:
@@ -503,7 +655,16 @@ class ServerRuntime:
                     self.mic_recorder = mic_recorder
                     mic_source = getattr(mic_recorder, "source", None)
 
-                model = self._transcriber_model_factory(self.config, self.log_manager)
+                current_remote_key = _remote_model_key(self.config)
+                if (
+                    self.config.transcription_mode == "remote"
+                    and self._prewarmed_remote_model is not None
+                    and self._prewarmed_remote_key == current_remote_key
+                    and not getattr(self._prewarmed_remote_model, "_closed", False)
+                ):
+                    model = self._prewarmed_remote_model
+                else:
+                    model = self._transcriber_model_factory(self.config, self.log_manager)
                 transcriber = self._transcriber_factory(
                     mic_source=mic_source,
                     speaker_source=getattr(speaker_recorder, "source", None),
@@ -543,7 +704,7 @@ class ServerRuntime:
                     speaker_recorder=speaker_recorder,
                     mic_recorder=mic_recorder,
                 )
-                if model is not None and hasattr(model, "close"):
+                if model is not None and model is not self._prewarmed_remote_model and hasattr(model, "close"):
                     try:
                         model.close()
                     except Exception:
@@ -943,9 +1104,21 @@ class ServerRuntime:
                 else cfg.remote_ssh_start_command
             )
             active_model = getattr(self.transcriber, "audio_model", None) if self.recording else None
+            prewarmed_model = self._prewarmed_remote_model
 
-        if isinstance(active_model, RemoteWhisperTranscriber) and active_model.base_url == (url or "").strip().rstrip("/"):
-            return RemoteWhisperTestResponse(**active_model.probe_health())
+        for candidate in (active_model, prewarmed_model):
+            if _remote_connection_matches(
+                candidate,
+                base_url=url,
+                api_key=api_key,
+                ssh_enabled=ssh_enabled,
+                ssh_host=ssh_host,
+                ssh_port=ssh_port,
+                ssh_local_port=ssh_local_port,
+                ssh_remote_port=ssh_remote_port,
+                ssh_start_command=ssh_start_command,
+            ):
+                return RemoteWhisperTestResponse(**candidate.probe_health())
 
         if ssh_enabled:
             temp_provider: RemoteWhisperTranscriber | None = None
@@ -973,11 +1146,15 @@ class ServerRuntime:
 
     def shutdown(self) -> None:
         """Release resources cleanly on server shutdown."""
+        with self._lock:
+            self._shutting_down = True
+            self._prewarm_generation += 1
         self.cancel_chat_generation()
         if self.recording:
             self.stop_recording()
         with self._lock:
             self._close_previous_transcriber()
+            self._close_prewarmed_remote_model()
         self.ws_hub.unsubscribe()
         self._unsub_transcript()
         self._unsub_response()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import subprocess
+import sys
 import time
 from typing import Any, Callable
 
@@ -15,6 +16,25 @@ from backend.core.config import (
 )
 from backend.core.logging import LogManager
 from backend.providers.base import emit_log, emit_status
+
+
+def resolve_remote_whisper_server_script() -> Path | None:
+    """Locate scripts/remote_whisper_server.py across frozen (_MEIPASS / exe dir) and repo layouts."""
+    candidates: list[Path] = []
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "scripts" / "remote_whisper_server.py")
+        candidates.append(Path(sys.executable).resolve().parent / "scripts" / "remote_whisper_server.py")
+    candidates.append(Path(__file__).resolve().parents[3] / "scripts" / "remote_whisper_server.py")
+
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
 
 
 def _build_auth_headers(api_key: str | None) -> dict[str, str]:
@@ -121,10 +141,13 @@ class RemoteWhisperTranscriber:
         ssh_remote_port: int = 8766,
         ssh_start_command: str = "",
         ssh_ready_timeout: float = 25.0,
+        ssh_bootstrap_timeout: float = 300.0,
+        ssh_probe_timeout: float = 2.0,
         ssh_poll_interval: float = 0.5,
         log_manager: LogManager | None = None,
         client: Any = None,
         popen_factory: Callable[..., Any] | None = None,
+        run_factory: Callable[..., Any] | None = None,
     ) -> None:
         self.base_url = (base_url or "http://127.0.0.1:8766").strip().rstrip("/")
         self.model = (model or "large-v3-turbo").strip()
@@ -142,10 +165,13 @@ class RemoteWhisperTranscriber:
         self.ssh_remote_port = int(ssh_remote_port)
         self.ssh_start_command = (ssh_start_command or "").strip()
         self.ssh_ready_timeout = max(0.5, float(ssh_ready_timeout))
+        self.ssh_bootstrap_timeout = max(self.ssh_ready_timeout, float(ssh_bootstrap_timeout))
+        self.ssh_probe_timeout = max(0.2, float(ssh_probe_timeout))
         self.ssh_poll_interval = max(0.05, float(ssh_poll_interval))
 
         self._log_manager = log_manager
         self._popen_factory = popen_factory or subprocess.Popen
+        self._run_factory = run_factory or subprocess.run
         self._ssh_process: Any = None
         self._owns_client = client is None
         self._client: Any = (
@@ -162,7 +188,19 @@ class RemoteWhisperTranscriber:
         try:
             if self.ssh_enabled:
                 self._start_ssh_tunnel()
-                self._wait_for_remote_ready()
+                if self.ssh_start_command:
+                    self._wait_for_remote_ready(timeout=self.ssh_ready_timeout)
+                else:
+                    script_path = resolve_remote_whisper_server_script()
+                    if script_path is not None:
+                        probe_window = min(self.ssh_probe_timeout, self.ssh_ready_timeout)
+                        if not self._wait_for_remote_ready(
+                            timeout=probe_window,
+                            raise_on_timeout=False,
+                        ):
+                            self._bootstrap_remote_server(script_path)
+                    else:
+                        self._wait_for_remote_ready(timeout=self.ssh_ready_timeout)
         except Exception:
             self.close()
             raise
@@ -175,12 +213,13 @@ class RemoteWhisperTranscriber:
             f"Ініціалізовано віддалений Whisper ({self.base_url}, модель={self.model}).",
         )
 
-    def _start_ssh_tunnel(self) -> None:
+    def _start_ssh_tunnel(self, command_override: str | None = None) -> None:
         if not self.ssh_host:
             emit_status(self._log_manager, "whisper", "Помилка SSH-тунелю", "error")
             raise ValueError("Не вказано SSH-хост (remote_ssh_host) для віддаленого тунелю.")
 
-        if self.ssh_start_command:
+        remote_cmd = command_override if command_override is not None else self.ssh_start_command
+        if remote_cmd:
             cmd = [
                 "ssh",
                 "-L",
@@ -192,7 +231,7 @@ class RemoteWhisperTranscriber:
                 "-o",
                 "ServerAliveInterval=15",
                 self.ssh_host,
-                self.ssh_start_command,
+                remote_cmd,
             ]
         else:
             cmd = [
@@ -232,16 +271,21 @@ class RemoteWhisperTranscriber:
             f"SSH-тунель активний: 127.0.0.1:{self.ssh_local_port} -> {self.ssh_host}:{self.ssh_remote_port}.",
         )
 
-    def _wait_for_remote_ready(self) -> None:
-        """Poll GET /health until the auto-started remote Whisper server responds or SSH exits."""
+    def _wait_for_remote_ready(
+        self,
+        timeout: float | None = None,
+        raise_on_timeout: bool = True,
+    ) -> bool:
+        """Poll GET /health until the remote Whisper server responds or SSH exits."""
+        wait_timeout = self.ssh_ready_timeout if timeout is None else max(0.05, float(timeout))
         emit_status(self._log_manager, "whisper", "Очікування запуску віддаленого Whisper...", "busy")
         emit_log(
             self._log_manager,
             "INFO",
             "RemoteWhisper",
-            f"Очікування готовності віддаленого сервера (до {self.ssh_ready_timeout:.0f}с)...",
+            f"Очікування готовності віддаленого сервера (до {wait_timeout:.0f}с)...",
         )
-        deadline = time.monotonic() + self.ssh_ready_timeout
+        deadline = time.monotonic() + wait_timeout
         last_error = "невідома помилка"
 
         while True:
@@ -262,7 +306,7 @@ class RemoteWhisperTranscriber:
                     "RemoteWhisper",
                     f"Віддалений сервер готовий (модель={health.get('model')}, пристрій={health.get('device')}).",
                 )
-                return
+                return True
 
             last_error = str(health.get("error") or "сервер не відповідає")
             remaining = deadline - time.monotonic()
@@ -270,10 +314,104 @@ class RemoteWhisperTranscriber:
                 break
             time.sleep(min(self.ssh_poll_interval, remaining))
 
+        if not raise_on_timeout:
+            return False
+
         emit_status(self._log_manager, "whisper", "Таймаут очікування віддаленого Whisper", "error")
         raise RuntimeError(
-            f"Віддалений Whisper не відповів на /health протягом {self.ssh_ready_timeout:.0f}с: {last_error}"
+            f"Віддалений Whisper не відповів на /health протягом {wait_timeout:.0f}с: {last_error}"
         )
+
+    def _build_remote_bootstrap_command(self) -> str:
+        """Build a shell-agnostic python -c command to bootstrap and run remote_whisper_server.py."""
+        args_list = [
+            "str(py)",
+            "str(base / 'remote_whisper_server.py')",
+            "'--port'",
+            repr(str(self.ssh_remote_port)),
+            "'--model'",
+            repr(self.model),
+        ]
+        if self.api_key:
+            args_list.extend(["'--api-key'", repr(self.api_key)])
+        args_expr = "[" + ", ".join(args_list) + "]"
+        py_code = (
+            "import os, pathlib, subprocess, sys, venv; "
+            "base = pathlib.Path.home() / '.prompter-remote'; "
+            "base.mkdir(parents=True, exist_ok=True); "
+            "vdir = base / '.venv'; "
+            "py = vdir / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'); "
+            "not py.exists() and venv.create(str(vdir), with_pip=True); "
+            "chk = subprocess.run([str(py), '-c', 'import fastapi, uvicorn, multipart, faster_whisper'], capture_output=True); "
+            "chk.returncode != 0 and subprocess.check_call([str(py), '-m', 'pip', 'install', 'fastapi', 'uvicorn', 'python-multipart', 'faster-whisper']); "
+            f"sys.exit(subprocess.call({args_expr}))"
+        )
+        safe_py_code = py_code.replace('"', '\\"')
+        return f'python -c "{safe_py_code}"'
+
+    def _bootstrap_remote_server(self, script_path: Path) -> None:
+        """Upload remote_whisper_server.py via scp and bootstrap/start it over SSH."""
+        self._stop_ssh_process()
+        emit_status(self._log_manager, "whisper", "Розгортання віддаленого Whisper...", "busy")
+        emit_log(
+            self._log_manager,
+            "INFO",
+            "RemoteWhisper",
+            f"Авто-розгортання {script_path.name} на {self.ssh_host} (~/.prompter-remote)...",
+        )
+
+        mkdir_cmd = [
+            "ssh",
+            "-p",
+            str(self.ssh_port),
+            self.ssh_host,
+            'python -c "import pathlib; (pathlib.Path.home() / \'.prompter-remote\').mkdir(parents=True, exist_ok=True)"',
+        ]
+        mkdir_res = self._run_factory(mkdir_cmd, capture_output=True, text=True, timeout=30.0)
+        if getattr(mkdir_res, "returncode", 0) != 0:
+            err = (getattr(mkdir_res, "stderr", "") or "").strip()
+            emit_status(self._log_manager, "whisper", "Помилка підготовки SSH-каталогу", "error")
+            raise RuntimeError(
+                f"Не вдалося створити ~/.prompter-remote на {self.ssh_host}: {err or mkdir_res.returncode}"
+            )
+
+        scp_cmd = [
+            "scp",
+            "-P",
+            str(self.ssh_port),
+            str(script_path),
+            f"{self.ssh_host}:~/.prompter-remote/remote_whisper_server.py",
+        ]
+        scp_res = self._run_factory(scp_cmd, capture_output=True, text=True, timeout=60.0)
+        if getattr(scp_res, "returncode", 0) != 0:
+            err = (getattr(scp_res, "stderr", "") or "").strip()
+            emit_status(self._log_manager, "whisper", "Помилка копіювання remote_whisper_server.py", "error")
+            raise RuntimeError(
+                f"Не вдалося скопіювати remote_whisper_server.py через scp: {err or scp_res.returncode}"
+            )
+
+        bootstrap_cmd = self._build_remote_bootstrap_command()
+        self._start_ssh_tunnel(command_override=bootstrap_cmd)
+        self._wait_for_remote_ready(timeout=self.ssh_bootstrap_timeout)
+
+    def _stop_ssh_process(self) -> None:
+        """Terminate the managed SSH subprocess if it is running."""
+        proc = self._ssh_process
+        self._ssh_process = None
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3.0)
+                    except Exception:
+                        proc.kill()
+                        try:
+                            proc.wait(timeout=1.0)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
 
     def probe_health(self, timeout: float = 5.0) -> dict[str, Any]:
         """Check GET /health on the configured remote Whisper server."""
@@ -333,22 +471,7 @@ class RemoteWhisperTranscriber:
             finally:
                 self._client = None
 
-        proc = self._ssh_process
-        self._ssh_process = None
-        if proc is not None:
-            try:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=3.0)
-                    except Exception:
-                        proc.kill()
-                        try:
-                            proc.wait(timeout=1.0)
-                        except Exception:
-                            pass
-            except Exception:
-                pass
+        self._stop_ssh_process()
 
     def __del__(self) -> None:
         try:
