@@ -12,14 +12,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 from dataclasses import dataclass
+import gc
 import hmac
 import io
 import os
 from pathlib import Path
+import sys
 import tempfile
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 import wave
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile, status
@@ -79,8 +81,6 @@ def configure_environment(paths: ServerPaths) -> None:
         os.environ.setdefault("HF_HOME", paths.hf_home)
 
     if os.name == "nt":
-        import sys
-
         nvidia_root = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
         if nvidia_root.is_dir():
             for bin_dir in nvidia_root.glob("*/bin"):
@@ -148,6 +148,51 @@ def load_whisper_model(
     return WhisperModel(model_name, **kwargs)
 
 
+def release_model_resources(state: dict[str, Any]) -> None:
+    """Release the loaded Whisper model reference and free CPU/GPU memory."""
+    state["model"] = None
+    gc.collect()
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None:
+        try:
+            if torch_mod.cuda.is_available():
+                torch_mod.cuda.empty_cache()
+        except Exception:
+            pass
+
+
+def start_stdin_disconnect_watchdog(
+    server: Any,
+    state: dict[str, Any],
+    stdin: Any = None,
+    grace_seconds: float = 3.0,
+    exit_fn: Callable[[int], None] = os._exit,
+) -> threading.Thread:
+    """Start a daemon thread that shuts down the server when stdin closes (EOF/error)."""
+    stream = sys.stdin if stdin is None else stdin
+
+    def _watch() -> None:
+        reader = getattr(stream, "buffer", stream) if stream is not None else None
+        if reader is not None:
+            while True:
+                try:
+                    chunk = reader.read(1)
+                except (OSError, ValueError, EOFError):
+                    break
+                if not chunk:
+                    break
+        print("[remote_whisper_server] stdin closed; releasing model and shutting down...")
+        release_model_resources(state)
+        server.should_exit = True
+        if grace_seconds > 0:
+            time.sleep(grace_seconds)
+        exit_fn(0)
+
+    thread = threading.Thread(target=_watch, name="stdin-disconnect-watchdog", daemon=True)
+    thread.start()
+    return thread
+
+
 def create_app(
     model: Any,
     model_name: str,
@@ -162,6 +207,7 @@ def create_app(
     app = FastAPI(title="Prompter Remote Whisper STT Server", version="1.0.0")
     infer_lock = threading.Lock()
     state: dict[str, Any] = {"model": model, "model_name": model_name}
+    app.state.whisper_state = state
     expected_token = api_key.strip()
 
     def _ensure_model(requested_model: str | None) -> tuple[Any, str]:
@@ -169,17 +215,7 @@ def create_app(
         if not target or target == state["model_name"]:
             return state["model"], state["model_name"]
         # Release previous model before loading the new one to avoid VRAM spikes.
-        state["model"] = None
-        import gc
-
-        gc.collect()
-        try:
-            import torch
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            pass
+        release_model_resources(state)
         print(f"[remote_whisper_server] Switching model {state['model_name']!r} -> {target!r}...")
         state["model"] = load_whisper_model(
             model_name=target,
@@ -401,6 +437,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Load the model and verify runtime/GPU detection, then exit without starting HTTP server.",
     )
+    parser.add_argument(
+        "--exit-on-disconnect",
+        action="store_true",
+        default=False,
+        help="Exit and release GPU/model resources when stdin closes (useful for SSH-managed sessions).",
+    )
     return parser.parse_args(argv)
 
 
@@ -445,7 +487,14 @@ def main(argv: list[str] | None = None) -> int:
         model_dir=paths.model_dir,
         api_key=api_key,
     )
-    uvicorn.run(app, host=args.host, port=args.port)
+    model = None
+    server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port))
+    if args.exit_on_disconnect:
+        start_stdin_disconnect_watchdog(server=server, state=app.state.whisper_state)
+    try:
+        server.run()
+    finally:
+        release_model_resources(app.state.whisper_state)
     return 0
 
 

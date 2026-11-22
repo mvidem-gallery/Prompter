@@ -83,3 +83,9 @@ changes:
     branch: architect-ops/exe-bundle-remote-script
     status: active
     summary: "Non-breaking build tooling update: bundle scripts/remote_whisper_server.py via --add-data and copy optional config.json/keys.py into dist/Prompter in scripts/build_exe.py."
+  - id: CHG-O-015
+    task_id: T-053
+    class: medium
+    branch: architect-ops/remote-exit-on-disconnect
+    status: active
+    summary: "Non-breaking remote server lifecycle update: add --exit-on-disconnect stdin-EOF watchdog and shared GPU/model cleanup helper in scripts/remote_whisper_server.py."
