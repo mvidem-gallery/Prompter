@@ -710,3 +710,36 @@ tasks:
       - "Preserve early SSH process exit detection (proc.poll() + stderr reporting) and timeout/polling behavior in _wait_for_remote_ready()."
       - "Check existing RemoteWhisperTranscriber tests in tests/backend/test_providers.py and add/update unit tests covering ssh_enabled=True with empty ssh_start_command (delayed /health readiness, early SSH exit, and timeout); verify python -m unittest discover -s tests/backend passes."
       - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-051
+    owner: backend
+    status: ready
+    title: "Auto-bootstrap remote_whisper_server.py over SSH and pre-warm RemoteWhisperTranscriber on app startup"
+    branch: backend/auto-remote-startup
+    depends_on: []
+    targets:
+      - "src/backend/providers/remote_whisper.py"
+      - "src/backend/server/app.py"
+      - "tests/backend/test_providers.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "In src/backend/providers/remote_whisper.py, add resolve_remote_whisper_server_script() -> Path | None checking frozen _MEIPASS/scripts, exe_dir/scripts, and repo_root/scripts for remote_whisper_server.py."
+      - "When ssh_enabled=True and ssh_start_command is empty: first open the plain ssh -N -L tunnel and probe /health briefly (e.g. up to 2.0s) in case the server is already running. If /health is not reachable yet and resolve_remote_whisper_server_script() is found, close the plain tunnel, upload remote_whisper_server.py to ~/.prompter-remote/remote_whisper_server.py via scp (respecting ssh_port), and start a shell-agnostic python -c bootstrap command over ssh -L that creates ~/.prompter-remote/.venv (if missing), installs fastapi uvicorn python-multipart faster-whisper (if fastapi/faster_whisper missing), and runs remote_whisper_server.py --port <ssh_remote_port> --model <model> (plus --api-key if set), waiting for /health with a generous bootstrap timeout."
+      - "In src/backend/server/app.py (ServerRuntime), pre-warm RemoteWhisperTranscriber in a background daemon thread during __init__() when config.transcription_mode == 'remote' and config.remote_ssh_enabled is True (without blocking ServerRuntime.__init__ or FastAPI startup), emitting status/logs to EventBus/LogManager."
+      - "Reuse the pre-warmed RemoteWhisperTranscriber in start_recording() and test_remote_transcriber() whenever its remote/whisper settings match current config (and keep it alive across stop_recording(), closing it only on shutdown() or when remote/whisper settings change)."
+      - "Add unit tests in tests/backend/test_providers.py and tests/backend/test_server.py (mocking Popen/scp/probe_health) verifying auto-bootstrap fallback, pre-warm reuse across start/stop recording, and shutdown cleanup; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Medium in .agents/backend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-052
+    owner: architect-ops
+    status: ready
+    title: "Bundle remote_whisper_server.py and copy config.json/keys.py into dist/Prompter in scripts/build_exe.py"
+    branch: architect-ops/exe-bundle-remote-script
+    depends_on: []
+    targets:
+      - "scripts/build_exe.py"
+    acceptance:
+      - "In scripts/build_exe.py, bundle scripts/remote_whisper_server.py as PyInstaller --add-data (<repo_root>/scripts/remote_whisper_server.py;scripts) so frozen Prompter.exe can auto-deploy it to the remote PC."
+      - "In scripts/build_exe.py, after building dist/Prompter/ (--onedir), copy config.json and keys.py from repo root into dist/Prompter/ if they exist on disk, so Prompter.exe immediately picks up the user's configuration."
+      - "Run python scripts/build_exe.py --skip-frontend-build to verify dist/Prompter/Prompter.exe builds cleanly and dist/Prompter/ contains config.json/keys.py (if present) and bundled scripts/remote_whisper_server.py; clean temporary build/spec artifacts so git status remains clean."
+      - "Register as Medium in .agents/architect-ops/changes.yaml and exit with DONE or AWAITING_REVIEW."
