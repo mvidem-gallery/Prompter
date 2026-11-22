@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-059` (`frontend`, **ready**): Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-059`: Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
 
 ## Review SLA Queue (Backend)
 - None
