@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from typing import Any, Callable
 import wave
 
@@ -370,6 +371,14 @@ def create_app(
                 "elapsed_seconds": elapsed_seconds,
                 "model": used_model,
             }
+        except HTTPException:
+            raise
+        except Exception as exc:
+            traceback.print_exc()
+            raise HTTPException(
+                status_code=500,
+                detail=f"{type(exc).__name__}: {exc}",
+            ) from exc
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 try:
