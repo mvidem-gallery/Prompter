@@ -801,7 +801,7 @@ tasks:
 
   - id: T-057
     owner: backend
-    status: ready
+    status: done
     title: "Add configurable remote_ssh_dir (e.g. E:\\prompter-remote) across AppConfig, RemoteWhisperTranscriber, and ServerRuntime"
     branch: backend/remote-ssh-dir
     depends_on: []
