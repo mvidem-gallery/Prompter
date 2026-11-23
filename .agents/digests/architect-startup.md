@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-064` (`frontend`, **ready**): Streamline manual prompt profile creation in HeaderBar, SettingsModal, and PromptProfilesModal
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-064`: Streamline manual prompt profile creation in HeaderBar, SettingsModal, and PromptProfilesModal
 
 ## Review SLA Queue (Backend)
 - None
