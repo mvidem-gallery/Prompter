@@ -930,7 +930,7 @@ tasks:
 
   - id: T-064
     owner: frontend
-    status: ready
+    status: done
     title: "Streamline manual prompt profile creation in HeaderBar, SettingsModal, and PromptProfilesModal"
     branch: frontend/manual-prompt-profiles
     depends_on: []

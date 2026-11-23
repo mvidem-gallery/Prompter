@@ -503,3 +503,11 @@ reviews:
     patch_id: 2d819eedc8cadd3792aba765ab7ed9768ba00421
     verdict: reviewed-ok
     summary: "Reverted T-062 ActionToolbar quick-settings additions and moved compact STT mode button into HeaderBar.tsx wired to SettingsModal Transcription section; npm run build and 65/65 frontend tests pass."
+
+  - change_id: CHG-F-026
+    role: frontend
+    branch: frontend/manual-prompt-profiles
+    commit_sha: 993ef3c979abd4e4dbfdba289b02dbb78bc77b9e
+    patch_id: 0d70c21c638aa7019185b633e160a4516d79f813
+    verdict: reviewed-ok
+    summary: "Streamlined manual prompt profile creation: added '+ Створити профіль...' to HeaderBar dropdown, 'Зберегти як профіль' + config sync to SettingsModal, initialMode/initialDraftPrompts + auto-focus + name validation to PromptProfilesModal, and wired in App.tsx; npm run build and 66/66 frontend tests pass."
