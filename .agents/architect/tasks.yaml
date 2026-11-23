@@ -850,3 +850,44 @@ tasks:
       - "Keep the existing visual continuous-text appearance, Copy button, pending buffer, and floating selection popover working identically."
       - "Update/add unit checks in tests/frontend/test_react_and_main.py verifying TranscriptPane renders per-chunk spans instead of replacing a single continuousText node; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
       - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-060
+    owner: backend
+    status: done
+    title: "Add Prompt Profiles (technical-interview, student, and custom profiles) to AppConfig and ServerRuntime"
+    branch: backend/prompt-profiles
+    depends_on: []
+    targets:
+      - "src/backend/core/config.py"
+      - "src/backend/server/schemas.py"
+      - "src/backend/server/app.py"
+      - "tests/backend/test_core.py"
+      - "tests/backend/test_server.py"
+    acceptance:
+      - "In src/backend/core/config.py, define DEFAULT_STUDENT_INTERVIEW_PROMPT and DEFAULT_STUDENT_CHAT_PROMPT (clear, structured Ukrainian instructions for lectures/classes/studying with step-by-step explanations, definitions, academic problem solving, and LaTeX/code formatting), plus BUILTIN_PROMPT_PROFILES containing two built-in profiles: 'technical-interview' (name: 'Технічна співбесіда', is_builtin: True) and 'student' (name: 'Студент / Навчання', is_builtin: True)."
+      - "Add normalize_prompt_profiles(raw) and fields active_prompt_profile_id: str = 'technical-interview' and prompt_profiles: list[dict[str, Any]] to AppConfig (each profile dict has keys: id, name, description, interview_system_prompt, chat_system_prompt, is_builtin). Ensure built-in profiles are always present when loading older config.json files, and preserve custom profiles and user edits."
+      - "In src/backend/server/schemas.py, add PromptProfileSchema and add active_prompt_profile_id: str | None = None and prompt_profiles: list[PromptProfileSchema] | None = None to ConfigUpdateRequest."
+      - "In src/backend/server/app.py (BackendController.update_config), handle prompt_profiles and active_prompt_profile_id updates: normalize profiles, and when active_prompt_profile_id changes (or the active profile is updated without explicit interview_system_prompt/chat_system_prompt overrides), sync self.config.interview_system_prompt, self.config.chat_system_prompt, and self.responder.system_prompt / self.responder.chat_system_prompt immediately."
+      - "Add unit tests in tests/backend/test_core.py and tests/backend/test_server.py covering built-in profiles, custom profile creation/persistence, active_prompt_profile_id switching via PUT /api/config, and live responder prompt updates; verify python -m unittest discover -s tests/backend passes."
+      - "Register as Big in .agents/backend/changes.yaml and exit with AWAITING_REVIEW."
+
+  - id: T-061
+    owner: frontend
+    status: done
+    title: "Add PromptProfilesModal, HeaderBar quick profile switcher, and SettingsModal link for prompt templates & custom profiles"
+    branch: frontend/prompt-profiles
+    depends_on: []
+    targets:
+      - "src/frontend/src/types/api.ts"
+      - "src/frontend/src/components/PromptProfilesModal.tsx"
+      - "src/frontend/src/components/HeaderBar.tsx"
+      - "src/frontend/src/components/SettingsModal.tsx"
+      - "src/frontend/src/App.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "In src/frontend/src/types/api.ts, add PromptProfile interface ({ id: string; name: string; description: string; interview_system_prompt: string; chat_system_prompt: string; is_builtin: boolean }) and add active_prompt_profile_id: string and prompt_profiles: PromptProfile[] to AppConfig."
+      - "Create src/frontend/src/components/PromptProfilesModal.tsx: a clean, easy-to-use modal for managing AI-responder prompt profiles with a profile list (built-in 'Технічна співбесіда', 'Студент / Навчання', and custom profiles), '+ Новий профіль' button (creating a custom profile from scratch or cloning an existing template), fields for name, description, live-responder instructions (interview_system_prompt), and chat instructions (chat_system_prompt), plus Activate/Save, Reset to Default (for built-in profiles), and Delete (for custom profiles) actions."
+      - "In src/frontend/src/components/HeaderBar.tsx and App.tsx, add a quick Prompt Profile switcher dropdown (next to the model switcher) to switch active_prompt_profile_id in one click via apiClient.updateConfig, plus a button to open PromptProfilesModal."
+      - "In src/frontend/src/components/SettingsModal.tsx, display the active profile indicator and a button to open PromptProfilesModal alongside the prompt textareas (keeping them synced)."
+      - "Update/add unit checks in tests/frontend/test_react_and_main.py; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
+      - "Register as Big in .agents/frontend/changes.yaml and exit with AWAITING_REVIEW."
