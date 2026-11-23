@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Activity,
+  AudioLines,
   BookOpen,
   ScrollText,
   Settings,
@@ -24,6 +25,8 @@ interface HeaderBarProps {
   activePromptProfileId: string;
   onSelectPromptProfile: (profileId: string) => void;
   onOpenPromptProfiles: () => void;
+  transcriptionMode: string;
+  onOpenSttSettings: () => void;
   showLogs: boolean;
   onToggleLogs: () => void;
   showScalePopover: boolean;
@@ -31,6 +34,13 @@ interface HeaderBarProps {
   onOpenSettings: () => void;
   statusBadge?: StatusInfo;
 }
+
+const STT_MODE_LABELS: Record<string, string> = {
+  local: "Local",
+  remote: "Remote",
+  gemini: "Gemini",
+  openai: "OpenAI",
+};
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   scale,
@@ -44,6 +54,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activePromptProfileId,
   onSelectPromptProfile,
   onOpenPromptProfiles,
+  transcriptionMode,
+  onOpenSttSettings,
   showLogs,
   onToggleLogs,
   showScalePopover,
@@ -51,6 +63,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenSettings,
   statusBadge,
 }) => {
+  const sttLabel = STT_MODE_LABELS[transcriptionMode] ?? (transcriptionMode || "Local");
   return (
     <header
       style={{ fontSize: `${14 * scale}px` }}
@@ -134,6 +147,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </option>
           ))}
         </select>
+
+        {/* Quick STT Mode Indicator */}
+        <button
+          type="button"
+          onClick={onOpenSttSettings}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-2.5 py-1.5 text-[0.82em] text-gemini-text transition hover:border-gemini-accent/60 hover:bg-gemini-hover"
+          title="Відкрити налаштування режиму STT"
+        >
+          <AudioLines className="h-3.5 w-3.5 text-gemini-accent" />
+          <span>STT: {sttLabel}</span>
+        </button>
 
         {/* WS status icon */}
         <div

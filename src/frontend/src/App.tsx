@@ -623,6 +623,8 @@ export const App: React.FC = () => {
         activePromptProfileId={config?.active_prompt_profile_id ?? ""}
         onSelectPromptProfile={handleSelectPromptProfile}
         onOpenPromptProfiles={() => setShowPromptProfiles(true)}
+        transcriptionMode={config?.transcription_mode ?? "local"}
+        onOpenSttSettings={() => openSettingsSection("transcription")}
         showLogs={showLogs}
         onToggleLogs={() => setShowLogs((v) => !v)}
         showScalePopover={showScalePopover}
@@ -646,18 +648,6 @@ export const App: React.FC = () => {
         micEnabled={config?.mic_enabled ?? false}
         liveMode={config?.auto_respond ?? false}
         showTranscript={showTranscript}
-        promptProfiles={config?.prompt_profiles ?? []}
-        activePromptProfileId={config?.active_prompt_profile_id ?? ""}
-        onSelectPromptProfile={handleSelectPromptProfile}
-        onOpenPromptProfiles={() => setShowPromptProfiles(true)}
-        transcriptionMode={config?.transcription_mode ?? "local"}
-        sshEnabled={Boolean(config?.remote_ssh_enabled)}
-        includeTranscriptContext={config?.include_transcript_context ?? true}
-        onToggleTranscriptContext={() =>
-          handleToggleTranscriptContext(!(config?.include_transcript_context ?? true))
-        }
-        onOpenSshSettings={() => openSettingsSection("ssh")}
-        onOpenSttSettings={() => openSettingsSection("transcription")}
         onToggleRecording={handleToggleRecording}
         onToggleMic={handleToggleMic}
         onToggleLive={handleToggleLive}

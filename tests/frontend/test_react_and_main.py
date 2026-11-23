@@ -397,19 +397,22 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
 
-    def test_action_toolbar_quick_settings_and_settings_section_deeplink(self) -> None:
+    def test_header_stt_button_and_action_toolbar_restore(self) -> None:
         toolbar_src = (
             FRONTEND_DIR / "src" / "components" / "ActionToolbar.tsx"
         ).read_text(encoding="utf-8")
         for token in (
+            "Почати запис",
+            "Мікрофон",
+            "Live",
+            "Транскрипт",
+            "MD",
+            "JSON",
+            "Очистити",
+        ):
+            self.assertIn(token, toolbar_src)
+        for removed_token in (
             "promptProfiles",
-            "activePromptProfileId",
-            "onSelectPromptProfile",
-            "onOpenPromptProfiles",
-            "transcriptionMode",
-            "sshEnabled",
-            "includeTranscriptContext",
-            "onToggleTranscriptContext",
             "onOpenSshSettings",
             "onOpenSttSettings",
             "SSH: Увімк.",
@@ -418,7 +421,19 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "Контекст: Вимк.",
             "STT:",
         ):
-            self.assertIn(token, toolbar_src)
+            self.assertNotIn(removed_token, toolbar_src)
+
+        header_src = (
+            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "transcriptionMode",
+            "onOpenSttSettings",
+            "AudioLines",
+            "STT_MODE_LABELS",
+            "STT:",
+        ):
+            self.assertIn(token, header_src)
 
         settings_src = (
             FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
@@ -439,15 +454,12 @@ class TestReactFrontendScaffold(unittest.TestCase):
         for token in (
             "settingsSection",
             "openSettingsSection",
-            "transcriptionMode={config?.transcription_mode",
-            "sshEnabled={Boolean(config?.remote_ssh_enabled)}",
-            "includeTranscriptContext={config?.include_transcript_context",
-            "onToggleTranscriptContext=",
-            'onOpenSshSettings={() => openSettingsSection("ssh")}',
+            'transcriptionMode={config?.transcription_mode ?? "local"}',
             'onOpenSttSettings={() => openSettingsSection("transcription")}',
             "initialSection={settingsSection}",
         ):
             self.assertIn(token, app_src)
+        self.assertNotIn("onOpenSshSettings", app_src)
 
 
 if __name__ == "__main__":

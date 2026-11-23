@@ -119,3 +119,8 @@ changes:
     branch: frontend/toolbar-quick-settings
     status: active
     summary: "Non-breaking additive UI controls: add quick Profile, SSH, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking"
+  - id: CHG-F-025
+    class: medium
+    branch: frontend/header-stt-button
+    status: active
+    summary: "Non-breaking UI refinement: revert T-062 ActionToolbar quick-settings additions and move STT mode button into HeaderBar"

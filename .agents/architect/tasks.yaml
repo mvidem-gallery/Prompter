@@ -909,3 +909,21 @@ tasks:
       - "In src/frontend/src/App.tsx, wire the new ActionToolbar props (promptProfiles, activePromptProfileId, onSelectPromptProfile, onOpenPromptProfiles, transcriptionMode, sshEnabled, includeTranscriptContext, onToggleTranscriptContext, onOpenSshSettings, onOpenSttSettings) and pass settingsSection into SettingsModal."
       - "Update/add unit checks in tests/frontend/test_react_and_main.py; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
       - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
+
+  - id: T-063
+    owner: frontend
+    status: done
+    title: "Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar"
+    branch: frontend/header-stt-button
+    depends_on: []
+    targets:
+      - "src/frontend/src/components/ActionToolbar.tsx"
+      - "src/frontend/src/components/HeaderBar.tsx"
+      - "src/frontend/src/App.tsx"
+      - "tests/frontend/test_react_and_main.py"
+    acceptance:
+      - "In src/frontend/src/components/ActionToolbar.tsx, remove the Profile switcher, Профілі, SSH, STT, and Контекст controls added in T-062 and restore ActionToolbarProps and layout to its pre-T-062 state (Почати запис, Мікрофон, Live, Транскрипт, MD, JSON, Очистити)."
+      - "In src/frontend/src/components/HeaderBar.tsx, add transcriptionMode: string and onOpenSttSettings: () => void props and render a compact STT button (AudioLines icon + 'STT: Local/Remote/Gemini/OpenAI') in the top bar next to the profile/model controls."
+      - "In src/frontend/src/App.tsx, remove the extra ActionToolbar props from T-062 and pass transcriptionMode={config?.transcription_mode ?? 'local'} and onOpenSttSettings={() => openSettingsSection('transcription')} into HeaderBar (keeping SettingsModal initialSection deep-linking)."
+      - "Update/add unit checks in tests/frontend/test_react_and_main.py; verify npm --prefix src/frontend run build and python -m unittest discover -s tests/frontend pass."
+      - "Register as Medium in .agents/frontend/changes.yaml and exit with DONE or AWAITING_REVIEW."
