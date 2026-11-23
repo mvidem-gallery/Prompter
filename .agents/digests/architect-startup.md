@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-062` (`frontend`, **ready**): Add quick Profile, SSH connection, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-062`: Add quick Profile, SSH connection, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking
 
 ## Review SLA Queue (Backend)
 - None
