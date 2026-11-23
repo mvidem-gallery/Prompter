@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { AppConfig, AudioDeviceInfo, RemoteWhisperTestResult } from "../types/api";
+
+export type SettingsSection = "transcription" | "ssh" | "audio" | "prompts";
 
 const REMOTE_WHISPER_MODEL_PRESETS = [
   "large-v3-turbo",
@@ -26,6 +28,7 @@ interface SettingsModalProps {
   loopbackDevices: AudioDeviceInfo[];
   availableResponderModels: string[];
   availableTranscriberModels: string[];
+  initialSection?: SettingsSection;
   onOpenPromptProfiles?: () => void;
   onSave: (patch: Partial<AppConfig>) => Promise<void>;
   onClose: () => void;
@@ -37,6 +40,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   loopbackDevices,
   availableResponderModels,
   availableTranscriberModels,
+  initialSection,
   onOpenPromptProfiles,
   onSave,
   onClose,
@@ -46,6 +50,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [testingRemote, setTestingRemote] = useState(false);
   const [remoteTestResult, setRemoteTestResult] = useState<RemoteWhisperTestResult | null>(null);
+  const [highlightedSection, setHighlightedSection] = useState<SettingsSection | null>(null);
+
+  const transcriptionRef = useRef<HTMLDivElement | null>(null);
+  const sshRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLDivElement | null>(null);
+  const promptsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!initialSection) {
+      setHighlightedSection(null);
+      return;
+    }
+    const sectionRefs: Record<SettingsSection, React.RefObject<HTMLDivElement | null>> = {
+      transcription: transcriptionRef,
+      ssh: sshRef,
+      audio: audioRef,
+      prompts: promptsRef,
+    };
+    const timer = window.setTimeout(() => {
+      sectionRefs[initialSection]?.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 50);
+    setHighlightedSection(initialSection);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedSection(null);
+    }, 1600);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [initialSection]);
+
+  const sectionHighlightClass = (section: SettingsSection) =>
+    highlightedSection === section
+      ? "ring-2 ring-gemini-accent/80 bg-gemini-accent/5 transition-all duration-300"
+      : "transition-all duration-300";
 
   useEffect(() => {
     setDraft((prev) => ({
@@ -180,7 +222,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">
           {/* Transcription */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            ref={transcriptionRef}
+            className={`grid grid-cols-1 gap-4 rounded-xl p-1 sm:grid-cols-2 ${sectionHighlightClass(
+              "transcription"
+            )}`}
+          >
             <label className="space-y-1">
               <span className="text-xs font-medium text-gemini-muted">Режим STT</span>
               <select
@@ -247,12 +294,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Remote GPU (SSH / RTX 3090) */}
-          {draft.transcription_mode === "remote" && (
-            <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gemini-accent">
-                  Remote GPU (SSH / RTX 3090)
-                </span>
+          {(draft.transcription_mode === "remote" || initialSection === "ssh") && (
+            <div
+              ref={sshRef}
+              className={`space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5 ${sectionHighlightClass(
+                "ssh"
+              )}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gemini-accent">
+                    Remote GPU (SSH / RTX 3090)
+                  </span>
+                  {draft.transcription_mode !== "remote" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({ ...p, transcription_mode: "remote" }))
+                      }
+                      className="rounded-lg border border-gemini-accent/50 bg-gemini-accent/15 px-2 py-0.5 text-[11px] font-medium text-gemini-accent transition hover:bg-gemini-accent/25"
+                    >
+                      Увімкнути Remote GPU
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={handleTestRemote}
@@ -533,7 +598,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Audio Devices */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            ref={audioRef}
+            className={`grid grid-cols-1 gap-4 rounded-xl p-1 sm:grid-cols-2 ${sectionHighlightClass(
+              "audio"
+            )}`}
+          >
             <label className="space-y-1">
               <span className="text-xs font-medium text-gemini-muted">
                 Системний звук (Loopback)
@@ -658,7 +728,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Prompts */}
-          <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+          <div
+            ref={promptsRef}
+            className={`space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5 ${sectionHighlightClass(
+              "prompts"
+            )}`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-gemini-muted">Активний профіль:</span>

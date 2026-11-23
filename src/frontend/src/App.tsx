@@ -7,7 +7,7 @@ import { HeaderBar } from "./components/HeaderBar";
 import { LogDrawer } from "./components/LogDrawer";
 import { PromptProfilesModal } from "./components/PromptProfilesModal";
 import { ScalePopover } from "./components/ScalePopover";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
 import { SplitHandle } from "./components/SplitPane";
 import { TranscriptPane } from "./components/TranscriptPane";
 import { useWebSocket } from "./hooks/useWebSocket";
@@ -68,6 +68,7 @@ export const App: React.FC = () => {
   const [showLogs, setShowLogs] = useState(false);
   const [showScalePopover, setShowScalePopover] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
   const [showPromptProfiles, setShowPromptProfiles] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -356,6 +357,11 @@ export const App: React.FC = () => {
     await persistConfigPatch(patch);
   };
 
+  const openSettingsSection = useCallback((section?: SettingsSection) => {
+    setSettingsSection(section);
+    setShowSettings(true);
+  }, []);
+
   const handleToggleTranscriptContext = async (next: boolean) => {
     if (!config) return;
     setConfig({ ...config, include_transcript_context: next });
@@ -621,7 +627,7 @@ export const App: React.FC = () => {
         onToggleLogs={() => setShowLogs((v) => !v)}
         showScalePopover={showScalePopover}
         onToggleScalePopover={() => setShowScalePopover((v) => !v)}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={() => openSettingsSection(undefined)}
         statusBadge={statusBadge}
       />
 
@@ -640,6 +646,18 @@ export const App: React.FC = () => {
         micEnabled={config?.mic_enabled ?? false}
         liveMode={config?.auto_respond ?? false}
         showTranscript={showTranscript}
+        promptProfiles={config?.prompt_profiles ?? []}
+        activePromptProfileId={config?.active_prompt_profile_id ?? ""}
+        onSelectPromptProfile={handleSelectPromptProfile}
+        onOpenPromptProfiles={() => setShowPromptProfiles(true)}
+        transcriptionMode={config?.transcription_mode ?? "local"}
+        sshEnabled={Boolean(config?.remote_ssh_enabled)}
+        includeTranscriptContext={config?.include_transcript_context ?? true}
+        onToggleTranscriptContext={() =>
+          handleToggleTranscriptContext(!(config?.include_transcript_context ?? true))
+        }
+        onOpenSshSettings={() => openSettingsSection("ssh")}
+        onOpenSttSettings={() => openSettingsSection("transcription")}
         onToggleRecording={handleToggleRecording}
         onToggleMic={handleToggleMic}
         onToggleLive={handleToggleLive}
@@ -754,9 +772,13 @@ export const App: React.FC = () => {
           loopbackDevices={loopbackDevices}
           availableResponderModels={availableResponderModels}
           availableTranscriberModels={availableTranscriberModels}
+          initialSection={settingsSection}
           onOpenPromptProfiles={() => setShowPromptProfiles(true)}
           onSave={persistConfigPatch}
-          onClose={() => setShowSettings(false)}
+          onClose={() => {
+            setShowSettings(false);
+            setSettingsSection(undefined);
+          }}
         />
       )}
 
