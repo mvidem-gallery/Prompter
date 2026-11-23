@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/toolbar-quick-settings` (active)
+- **Prompt Integration Branch:** `prompt/header-stt-button` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-062` (`frontend`, **ready**): Add quick Profile, SSH connection, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking
+- `T-063` (`frontend`, **ready**): Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
 
 ## Ready to Launch in Parallel
-- `frontend` -> `T-062`: Add quick Profile, SSH connection, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking
+- `frontend` -> `T-063`: Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
 
 ## Review SLA Queue (Backend)
 - None
