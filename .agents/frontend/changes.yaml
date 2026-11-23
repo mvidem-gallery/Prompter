@@ -124,3 +124,8 @@ changes:
     branch: frontend/header-stt-button
     status: active
     summary: "Non-breaking UI refinement: revert T-062 ActionToolbar quick-settings additions and move STT mode button into HeaderBar"
+  - id: CHG-F-026
+    class: medium
+    branch: frontend/manual-prompt-profiles
+    status: active
+    summary: "Non-breaking UI enhancement: streamline manual prompt profile creation in HeaderBar, SettingsModal, PromptProfilesModal, and App"
