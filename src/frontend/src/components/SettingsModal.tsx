@@ -1,5 +1,14 @@
-import React, { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Save, Settings, Wifi, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  Loader2,
+  Save,
+  Settings,
+  Wifi,
+  X,
+} from "lucide-react";
 import { apiClient } from "../api/client";
 import type { AppConfig, AudioDeviceInfo, RemoteWhisperTestResult } from "../types/api";
 
@@ -17,6 +26,7 @@ interface SettingsModalProps {
   loopbackDevices: AudioDeviceInfo[];
   availableResponderModels: string[];
   availableTranscriberModels: string[];
+  onOpenPromptProfiles?: () => void;
   onSave: (patch: Partial<AppConfig>) => Promise<void>;
   onClose: () => void;
 }
@@ -27,6 +37,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   loopbackDevices,
   availableResponderModels,
   availableTranscriberModels,
+  onOpenPromptProfiles,
   onSave,
   onClose,
 }) => {
@@ -35,6 +46,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [testingRemote, setTestingRemote] = useState(false);
   const [remoteTestResult, setRemoteTestResult] = useState<RemoteWhisperTestResult | null>(null);
+
+  useEffect(() => {
+    setDraft((prev) => ({
+      ...prev,
+      active_prompt_profile_id: config.active_prompt_profile_id,
+      prompt_profiles: config.prompt_profiles,
+      interview_system_prompt: config.interview_system_prompt,
+      chat_system_prompt: config.chat_system_prompt,
+    }));
+  }, [
+    config.active_prompt_profile_id,
+    config.prompt_profiles,
+    config.interview_system_prompt,
+    config.chat_system_prompt,
+  ]);
 
   const handleTestRemote = async () => {
     setTestingRemote(true);
@@ -106,6 +132,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         max_chat_history: draft.max_chat_history,
         interview_system_prompt: draft.interview_system_prompt,
         chat_system_prompt: draft.chat_system_prompt,
+        ...(Array.isArray(draft.prompt_profiles) && draft.prompt_profiles.length > 0
+          ? {
+              prompt_profiles: draft.prompt_profiles.map((p) =>
+                p.id === draft.active_prompt_profile_id
+                  ? {
+                      ...p,
+                      interview_system_prompt: draft.interview_system_prompt,
+                      chat_system_prompt: draft.chat_system_prompt,
+                    }
+                  : p
+              ),
+            }
+          : {}),
       });
       onClose();
     } finally {
@@ -619,7 +658,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Prompts */}
-          <div className="space-y-3">
+          <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-gemini-muted">Активний профіль:</span>
+                <span className="rounded-full border border-gemini-accent/40 bg-gemini-accent/15 px-2.5 py-0.5 font-medium text-gemini-accent">
+                  {(draft.prompt_profiles ?? []).find(
+                    (p) => p.id === draft.active_prompt_profile_id
+                  )?.name || "Власний"}
+                </span>
+              </div>
+              {onOpenPromptProfiles && (
+                <button
+                  type="button"
+                  onClick={onOpenPromptProfiles}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-3 py-1.5 text-xs font-medium text-gemini-text transition hover:bg-gemini-hover"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-gemini-accent" />
+                  <span>Профілі промптів</span>
+                </button>
+              )}
+            </div>
+
             <label className="block space-y-1">
               <span className="text-xs font-medium text-gemini-muted">
                 Системний промпт інтерв&apos;ю

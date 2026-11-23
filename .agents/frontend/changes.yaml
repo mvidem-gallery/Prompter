@@ -109,3 +109,8 @@ changes:
     branch: frontend/preserve-transcript-selection
     status: active
     summary: "Non-breaking UI rendering fix: render continuous transcript chunks as stable keyed spans in TranscriptPane so appending text preserves user selection"
+  - id: CHG-F-023
+    class: big
+    branch: frontend/prompt-profiles
+    status: active
+    summary: "Add PromptProfilesModal, HeaderBar quick profile switcher, and SettingsModal profile indicator/sync"
