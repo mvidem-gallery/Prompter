@@ -143,6 +143,129 @@ DEFAULT_CHAT_SYSTEM_PROMPT = (
     "За потреби використовуй блоки коду та LaTeX-формули ($...$ для вбудованих і $$...$$ для блокових формул). "
     "Якщо надано контекст транскрипту співбесіди, враховуй його у відповіді."
 )
+DEFAULT_STUDENT_INTERVIEW_PROMPT = (
+    "Ти — швидкий навчальний асистент для лекцій, семінарів і занять у реальному часі. "
+    "Тобі передається транскрипт мовлення викладача або обговорення («Співрозмовник»).\n"
+    "Сформуй чітке, зрозуміле пояснення або розв'язок виключно українською мовою "
+    "(наукові терміни, формули та назви інструментів залишай коректними, за потреби з LaTeX $...$ / $$...$$).\n"
+    "Правила:\n"
+    "1. Відповідай насамперед на останнє запитання, тезу або задачу викладача.\n"
+    "2. Пояснюй покроково: коротке визначення або суть, ключові формули/алгоритм та лаконічний приклад.\n"
+    "3. Якщо питання неповне або це фрагмент лекції — узагальни головну думку й підкажи, що варто уточнити."
+)
+DEFAULT_STUDENT_CHAT_PROMPT = (
+    "Ти — інтелектуальний навчальний AI-асистент для студентів (лекції, лабораторні, домашні завдання, підготовка до іспитів). "
+    "Відповідай структуровано, покроково та українською мовою (наукові терміни й назви технологій залишай точними).\n"
+    "Правила форматування та пояснення:\n"
+    "1. Давай чіткі визначення понять і логічний хід міркувань крок за кроком.\n"
+    "2. Для академічних задач наводь повний розв'язок із проміжними викладками та перевіркою результату.\n"
+    "3. Використовуй LaTeX-формули ($...$ для вбудованих і $$...$$ для блокових) та блоки коду з коментарями.\n"
+    "4. Якщо надано контекст транскрипту лекції чи заняття, спирайся на нього у відповіді."
+)
+DEFAULT_PROMPT_PROFILE_ID = "technical-interview"
+BUILTIN_PROMPT_PROFILES: tuple[dict[str, Any], ...] = (
+    {
+        "id": "technical-interview",
+        "name": "Технічна співбесіда",
+        "description": "Лаконічні та структуровані підказки й відповіді для проходження технічних інтерв'ю.",
+        "interview_system_prompt": DEFAULT_INTERVIEW_SYSTEM_PROMPT,
+        "chat_system_prompt": DEFAULT_CHAT_SYSTEM_PROMPT,
+        "is_builtin": True,
+    },
+    {
+        "id": "student",
+        "name": "Студент / Навчання",
+        "description": "Покрокові пояснення, визначення, розв'язання задач та конспектування лекцій і занять.",
+        "interview_system_prompt": DEFAULT_STUDENT_INTERVIEW_PROMPT,
+        "chat_system_prompt": DEFAULT_STUDENT_CHAT_PROMPT,
+        "is_builtin": True,
+    },
+)
+_BUILTIN_PROMPT_PROFILES_BY_ID: dict[str, dict[str, Any]] = {
+    profile["id"]: profile for profile in BUILTIN_PROMPT_PROFILES
+}
+
+
+def _default_prompt_profiles() -> list[dict[str, Any]]:
+    """Return fresh copies of all built-in prompt profiles."""
+    return [dict(profile) for profile in BUILTIN_PROMPT_PROFILES]
+
+
+def normalize_prompt_profiles(raw: Any) -> list[dict[str, Any]]:
+    """Normalize prompt profiles, guaranteeing built-in profiles and preserving user/custom entries."""
+    by_id: dict[str, dict[str, Any]] = {
+        profile["id"]: dict(profile) for profile in BUILTIN_PROMPT_PROFILES
+    }
+    custom_order: list[str] = []
+
+    if isinstance(raw, list):
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            profile_id = str(item.get("id", "")).strip()
+            if not profile_id:
+                continue
+
+            builtin_default = _BUILTIN_PROMPT_PROFILES_BY_ID.get(profile_id)
+            if builtin_default is not None:
+                name = str(item.get("name", "")).strip() or builtin_default["name"]
+                description = (
+                    str(item["description"])
+                    if "description" in item and item["description"] is not None
+                    else builtin_default["description"]
+                )
+                interview_prompt = (
+                    str(item["interview_system_prompt"])
+                    if "interview_system_prompt" in item and item["interview_system_prompt"] is not None
+                    else builtin_default["interview_system_prompt"]
+                )
+                chat_prompt = (
+                    str(item["chat_system_prompt"])
+                    if "chat_system_prompt" in item and item["chat_system_prompt"] is not None
+                    else builtin_default["chat_system_prompt"]
+                )
+                by_id[profile_id] = {
+                    "id": profile_id,
+                    "name": name,
+                    "description": description,
+                    "interview_system_prompt": interview_prompt,
+                    "chat_system_prompt": chat_prompt,
+                    "is_builtin": True,
+                }
+            else:
+                name = str(item.get("name", "")).strip() or profile_id
+                description = (
+                    str(item["description"])
+                    if "description" in item and item["description"] is not None
+                    else ""
+                )
+                interview_prompt = (
+                    str(item["interview_system_prompt"])
+                    if "interview_system_prompt" in item and item["interview_system_prompt"] is not None
+                    else DEFAULT_INTERVIEW_SYSTEM_PROMPT
+                )
+                chat_prompt = (
+                    str(item["chat_system_prompt"])
+                    if "chat_system_prompt" in item and item["chat_system_prompt"] is not None
+                    else DEFAULT_CHAT_SYSTEM_PROMPT
+                )
+                if profile_id not in by_id:
+                    custom_order.append(profile_id)
+                by_id[profile_id] = {
+                    "id": profile_id,
+                    "name": name,
+                    "description": description,
+                    "interview_system_prompt": interview_prompt,
+                    "chat_system_prompt": chat_prompt,
+                    "is_builtin": False,
+                }
+
+    ordered: list[dict[str, Any]] = [
+        by_id[profile["id"]] for profile in BUILTIN_PROMPT_PROFILES
+    ]
+    for custom_id in custom_order:
+        ordered.append(by_id[custom_id])
+    return ordered
 
 
 def get_runtime_base_dir() -> Path:
@@ -204,6 +327,8 @@ class AppConfig:
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS
     active_responder_model: str | None = None
+    active_prompt_profile_id: str = DEFAULT_PROMPT_PROFILE_ID
+    prompt_profiles: list[dict[str, Any]] = field(default_factory=_default_prompt_profiles)
     interview_system_prompt: str = DEFAULT_INTERVIEW_SYSTEM_PROMPT
     chat_system_prompt: str = DEFAULT_CHAT_SYSTEM_PROMPT
     include_transcript_context: bool = True
@@ -236,6 +361,20 @@ class AppConfig:
         self.widget_scales = normalize_widget_scales(self.widget_scales)
         self.layout_ratios = normalize_layout_ratios(self.layout_ratios)
         self.phrase_overlap_ratio = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
+        self.prompt_profiles = normalize_prompt_profiles(self.prompt_profiles)
+        clean_profile_id = str(self.active_prompt_profile_id or "").strip()
+        valid_ids = {profile["id"] for profile in self.prompt_profiles}
+        self.active_prompt_profile_id = (
+            clean_profile_id if clean_profile_id in valid_ids else DEFAULT_PROMPT_PROFILE_ID
+        )
+
+    def get_prompt_profile(self, profile_id: str | None = None) -> dict[str, Any] | None:
+        """Return the prompt profile dict matching profile_id (or active_prompt_profile_id)."""
+        target_id = (profile_id if profile_id is not None else self.active_prompt_profile_id).strip()
+        for profile in self.prompt_profiles:
+            if profile.get("id") == target_id:
+                return profile
+        return None
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -243,6 +382,7 @@ class AppConfig:
         data["widget_scales"] = normalize_widget_scales(self.widget_scales)
         data["layout_ratios"] = normalize_layout_ratios(self.layout_ratios)
         data["phrase_overlap_ratio"] = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
+        data["prompt_profiles"] = normalize_prompt_profiles(self.prompt_profiles)
         return data
 
     @classmethod
@@ -260,6 +400,10 @@ class AppConfig:
                 filtered[key] = normalize_layout_ratios(value)
             elif key == "phrase_overlap_ratio":
                 filtered[key] = clamp_phrase_overlap_ratio(value)
+            elif key == "prompt_profiles":
+                filtered[key] = normalize_prompt_profiles(value)
+            elif key == "active_prompt_profile_id":
+                filtered[key] = str(value).strip() if value is not None else DEFAULT_PROMPT_PROFILE_ID
             elif key == "active_responder_model":
                 if isinstance(value, str):
                     filtered[key] = value.strip() or None

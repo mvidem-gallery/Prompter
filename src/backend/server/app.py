@@ -28,10 +28,12 @@ from backend.audio.transcriber import AudioTranscriber
 from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    DEFAULT_PROMPT_PROFILE_ID,
     DEFAULT_RESPONDER_MODELS,
     AppConfig,
     clamp_phrase_overlap_ratio,
     normalize_layout_ratios,
+    normalize_prompt_profiles,
     normalize_widget_scales,
 )
 from backend.core.events import (
@@ -512,6 +514,7 @@ class ServerRuntime:
         """Apply partial configuration updates, persist, and sync live components."""
         payload = update.model_dump(exclude_unset=True)
         with self._lock:
+            prev_active_profile_id = self.config.active_prompt_profile_id
             changed_pipeline_fields = [
                 key
                 for key in _AUDIO_PIPELINE_RESTART_FIELDS
@@ -528,6 +531,11 @@ class ServerRuntime:
                     merged_ratios = dict(self.config.layout_ratios)
                     merged_ratios.update(value)
                     self.config.layout_ratios = normalize_layout_ratios(merged_ratios)
+                elif key == "prompt_profiles" and isinstance(value, list):
+                    self.config.prompt_profiles = normalize_prompt_profiles(value)
+                elif key == "active_prompt_profile_id":
+                    clean_id = str(value).strip() if value is not None else ""
+                    self.config.active_prompt_profile_id = clean_id or DEFAULT_PROMPT_PROFILE_ID
                 elif key == "active_responder_model":
                     clean = str(value).strip() if value is not None else ""
                     self.config.active_responder_model = clean or None
@@ -539,6 +547,23 @@ class ServerRuntime:
                     self.config.phrase_overlap_ratio = clamp_phrase_overlap_ratio(value)
                 else:
                     setattr(self.config, key, value)
+
+            self.config.prompt_profiles = normalize_prompt_profiles(self.config.prompt_profiles)
+            active_profile = self.config.get_prompt_profile(self.config.active_prompt_profile_id)
+            if active_profile is None:
+                self.config.active_prompt_profile_id = DEFAULT_PROMPT_PROFILE_ID
+                active_profile = self.config.get_prompt_profile(DEFAULT_PROMPT_PROFILE_ID)
+
+            active_profile_changed = self.config.active_prompt_profile_id != prev_active_profile_id
+            sync_interview_prompt = "interview_system_prompt" in payload
+            sync_chat_prompt = "chat_system_prompt" in payload
+            if active_profile is not None and (active_profile_changed or "prompt_profiles" in payload):
+                if "interview_system_prompt" not in payload:
+                    self.config.interview_system_prompt = active_profile["interview_system_prompt"]
+                    sync_interview_prompt = True
+                if "chat_system_prompt" not in payload:
+                    self.config.chat_system_prompt = active_profile["chat_system_prompt"]
+                    sync_chat_prompt = True
 
             self.config.save(self.config_path)
 
@@ -555,9 +580,9 @@ class ServerRuntime:
                     self.responder.set_auto_respond(self.config.auto_respond)
                 if "response_interval" in payload and hasattr(self.responder, "update_response_interval"):
                     self.responder.update_response_interval(self.config.response_interval)
-                if "interview_system_prompt" in payload:
+                if sync_interview_prompt:
                     self.responder.system_prompt = self.config.interview_system_prompt
-                if "chat_system_prompt" in payload:
+                if sync_chat_prompt:
                     self.responder.chat_system_prompt = self.config.chat_system_prompt
 
             self.log_manager.log_info("Налаштування", "Конфігурацію оновлено.")
