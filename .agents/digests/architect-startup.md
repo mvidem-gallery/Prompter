@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/preserve-transcript-selection` (active)
+- **Prompt Integration Branch:** `prompt/prompt-profiles` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-059` (`frontend`, **ready**): Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
+- None
 
 ## Ready to Launch in Parallel
-- `frontend` -> `T-059`: Render transcript chunks as stable keyed spans in TranscriptPane so appending new text never resets user selection
+- None
 
 ## Review SLA Queue (Backend)
 - None
