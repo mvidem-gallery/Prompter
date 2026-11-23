@@ -17,9 +17,12 @@ if _SRC_DIR not in sys.path:
 from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    BUILTIN_PROMPT_PROFILES,
     DEFAULT_GEMINI_TRANSCRIBER_MODEL,
     DEFAULT_LAYOUT_RATIOS,
     DEFAULT_PHRASE_OVERLAP_RATIO,
+    DEFAULT_STUDENT_CHAT_PROMPT,
+    DEFAULT_STUDENT_INTERVIEW_PROMPT,
     LAYOUT_RATIO_BOUNDS,
     PHRASE_OVERLAP_MAX,
     PHRASE_OVERLAP_MIN,
@@ -31,6 +34,7 @@ from backend.core.config import (
     get_runtime_base_dir,
     load_api_key,
     normalize_layout_ratios,
+    normalize_prompt_profiles,
 )
 from backend.core.events import (
     EventBus,
@@ -386,6 +390,69 @@ class TestAppConfig(unittest.TestCase):
                 # Prefers exe_dir over cwd_dir once keys.py exists next to Prompter.exe
                 (exe_dir / "keys.py").write_text('FROZEN_TEST_KEY = "from-exe"\n', encoding="utf-8")
                 self.assertEqual(load_api_key("FROZEN_TEST_KEY"), "from-exe")
+
+    def test_prompt_profiles_builtin_defaults_and_old_config_loading(self) -> None:
+        cfg = AppConfig()
+        self.assertEqual(cfg.active_prompt_profile_id, "technical-interview")
+        ids = [p["id"] for p in cfg.prompt_profiles]
+        self.assertEqual(ids, ["technical-interview", "student"])
+        self.assertEqual(cfg.prompt_profiles[0]["name"], "Технічна співбесіда")
+        self.assertTrue(cfg.prompt_profiles[0]["is_builtin"])
+        self.assertEqual(cfg.prompt_profiles[1]["name"], "Студент / Навчання")
+        self.assertTrue(cfg.prompt_profiles[1]["is_builtin"])
+        self.assertEqual(cfg.prompt_profiles[1]["interview_system_prompt"], DEFAULT_STUDENT_INTERVIEW_PROMPT)
+        self.assertEqual(cfg.prompt_profiles[1]["chat_system_prompt"], DEFAULT_STUDENT_CHAT_PROMPT)
+        self.assertEqual(len(BUILTIN_PROMPT_PROFILES), 2)
+
+        # Older config.json without prompt_profiles or active_prompt_profile_id
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cfg_path = Path(tmp) / "old_config.json"
+            old_cfg_path.write_text('{"interview_system_prompt": "Legacy custom prompt"}', encoding="utf-8")
+            loaded = AppConfig.load(old_cfg_path)
+            self.assertEqual(loaded.active_prompt_profile_id, "technical-interview")
+            self.assertEqual([p["id"] for p in loaded.prompt_profiles], ["technical-interview", "student"])
+            self.assertEqual(loaded.interview_system_prompt, "Legacy custom prompt")
+
+        # Unknown active_prompt_profile_id falls back to technical-interview
+        fallback_cfg = AppConfig.from_dict({"active_prompt_profile_id": "non-existent"})
+        self.assertEqual(fallback_cfg.active_prompt_profile_id, "technical-interview")
+
+    def test_prompt_profiles_custom_creation_and_persistence(self) -> None:
+        raw_profiles = [
+            {
+                "id": "student",
+                "name": "Студент / Навчання",
+                "description": "Edited description",
+                "interview_system_prompt": "Edited student interview",
+                "chat_system_prompt": "Edited student chat",
+                "is_builtin": False,  # built-in flag must stay True
+            },
+            {
+                "id": "english-tutor",
+                "name": "English Tutor",
+                "description": "Practice English speaking",
+                "interview_system_prompt": "Help with English",
+                "chat_system_prompt": "Tutor English",
+                "is_builtin": False,
+            },
+        ]
+        normalized = normalize_prompt_profiles(raw_profiles)
+        self.assertEqual([p["id"] for p in normalized], ["technical-interview", "student", "english-tutor"])
+        self.assertTrue(normalized[1]["is_builtin"])
+        self.assertEqual(normalized[1]["interview_system_prompt"], "Edited student interview")
+        self.assertFalse(normalized[2]["is_builtin"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "profiles_config.json"
+            cfg = AppConfig(
+                active_prompt_profile_id="english-tutor",
+                prompt_profiles=normalized,
+            )
+            cfg.save(cfg_path)
+            loaded = AppConfig.load(cfg_path)
+            self.assertEqual(loaded.active_prompt_profile_id, "english-tutor")
+            self.assertEqual([p["id"] for p in loaded.prompt_profiles], ["technical-interview", "student", "english-tutor"])
+            self.assertEqual(loaded.get_prompt_profile()["name"], "English Tutor")
 
 
 class TestChatEvents(unittest.TestCase):

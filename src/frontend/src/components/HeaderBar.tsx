@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Activity,
+  BookOpen,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -9,7 +10,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import type { WsStatus } from "../hooks/useWebSocket";
-import type { StatusInfo } from "../types/api";
+import type { PromptProfile, StatusInfo } from "../types/api";
 
 interface HeaderBarProps {
   scale: number;
@@ -19,6 +20,10 @@ interface HeaderBarProps {
   models: string[];
   activeModel: string;
   onSelectModel: (model: string) => void;
+  promptProfiles: PromptProfile[];
+  activePromptProfileId: string;
+  onSelectPromptProfile: (profileId: string) => void;
+  onOpenPromptProfiles: () => void;
   showLogs: boolean;
   onToggleLogs: () => void;
   showScalePopover: boolean;
@@ -35,6 +40,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   models,
   activeModel,
   onSelectModel,
+  promptProfiles,
+  activePromptProfileId,
+  onSelectPromptProfile,
+  onOpenPromptProfiles,
   showLogs,
   onToggleLogs,
   showScalePopover,
@@ -84,6 +93,34 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2">
+        {/* Quick Prompt Profile switcher + modal trigger */}
+        {promptProfiles.length > 0 && (
+          <select
+            aria-label="Активний профіль промптів"
+            value={activePromptProfileId}
+            onChange={(e) => onSelectPromptProfile(e.target.value)}
+            className="max-w-[180px] rounded-xl border border-gemini-border bg-gemini-elevated px-2.5 py-1.5 text-[0.82em] text-gemini-text outline-none transition hover:border-gemini-accent/60 focus:border-gemini-accent"
+            title="Швидке перемикання профілю промптів"
+          >
+            {promptProfiles.map((p) => (
+              <option key={p.id} value={p.id} className="bg-gemini-surface text-gemini-text">
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenPromptProfiles}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-2.5 py-1.5 text-[0.82em] text-gemini-text transition hover:bg-gemini-hover"
+          title="Профілі промптів"
+          aria-label="Профілі промптів"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-gemini-accent" />
+          <span className="hidden lg:inline">Профілі</span>
+        </button>
+
         {/* Quick Gemini model switcher */}
         <select
           aria-label="Активна модель Gemini"

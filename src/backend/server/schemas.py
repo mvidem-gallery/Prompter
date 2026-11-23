@@ -36,6 +36,17 @@ class AudioDevicesResponse(BaseModel):
     loopbacks: list[AudioDeviceSchema] = Field(default_factory=list)
 
 
+class PromptProfileSchema(BaseModel):
+    """Prompt profile definition for interview and chat system prompts."""
+
+    id: str
+    name: str
+    description: str = ""
+    interview_system_prompt: str
+    chat_system_prompt: str
+    is_builtin: bool = False
+
+
 class ConfigUpdateRequest(BaseModel):
     """Partial configuration update payload for PUT /api/config."""
 
@@ -57,6 +68,8 @@ class ConfigUpdateRequest(BaseModel):
     gemini_transcriber_prompt: str | None = None
     gemini_responder_models: list[str] | None = None
     active_responder_model: str | None = None
+    active_prompt_profile_id: str | None = None
+    prompt_profiles: list[PromptProfileSchema] | None = None
     interview_system_prompt: str | None = None
     chat_system_prompt: str | None = None
     include_transcript_context: bool | None = None

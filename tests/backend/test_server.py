@@ -15,7 +15,12 @@ if _SRC_DIR not in sys.path:
 
 from fastapi.testclient import TestClient
 
-from backend.core.config import AVAILABLE_GEMINI_MODELS, AppConfig
+from backend.core.config import (
+    AVAILABLE_GEMINI_MODELS,
+    DEFAULT_STUDENT_CHAT_PROMPT,
+    DEFAULT_STUDENT_INTERVIEW_PROMPT,
+    AppConfig,
+)
 from backend.core.events import EventBus, TOPIC_RESPONSE, TOPIC_TRANSCRIPT
 from backend.core.logging import LogManager
 from backend.providers.base import StreamChunk
@@ -814,6 +819,69 @@ class TestServerBridge(unittest.TestCase):
 
             runtime.shutdown()
             models[1].close.assert_called_once()
+
+    def test_prompt_profiles_switch_and_update_syncs_responder_live(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            responder = _FakeResponder()
+            runtime = self._make_runtime(tmp, responder=responder)
+            client = TestClient(create_app(runtime))
+
+            # 1. Switch to built-in 'student' profile
+            resp = client.put("/api/config", json={"active_prompt_profile_id": "student"})
+            self.assertEqual(resp.status_code, 200)
+            cfg = resp.json()["config"]
+            self.assertEqual(cfg["active_prompt_profile_id"], "student")
+            self.assertEqual(cfg["interview_system_prompt"], DEFAULT_STUDENT_INTERVIEW_PROMPT)
+            self.assertEqual(cfg["chat_system_prompt"], DEFAULT_STUDENT_CHAT_PROMPT)
+            self.assertEqual(responder.system_prompt, DEFAULT_STUDENT_INTERVIEW_PROMPT)
+            self.assertEqual(responder.chat_system_prompt, DEFAULT_STUDENT_CHAT_PROMPT)
+
+            # 2. Create custom profile and switch to it in one request
+            custom_profile = {
+                "id": "custom-math",
+                "name": "Математика",
+                "description": "Розв'язання задач",
+                "interview_system_prompt": "Custom interview prompt",
+                "chat_system_prompt": "Custom chat prompt",
+                "is_builtin": False,
+            }
+            resp = client.put(
+                "/api/config",
+                json={
+                    "active_prompt_profile_id": "custom-math",
+                    "prompt_profiles": [custom_profile],
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            cfg = resp.json()["config"]
+            self.assertEqual(cfg["active_prompt_profile_id"], "custom-math")
+            self.assertEqual([p["id"] for p in cfg["prompt_profiles"]], ["technical-interview", "student", "custom-math"])
+            self.assertEqual(cfg["interview_system_prompt"], "Custom interview prompt")
+            self.assertEqual(cfg["chat_system_prompt"], "Custom chat prompt")
+            self.assertEqual(responder.system_prompt, "Custom interview prompt")
+            self.assertEqual(responder.chat_system_prompt, "Custom chat prompt")
+
+            # 3. Update active profile prompts in prompt_profiles without explicit overrides
+            updated_custom = {**custom_profile, "chat_system_prompt": "Updated custom chat prompt"}
+            resp = client.put("/api/config", json={"prompt_profiles": [updated_custom]})
+            self.assertEqual(resp.status_code, 200)
+            cfg = resp.json()["config"]
+            self.assertEqual(cfg["chat_system_prompt"], "Updated custom chat prompt")
+            self.assertEqual(responder.chat_system_prompt, "Updated custom chat prompt")
+
+            # 4. Explicit override alongside active_prompt_profile_id keeps the explicit override
+            resp = client.put(
+                "/api/config",
+                json={
+                    "active_prompt_profile_id": "technical-interview",
+                    "interview_system_prompt": "Explicit override interview prompt",
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            cfg = resp.json()["config"]
+            self.assertEqual(cfg["active_prompt_profile_id"], "technical-interview")
+            self.assertEqual(cfg["interview_system_prompt"], "Explicit override interview prompt")
+            self.assertEqual(responder.system_prompt, "Explicit override interview prompt")
 
 
 if __name__ == "__main__":

@@ -77,3 +77,8 @@ Project architecture, stack, and precedents.
 - **Default Behavior (`auto_respond = False`):** `AppConfig.auto_respond` defaults to `False` so incoming speech does not auto-trigger AI replies unless the **Live** lever is enabled.
 - **Renewed Message Buffer & Cursor Selection (`src/frontend/src/components/TranscriptPane.tsx`):** Accumulates incoming transcript text into a single renewed message card with a **Надіслати** (**Send**) button (and **Очистити**), plus a floating **Надіслати виділене** button positioned near the cursor when any transcript text is selected.
 - **Live Lever (`src/frontend/src/components/ActionToolbar.tsx`):** Toggle switch wired to `config.auto_respond` (`Live: Увімк.` / `Live: Вимк.`) for immediate auto-send behavior.
+
+## Prompt Profiles & Templates (2026-11-23)
+- **Built-in Templates & Custom Profiles (`src/backend/core/config.py`):** `AppConfig` stores `active_prompt_profile_id` and `prompt_profiles`, guaranteeing built-in `technical-interview` (**Технічна співбесіда**) and `student` (**Студент / Навчання**) templates while supporting user-created custom profiles.
+- **Live Responder Sync (`src/backend/server/app.py`):** `ServerRuntime.update_config()` syncs `interview_system_prompt`, `chat_system_prompt`, and `self.responder` immediately when switching or updating profiles.
+- **UI Controls (`src/frontend/src/components/PromptProfilesModal.tsx`, `HeaderBar.tsx`, `SettingsModal.tsx`):** Quick profile switcher in `HeaderBar` and full `PromptProfilesModal` for creating, editing, activating, resetting, and deleting profiles.
