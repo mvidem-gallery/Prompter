@@ -1,5 +1,5 @@
 # Architect Startup Digest
-- **Prompt Integration Branch:** `prompt/header-stt-button` (active)
+- **Prompt Integration Branch:** `prompt/manual-prompt-profiles` (active)
 - **approved_contract_sha:** `null`
 - **latest_codegen_sha:** `null`
 - **Unreviewed Cap Status:** Backend `0/3` | Frontend `0/3`
@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-063` (`frontend`, **ready**): Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
+- `T-064` (`frontend`, **ready**): Streamline manual prompt profile creation in HeaderBar, SettingsModal, and PromptProfilesModal
 
 ## Ready to Launch in Parallel
-- `frontend` -> `T-063`: Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
+- `frontend` -> `T-064`: Streamline manual prompt profile creation in HeaderBar, SettingsModal, and PromptProfilesModal
 
 ## Review SLA Queue (Backend)
 - None

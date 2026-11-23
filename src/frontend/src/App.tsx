@@ -70,6 +70,10 @@ export const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
   const [showPromptProfiles, setShowPromptProfiles] = useState(false);
+  const [promptProfilesInitialMode, setPromptProfilesInitialMode] = useState<"manage" | "create">("manage");
+  const [promptProfilesDraftPrompts, setPromptProfilesDraftPrompts] = useState<
+    { interview_system_prompt?: string; chat_system_prompt?: string } | undefined
+  >(undefined);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const [scales, setScales] = useState<WidgetScales>(DEFAULT_WIDGET_SCALES);
@@ -362,6 +366,24 @@ export const App: React.FC = () => {
     setShowSettings(true);
   }, []);
 
+  const openPromptProfiles = useCallback(
+    (
+      mode: "manage" | "create" = "manage",
+      draftPrompts?: { interview_system_prompt?: string; chat_system_prompt?: string }
+    ) => {
+      setPromptProfilesInitialMode(mode);
+      setPromptProfilesDraftPrompts(draftPrompts);
+      setShowPromptProfiles(true);
+    },
+    []
+  );
+
+  const closePromptProfiles = useCallback(() => {
+    setShowPromptProfiles(false);
+    setPromptProfilesInitialMode("manage");
+    setPromptProfilesDraftPrompts(undefined);
+  }, []);
+
   const handleToggleTranscriptContext = async (next: boolean) => {
     if (!config) return;
     setConfig({ ...config, include_transcript_context: next });
@@ -401,7 +423,7 @@ export const App: React.FC = () => {
       if (e.key === "Escape") {
         if (showPromptProfiles) {
           e.preventDefault();
-          setShowPromptProfiles(false);
+          closePromptProfiles();
           return;
         }
         if (showSettings) {
@@ -441,6 +463,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     showPromptProfiles,
+    closePromptProfiles,
     showSettings,
     showScalePopover,
     generating,
@@ -622,7 +645,8 @@ export const App: React.FC = () => {
         promptProfiles={config?.prompt_profiles ?? []}
         activePromptProfileId={config?.active_prompt_profile_id ?? ""}
         onSelectPromptProfile={handleSelectPromptProfile}
-        onOpenPromptProfiles={() => setShowPromptProfiles(true)}
+        onOpenPromptProfiles={() => openPromptProfiles("manage")}
+        onCreatePromptProfile={() => openPromptProfiles("create")}
         transcriptionMode={config?.transcription_mode ?? "local"}
         onOpenSttSettings={() => openSettingsSection("transcription")}
         showLogs={showLogs}
@@ -763,7 +787,8 @@ export const App: React.FC = () => {
           availableResponderModels={availableResponderModels}
           availableTranscriberModels={availableTranscriberModels}
           initialSection={settingsSection}
-          onOpenPromptProfiles={() => setShowPromptProfiles(true)}
+          onOpenPromptProfiles={() => openPromptProfiles("manage")}
+          onCreatePromptProfileFromPrompts={(prompts) => openPromptProfiles("create", prompts)}
           onSave={persistConfigPatch}
           onClose={() => {
             setShowSettings(false);
@@ -775,8 +800,10 @@ export const App: React.FC = () => {
       {showPromptProfiles && config && (
         <PromptProfilesModal
           config={config}
+          initialMode={promptProfilesInitialMode}
+          initialDraftPrompts={promptProfilesDraftPrompts}
           onSave={persistConfigPatch}
-          onClose={() => setShowPromptProfiles(false)}
+          onClose={closePromptProfiles}
         />
       )}
     </div>
