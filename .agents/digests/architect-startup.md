@@ -10,10 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- None
+- `T-063` (`frontend`, **ready**): Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
 
 ## Ready to Launch in Parallel
-- None
+- `frontend` -> `T-063`: Revert ActionToolbar quick-settings additions from T-062 and move the STT button into HeaderBar
 
 ## Review SLA Queue (Backend)
 - None
