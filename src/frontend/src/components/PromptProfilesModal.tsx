@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -49,12 +49,19 @@ function findBuiltinDefault(
 
 interface PromptProfilesModalProps {
   config: AppConfig;
+  initialMode?: "manage" | "create";
+  initialDraftPrompts?: {
+    interview_system_prompt?: string;
+    chat_system_prompt?: string;
+  };
   onSave: (patch: Partial<AppConfig>) => Promise<void>;
   onClose: () => void;
 }
 
 export const PromptProfilesModal: React.FC<PromptProfilesModalProps> = ({
   config,
+  initialMode = "manage",
+  initialDraftPrompts,
   onSave,
   onClose,
 }) => {
@@ -75,14 +82,44 @@ export const PromptProfilesModal: React.FC<PromptProfilesModalProps> = ({
     );
   }, [config]);
 
-  const [profiles, setProfiles] = useState<PromptProfile[]>(initialProfiles);
+  const [createDraftId] = useState<string | null>(() =>
+    initialMode === "create" ? `custom-${Date.now()}` : null
+  );
+
+  const [profiles, setProfiles] = useState<PromptProfile[]>(() => {
+    if (initialMode === "create" && createDraftId) {
+      return [
+        ...initialProfiles,
+        {
+          id: createDraftId,
+          name: "",
+          description: "",
+          interview_system_prompt:
+            initialDraftPrompts?.interview_system_prompt ?? "",
+          chat_system_prompt: initialDraftPrompts?.chat_system_prompt ?? "",
+          is_builtin: false,
+        },
+      ];
+    }
+    return initialProfiles;
+  });
   const [activeProfileId, setActiveProfileId] = useState<string>(
     config.active_prompt_profile_id || initialProfiles[0]?.id || "technical-interview"
   );
   const [selectedId, setSelectedId] = useState<string>(
-    config.active_prompt_profile_id || initialProfiles[0]?.id || "technical-interview"
+    initialMode === "create" && createDraftId
+      ? createDraftId
+      : config.active_prompt_profile_id || initialProfiles[0]?.id || "technical-interview"
   );
   const [saving, setSaving] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (initialMode === "create") {
+      nameInputRef.current?.focus();
+    }
+  }, [initialMode]);
 
   const selectedProfile =
     profiles.find((p) => p.id === selectedId) ?? profiles[0] ?? null;
@@ -92,6 +129,9 @@ export const PromptProfilesModal: React.FC<PromptProfilesModalProps> = ({
     value: string
   ) => {
     if (!selectedProfile) return;
+    if (field === "name" && value.trim()) {
+      setValidationError(null);
+    }
     setProfiles((prev) =>
       prev.map((p) => (p.id === selectedProfile.id ? { ...p, [field]: value } : p))
     );
@@ -156,12 +196,26 @@ export const PromptProfilesModal: React.FC<PromptProfilesModalProps> = ({
   };
 
   const persistProfiles = async (targetActiveId: string, closeAfter: boolean) => {
+    const unnamedProfile = profiles.find((p) => !p.name.trim());
+    if (unnamedProfile) {
+      setSelectedId(unnamedProfile.id);
+      setValidationError("Введіть назву профілю перед збереженням");
+      requestAnimationFrame(() => {
+        nameInputRef.current?.focus();
+      });
+      return;
+    }
+    setValidationError(null);
+    const normalizedProfiles = profiles.map((p) => ({
+      ...p,
+      name: p.name.trim(),
+    }));
     setSaving(true);
     try {
       const activeProf =
-        profiles.find((p) => p.id === targetActiveId) ?? profiles[0];
+        normalizedProfiles.find((p) => p.id === targetActiveId) ?? normalizedProfiles[0];
       const patch: Partial<AppConfig> = {
-        prompt_profiles: profiles,
+        prompt_profiles: normalizedProfiles,
         active_prompt_profile_id: activeProf?.id ?? targetActiveId,
       };
       if (activeProf) {
@@ -309,12 +363,21 @@ export const PromptProfilesModal: React.FC<PromptProfilesModalProps> = ({
                     Назва профілю
                   </span>
                   <input
+                    ref={nameInputRef}
                     type="text"
                     value={selectedProfile.name}
                     onChange={(e) => updateSelectedField("name", e.target.value)}
                     placeholder="Наприклад: Технічна співбесіда"
-                    className="w-full rounded-xl border border-gemini-border bg-gemini-bg px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                    aria-invalid={Boolean(validationError && !selectedProfile.name.trim())}
+                    className={`w-full rounded-xl border bg-gemini-bg px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent ${
+                      validationError && !selectedProfile.name.trim()
+                        ? "border-rose-500"
+                        : "border-gemini-border"
+                    }`}
                   />
+                  {validationError && !selectedProfile.name.trim() && (
+                    <p className="text-xs text-rose-400">{validationError}</p>
+                  )}
                 </label>
 
                 <label className="space-y-1">

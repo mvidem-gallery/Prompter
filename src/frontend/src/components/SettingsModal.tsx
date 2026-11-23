@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   Loader2,
+  Plus,
   Save,
   Settings,
   Wifi,
@@ -30,6 +31,10 @@ interface SettingsModalProps {
   availableTranscriberModels: string[];
   initialSection?: SettingsSection;
   onOpenPromptProfiles?: () => void;
+  onCreatePromptProfileFromPrompts?: (prompts: {
+    interview_system_prompt: string;
+    chat_system_prompt: string;
+  }) => void;
   onSave: (patch: Partial<AppConfig>) => Promise<void>;
   onClose: () => void;
 }
@@ -42,6 +47,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   availableTranscriberModels,
   initialSection,
   onOpenPromptProfiles,
+  onCreatePromptProfileFromPrompts,
   onSave,
   onClose,
 }) => {
@@ -743,16 +749,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )?.name || "Власний"}
                 </span>
               </div>
-              {onOpenPromptProfiles && (
-                <button
-                  type="button"
-                  onClick={onOpenPromptProfiles}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-3 py-1.5 text-xs font-medium text-gemini-text transition hover:bg-gemini-hover"
-                >
-                  <BookOpen className="h-3.5 w-3.5 text-gemini-accent" />
-                  <span>Профілі промптів</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {onCreatePromptProfileFromPrompts && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCreatePromptProfileFromPrompts({
+                        interview_system_prompt: draft.interview_system_prompt,
+                        chat_system_prompt: draft.chat_system_prompt,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-accent/50 bg-gemini-accent/15 px-3 py-1.5 text-xs font-medium text-gemini-accent transition hover:bg-gemini-accent/25"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Зберегти як профіль</span>
+                  </button>
+                )}
+                {onOpenPromptProfiles && (
+                  <button
+                    type="button"
+                    onClick={onOpenPromptProfiles}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-elevated px-3 py-1.5 text-xs font-medium text-gemini-text transition hover:bg-gemini-hover"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-gemini-accent" />
+                    <span>Профілі промптів</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <label className="block space-y-1">
