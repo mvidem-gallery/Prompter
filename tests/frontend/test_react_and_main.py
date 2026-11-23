@@ -397,6 +397,58 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
 
+    def test_action_toolbar_quick_settings_and_settings_section_deeplink(self) -> None:
+        toolbar_src = (
+            FRONTEND_DIR / "src" / "components" / "ActionToolbar.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "promptProfiles",
+            "activePromptProfileId",
+            "onSelectPromptProfile",
+            "onOpenPromptProfiles",
+            "transcriptionMode",
+            "sshEnabled",
+            "includeTranscriptContext",
+            "onToggleTranscriptContext",
+            "onOpenSshSettings",
+            "onOpenSttSettings",
+            "SSH: Увімк.",
+            "SSH: Вимк.",
+            "Контекст: Увімк.",
+            "Контекст: Вимк.",
+            "STT:",
+        ):
+            self.assertIn(token, toolbar_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "SettingsSection",
+            "initialSection",
+            "scrollIntoView",
+            "highlightedSection",
+            "transcriptionRef",
+            "sshRef",
+            "audioRef",
+            "promptsRef",
+        ):
+            self.assertIn(token, settings_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "settingsSection",
+            "openSettingsSection",
+            "transcriptionMode={config?.transcription_mode",
+            "sshEnabled={Boolean(config?.remote_ssh_enabled)}",
+            "includeTranscriptContext={config?.include_transcript_context",
+            "onToggleTranscriptContext=",
+            'onOpenSshSettings={() => openSettingsSection("ssh")}',
+            'onOpenSttSettings={() => openSettingsSection("transcription")}',
+            "initialSection={settingsSection}",
+        ):
+            self.assertIn(token, app_src)
+
 
 if __name__ == "__main__":
     unittest.main()
