@@ -5,6 +5,7 @@ import { ChatComposer } from "./components/ChatComposer";
 import { ChatPane } from "./components/ChatPane";
 import { HeaderBar } from "./components/HeaderBar";
 import { LogDrawer } from "./components/LogDrawer";
+import { PromptProfilesModal } from "./components/PromptProfilesModal";
 import { ScalePopover } from "./components/ScalePopover";
 import { SettingsModal } from "./components/SettingsModal";
 import { SplitHandle } from "./components/SplitPane";
@@ -67,6 +68,7 @@ export const App: React.FC = () => {
   const [showLogs, setShowLogs] = useState(false);
   const [showScalePopover, setShowScalePopover] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPromptProfiles, setShowPromptProfiles] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const [scales, setScales] = useState<WidgetScales>(DEFAULT_WIDGET_SCALES);
@@ -338,6 +340,22 @@ export const App: React.FC = () => {
     await persistConfigPatch({ active_responder_model: model });
   };
 
+  const handleSelectPromptProfile = async (profileId: string) => {
+    if (!config) return;
+    const target = (config.prompt_profiles ?? []).find((p) => p.id === profileId);
+    const patch: Partial<AppConfig> = {
+      active_prompt_profile_id: profileId,
+      ...(target
+        ? {
+            interview_system_prompt: target.interview_system_prompt,
+            chat_system_prompt: target.chat_system_prompt,
+          }
+        : {}),
+    };
+    setConfig({ ...config, ...patch });
+    await persistConfigPatch(patch);
+  };
+
   const handleToggleTranscriptContext = async (next: boolean) => {
     if (!config) return;
     setConfig({ ...config, include_transcript_context: next });
@@ -375,6 +393,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (showPromptProfiles) {
+          e.preventDefault();
+          setShowPromptProfiles(false);
+          return;
+        }
         if (showSettings) {
           e.preventDefault();
           setShowSettings(false);
@@ -410,7 +433,14 @@ export const App: React.FC = () => {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showSettings, showScalePopover, generating, handleCancelChat, handleToggleRecording]);
+  }, [
+    showPromptProfiles,
+    showSettings,
+    showScalePopover,
+    generating,
+    handleCancelChat,
+    handleToggleRecording,
+  ]);
 
   const handleRegenerate = async () => {
     setGenerating(true);
@@ -583,6 +613,10 @@ export const App: React.FC = () => {
         models={modelChoices}
         activeModel={activeModel}
         onSelectModel={handleSelectModel}
+        promptProfiles={config?.prompt_profiles ?? []}
+        activePromptProfileId={config?.active_prompt_profile_id ?? ""}
+        onSelectPromptProfile={handleSelectPromptProfile}
+        onOpenPromptProfiles={() => setShowPromptProfiles(true)}
         showLogs={showLogs}
         onToggleLogs={() => setShowLogs((v) => !v)}
         showScalePopover={showScalePopover}
@@ -720,8 +754,17 @@ export const App: React.FC = () => {
           loopbackDevices={loopbackDevices}
           availableResponderModels={availableResponderModels}
           availableTranscriberModels={availableTranscriberModels}
+          onOpenPromptProfiles={() => setShowPromptProfiles(true)}
           onSave={persistConfigPatch}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showPromptProfiles && config && (
+        <PromptProfilesModal
+          config={config}
+          onSave={persistConfigPatch}
+          onClose={() => setShowPromptProfiles(false)}
         />
       )}
     </div>

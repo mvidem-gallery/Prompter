@@ -335,6 +335,68 @@ class TestReactFrontendScaffold(unittest.TestCase):
             self.assertIn(token, transcript_src)
         self.assertNotIn("{continuousText}", transcript_src)
 
+    def test_prompt_profiles_types_modal_header_settings_and_app_wiring(self) -> None:
+        types_src = (FRONTEND_DIR / "src" / "types" / "api.ts").read_text(encoding="utf-8")
+        self.assertIn("interface PromptProfile", types_src)
+        for token in (
+            "id: string;",
+            "name: string;",
+            "description: string;",
+            "interview_system_prompt: string;",
+            "chat_system_prompt: string;",
+            "is_builtin: boolean;",
+            "active_prompt_profile_id: string;",
+            "prompt_profiles: PromptProfile[];",
+        ):
+            self.assertIn(token, types_src)
+
+        modal_path = FRONTEND_DIR / "src" / "components" / "PromptProfilesModal.tsx"
+        self.assertTrue(modal_path.is_file(), "PromptProfilesModal.tsx must exist")
+        modal_src = modal_path.read_text(encoding="utf-8")
+        for token in (
+            "Технічна співбесіда",
+            "Студент / Навчання",
+            "+ Новий профіль",
+            "interview_system_prompt",
+            "chat_system_prompt",
+            "Скинути до стандартних",
+            "Видалити",
+            "Активувати",
+        ):
+            self.assertIn(token, modal_src)
+
+        header_src = (
+            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "promptProfiles",
+            "activePromptProfileId",
+            "onSelectPromptProfile",
+            "onOpenPromptProfiles",
+        ):
+            self.assertIn(token, header_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "onOpenPromptProfiles",
+            "active_prompt_profile_id",
+            "Активний профіль",
+            "Профілі промптів",
+        ):
+            self.assertIn(token, settings_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "PromptProfilesModal",
+            "showPromptProfiles",
+            "handleSelectPromptProfile",
+            "onSelectPromptProfile={handleSelectPromptProfile}",
+            "onOpenPromptProfiles={() => setShowPromptProfiles(true)}",
+        ):
+            self.assertIn(token, app_src)
+
 
 if __name__ == "__main__":
     unittest.main()
