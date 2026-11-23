@@ -487,3 +487,11 @@ reviews:
     patch_id: 9bc25470229b3b57683cac00b34d262976b19c39
     verdict: reviewed-ok
     summary: "Added PromptProfile types, PromptProfilesModal (built-in templates, '+ Новий профіль' custom creation/cloning, edit/activate/reset/delete), HeaderBar quick profile switcher, and SettingsModal profile badge/sync; npm run build and 64/64 frontend tests pass."
+
+  - change_id: CHG-F-024
+    role: frontend
+    branch: frontend/toolbar-quick-settings
+    commit_sha: 4526777ca4c0d92e0fdbb5a516f88b27a970f09c
+    patch_id: 3eb1c892f0e2f5eb5c8205dadc247cab721e478a
+    verdict: reviewed-ok
+    summary: "Added quick Profile switcher/button, SSH status/deep-link button, STT mode indicator button, and Transcript Context toggle to ActionToolbar.tsx, plus SettingsModal initialSection smooth-scroll/highlight and App.tsx wiring; npm run build and frontend tests pass."
