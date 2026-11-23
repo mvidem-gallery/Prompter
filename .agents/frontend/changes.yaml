@@ -114,3 +114,8 @@ changes:
     branch: frontend/prompt-profiles
     status: active
     summary: "Add PromptProfilesModal, HeaderBar quick profile switcher, and SettingsModal profile indicator/sync"
+  - id: CHG-F-024
+    class: medium
+    branch: frontend/toolbar-quick-settings
+    status: active
+    summary: "Non-breaking additive UI controls: add quick Profile, SSH, STT mode, and Transcript Context controls to ActionToolbar with SettingsModal section deep-linking"
