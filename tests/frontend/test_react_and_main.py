@@ -393,7 +393,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "showPromptProfiles",
             "handleSelectPromptProfile",
             "onSelectPromptProfile={handleSelectPromptProfile}",
-            "onOpenPromptProfiles={() => setShowPromptProfiles(true)}",
+            'onOpenPromptProfiles={() => openPromptProfiles("manage")}',
         ):
             self.assertIn(token, app_src)
 
@@ -460,6 +460,52 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
         self.assertNotIn("onOpenSshSettings", app_src)
+
+    def test_streamlined_manual_prompt_profile_creation(self) -> None:
+        modal_src = (
+            FRONTEND_DIR / "src" / "components" / "PromptProfilesModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "initialMode",
+            "initialDraftPrompts",
+            "nameInputRef",
+            "validationError",
+            "Введіть назву профілю перед збереженням",
+        ):
+            self.assertIn(token, modal_src)
+
+        header_src = (
+            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "onCreatePromptProfile",
+            '__create_new__',
+            "+ Створити профіль...",
+        ):
+            self.assertIn(token, header_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "onCreatePromptProfileFromPrompts",
+            "Зберегти як профіль",
+            "active_prompt_profile_id: config.active_prompt_profile_id",
+            "prompt_profiles: config.prompt_profiles",
+        ):
+            self.assertIn(token, settings_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "promptProfilesInitialMode",
+            "promptProfilesDraftPrompts",
+            "openPromptProfiles",
+            'onCreatePromptProfile={() => openPromptProfiles("create")}',
+            'onCreatePromptProfileFromPrompts={(prompts) => openPromptProfiles("create", prompts)}',
+            "initialMode={promptProfilesInitialMode}",
+            "initialDraftPrompts={promptProfilesDraftPrompts}",
+        ):
+            self.assertIn(token, app_src)
 
 
 if __name__ == "__main__":

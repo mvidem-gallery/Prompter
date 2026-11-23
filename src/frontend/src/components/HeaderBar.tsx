@@ -25,6 +25,7 @@ interface HeaderBarProps {
   activePromptProfileId: string;
   onSelectPromptProfile: (profileId: string) => void;
   onOpenPromptProfiles: () => void;
+  onCreatePromptProfile?: () => void;
   transcriptionMode: string;
   onOpenSttSettings: () => void;
   showLogs: boolean;
@@ -54,6 +55,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activePromptProfileId,
   onSelectPromptProfile,
   onOpenPromptProfiles,
+  onCreatePromptProfile,
   transcriptionMode,
   onOpenSttSettings,
   showLogs,
@@ -111,7 +113,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <select
             aria-label="Активний профіль промптів"
             value={activePromptProfileId}
-            onChange={(e) => onSelectPromptProfile(e.target.value)}
+            onChange={(e) => {
+              if (e.target.value === "__create_new__") {
+                onCreatePromptProfile?.();
+                return;
+              }
+              onSelectPromptProfile(e.target.value);
+            }}
             className="max-w-[180px] rounded-xl border border-gemini-border bg-gemini-elevated px-2.5 py-1.5 text-[0.82em] text-gemini-text outline-none transition hover:border-gemini-accent/60 focus:border-gemini-accent"
             title="Швидке перемикання профілю промптів"
           >
@@ -120,6 +128,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 {p.name}
               </option>
             ))}
+            <option value="__create_new__" className="bg-gemini-surface text-gemini-accent">
+              + Створити профіль...
+            </option>
           </select>
         )}
 
