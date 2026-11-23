@@ -495,3 +495,11 @@ reviews:
     patch_id: 3eb1c892f0e2f5eb5c8205dadc247cab721e478a
     verdict: reviewed-ok
     summary: "Added quick Profile switcher/button, SSH status/deep-link button, STT mode indicator button, and Transcript Context toggle to ActionToolbar.tsx, plus SettingsModal initialSection smooth-scroll/highlight and App.tsx wiring; npm run build and frontend tests pass."
+
+  - change_id: CHG-F-025
+    role: frontend
+    branch: frontend/header-stt-button
+    commit_sha: 850ddc17daae519f00c12371cb80b74882b760c4
+    patch_id: 2d819eedc8cadd3792aba765ab7ed9768ba00421
+    verdict: reviewed-ok
+    summary: "Reverted T-062 ActionToolbar quick-settings additions and moved compact STT mode button into HeaderBar.tsx wired to SettingsModal Transcription section; npm run build and 65/65 frontend tests pass."
