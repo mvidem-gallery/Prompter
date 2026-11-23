@@ -8,6 +8,15 @@ export interface LayoutRatios {
   log_height: number;
 }
 
+export interface PromptProfile {
+  id: string;
+  name: string;
+  description: string;
+  interview_system_prompt: string;
+  chat_system_prompt: string;
+  is_builtin: boolean;
+}
+
 export interface AppConfig {
   transcription_mode: "local" | "gemini" | "openai" | "remote" | string;
   transcription_language: string;
@@ -27,6 +36,8 @@ export interface AppConfig {
   gemini_transcriber_prompt: string;
   gemini_responder_models: string[];
   active_responder_model: string | null;
+  active_prompt_profile_id: string;
+  prompt_profiles: PromptProfile[];
   interview_system_prompt: string;
   chat_system_prompt: string;
   include_transcript_context: boolean;

@@ -104,3 +104,8 @@ changes:
     branch: backend/remote-ssh-dir
     status: active
     summary: "Non-breaking addition of optional remote_ssh_dir across AppConfig, schemas, ServerRuntime, create_transcriber(), and RemoteWhisperTranscriber (custom remote base dir, scp slash normalization, and --project-dir)"
+  - id: CHG-022
+    class: big
+    branch: backend/prompt-profiles
+    status: active
+    summary: "Add Prompt Profiles (technical-interview, student, and custom profiles) with normalization, AppConfig persistence, ConfigUpdateRequest schema, and live ServerRuntime/responder prompt sync"

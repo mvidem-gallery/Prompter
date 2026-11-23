@@ -471,3 +471,19 @@ reviews:
     patch_id: 932857cedef93f87dea8628c7ac3f2fc6ad41308
     verdict: reviewed-ok
     summary: "Rendered continuous transcript chunks as stable keyed <span> elements in TranscriptPane.tsx so appending new chunks preserves user selection; npm run build and 63/63 frontend tests pass."
+
+  - change_id: CHG-022
+    role: backend
+    branch: backend/prompt-profiles
+    commit_sha: bebeedca7efe425ed031c075124ca193dd6f99e8
+    patch_id: 2d5dd1bda53025236b69ebc96eaa436d47eb19bb
+    verdict: reviewed-ok
+    summary: "Added built-in Prompt Profiles ('technical-interview', 'student') and custom profile normalization/persistence in AppConfig, PromptProfileSchema in schemas.py, and live responder prompt syncing on active_prompt_profile_id/prompt_profiles updates in ServerRuntime.update_config(); 78/78 backend tests pass."
+
+  - change_id: CHG-F-023
+    role: frontend
+    branch: frontend/prompt-profiles
+    commit_sha: d6e28a0f303f36d1dbcebe9eca8407a192913f8d
+    patch_id: 9bc25470229b3b57683cac00b34d262976b19c39
+    verdict: reviewed-ok
+    summary: "Added PromptProfile types, PromptProfilesModal (built-in templates, '+ Новий профіль' custom creation/cloning, edit/activate/reset/delete), HeaderBar quick profile switcher, and SettingsModal profile badge/sync; npm run build and 64/64 frontend tests pass."
