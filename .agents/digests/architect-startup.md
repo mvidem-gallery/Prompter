@@ -10,13 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-060` (`backend`, **ready**): Add Prompt Profiles (technical-interview, student, and custom profiles) to AppConfig and ServerRuntime
-- `T-061` (`frontend`, **ready**): Add PromptProfilesModal, HeaderBar quick profile switcher, and SettingsModal link for prompt templates & custom profiles
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-060`: Add Prompt Profiles (technical-interview, student, and custom profiles) to AppConfig and ServerRuntime
-- `frontend` -> `T-061`: Add PromptProfilesModal, HeaderBar quick profile switcher, and SettingsModal link for prompt templates & custom profiles
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
 - None
