@@ -129,3 +129,8 @@ changes:
     branch: frontend/manual-prompt-profiles
     status: active
     summary: "Non-breaking UI enhancement: streamline manual prompt profile creation in HeaderBar, SettingsModal, PromptProfilesModal, and App"
+  - id: CHG-F-027
+    class: medium
+    branch: frontend/api-keys-and-claude-responder
+    status: active
+    summary: "Non-breaking additive UI: add API keys management section and Claude responder provider/model selection in types/api.ts, App.tsx, and SettingsModal.tsx"
