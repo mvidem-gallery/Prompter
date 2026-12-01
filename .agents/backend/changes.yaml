@@ -2,7 +2,7 @@ changes:
   - id: be-0001
     class: big
     branch: work/0002/backend/security
-    status: active
+    status: merged
     prompt: "0002"
     summary: Local-API hardening (per-launch token, WS origin/token check, host check, masked API keys) and OpenAPI contract baseline
     why_safe: null
