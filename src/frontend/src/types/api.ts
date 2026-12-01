@@ -34,7 +34,12 @@ export interface AppConfig {
   remote_ssh_start_command?: string;
   gemini_transcriber_model: string;
   gemini_transcriber_prompt: string;
+  gemini_api_key: string;
+  openai_api_key: string;
+  anthropic_api_key: string;
+  responder_provider: "gemini" | "claude" | string;
   gemini_responder_models: string[];
+  claude_responder_models: string[];
   active_responder_model: string | null;
   active_prompt_profile_id: string;
   prompt_profiles: PromptProfile[];
@@ -151,6 +156,7 @@ export interface AppStateResponse {
   active_chat_message_id?: string | null;
   config: AppConfig;
   available_gemini_models: string[];
+  available_claude_models?: string[];
   available_gemini_transcriber_models: string[];
   statuses?: Record<string, StatusInfo>;
   transcripts: TranscriptEntry[];
@@ -196,4 +202,10 @@ export const AVAILABLE_GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.8-flash",
   "gemini-4-hydrogen",
+];
+
+export const AVAILABLE_CLAUDE_MODELS = [
+  "claude-sonnet-4-5",
+  "claude-opus-4-1",
+  "claude-haiku-4-5",
 ];
