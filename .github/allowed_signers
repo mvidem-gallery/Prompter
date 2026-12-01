@@ -1,6 +1,0 @@
-human@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIq0dg3GoS8m3LCT2bMF8SOjoHirc/21GEMylZZeDTnc kolyadembitskyi@gmail.com
-architect-bot@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIYctFErzI8XI9BleWRFZh75DOvGnRL3EFpRpM3yqFHv architect-bot@trio.local
-architect-ops-bot@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAOZgJjwu5tMgsK18l/7mtLwTBNvifxbvLPoE7EAu151 architect-ops-bot@trio.local
-backend-bot@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAtAdpz3dLfq3yjenDIKOm1PRfEb/I6D2AHPFfTk6ZS6 backend-bot@trio.local
-frontend-bot@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICj0g0IysAgcnCj8OWOVzMhyMjsb7Vgi7DiLXMxBRbFq frontend-bot@trio.local
-codegen-bot@trio.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHQ3jgCiqlZtOl5V3WWlyaZs6DM+Twg19kSSBKS2AGpc codegen-bot@trio.local
