@@ -23,7 +23,7 @@ changes:
   - id: fe-0004
     class: big
     branch: work/0003/frontend/react-redesign
-    status: active
+    status: merged
     prompt: "0003"
     summary: "React redesign: CommandBar (REC timer, Live/Mic, Profile/STT/AI popovers, theme toggle, settings) replaces HeaderBar+ActionToolbar; StatusFooter (component status dots, WS, export, clear-session confirm, logs, Aa); transcript collapse in TranscriptPane; gemini-* colors via CSS variables with dark and light themes; ui_theme read from config (mirrored to localStorage)"
     why_safe: "layout/style rework, held for review as big; frontend_test passes (85 tests); no backend, Tk or e2e edits; ui_theme is an optional field pending the backend contract"
