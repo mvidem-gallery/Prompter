@@ -269,6 +269,19 @@ python scripts/run_tests.py --fail-on-missing
 
 ---
 
+## 🔒 Configuration & privacy
+
+- `config.json` is created locally on first run, is git-ignored, and holds your API keys and remote SSH settings. Never commit it. Keep other secrets in `.env` (git-ignored; only `.env.example` is tracked).
+- Check that the tree contains no secrets or personal data before publishing:
+
+```bash
+python scripts/check_secrets.py            # scan tracked files
+python scripts/check_secrets.py --history  # scan every blob in all git history
+```
+
+  Add exact personal strings (hostnames, usernames) to a local, git-ignored `.secrets-denylist` (one per line, `#` comments); any hit fails the scan.
+- The Google key in `src/custom_speech_recognition` is the upstream SpeechRecognition library's public default, not a private credential.
+
 ## ⚠️ Limitations
 
 - **Default Mic and Speaker:** Unless configured otherwise, Prompter listens to the system default microphone and speaker output devices.
