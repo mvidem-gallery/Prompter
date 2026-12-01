@@ -50,3 +50,8 @@ reviews:
     commit_sha: 9654b44
     patch_id: 67d59c4548588f46c13f0c8ba78e5e6f048ebebd
     notes: Tk command bar and status footer mirror the React layout; PALETTES identical to the React CSS variables; live theme switch with recolor and ui_theme persisted via config.save; STT/AI changes during recording offer a pipeline restart. "Керувати…" opens the settings (the Tk UI has no profile manager).
+  ops-0003:
+    verdict: reviewed-ok
+    commit_sha: 342e30a
+    patch_id: null
+    notes: Two e2e assertions repointed from the removed model_selector/header_bar to command_bar; test-only.

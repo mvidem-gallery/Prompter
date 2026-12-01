@@ -1,5 +1,5 @@
 # Prompt 0003: UI redesign (command bar, light/dark themes, React + legacy Tk)
-Status: open
+Status: done
 Branch: prompt/0003-ui-redesign
 Opened: 2026-12-01
 
@@ -20,3 +20,9 @@ light theme with a toggle).
 4. architect-ops: update e2e/UI tests as needed; full-suite verification.
 
 ## Summary
+React: a CommandBar replaces HeaderBar+ActionToolbar (REC with a timer, Live/Mic, Profile, STT machine+model+language
+with a remote test and apply-and-restart, AI provider+model, theme toggle, settings); a StatusFooter (status dots,
+WS, export, clear with a confirm, logs, Aa); gemini-* colors as CSS variables with dark + light (AA) themes (fe-0004).
+Tk: the same command bar/footer and identical palettes, live theme switching (fe-0005). Backend: ui_theme config
+field, WS accept-then-close 4401 (be-0003, contract dcb3a7a). E2E repointed to the CommandBar (ops-0003). The full
+suite passes.
