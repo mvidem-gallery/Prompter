@@ -4,6 +4,7 @@ import type {
   ContextFileMeta,
   RemoteWhisperTestResult,
 } from "../types/api";
+import { authFetch } from "./auth";
 
 async function parseErrorDetail(response: Response): Promise<string> {
   let detail = `${response.status} ${response.statusText}`;
@@ -17,12 +18,12 @@ async function parseErrorDetail(response: Response): Promise<string> {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+  const response = await authFetch(url, {
+    ...init,
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
 
   if (!response.ok) {
@@ -115,7 +116,7 @@ export const apiClient = {
     for (const file of files) {
       formData.append("files", file);
     }
-    const response = await fetch("/api/context/files", {
+    const response = await authFetch("/api/context/files", {
       method: "POST",
       body: formData,
     });
@@ -169,7 +170,7 @@ export const apiClient = {
   },
 
   async exportSession(format: "md" | "json"): Promise<{ content: string; filename: string }> {
-    const response = await fetch(`/api/session/export?format=${format}`);
+    const response = await authFetch(`/api/session/export?format=${format}`);
     if (!response.ok) {
       throw new Error(`Export failed: ${response.status} ${response.statusText}`);
     }

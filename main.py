@@ -9,6 +9,7 @@ import socket
 import sys
 import threading
 import time
+from urllib.parse import quote
 from typing import Any, Sequence
 
 _SRC_DIR = str(Path(__file__).resolve().parent / "src")
@@ -91,6 +92,11 @@ def _pick_available_port(host: str = DEFAULT_SERVER_HOST, preferred: int = DEFAU
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as ephemeral:
         ephemeral.bind((host, 0))
         return int(ephemeral.getsockname()[1])
+
+
+def build_app_url(host: str, port: int, token: str) -> str:
+    """Return the UI URL carrying the per-launch API token."""
+    return f"http://{host}:{port}/?token={quote(token, safe='')}"
 
 
 def _wait_for_server(
@@ -178,7 +184,9 @@ def launch_webview_app(
         )
         sys.exit(1)
 
-    url = f"http://{host}:{chosen_port}"
+    url = build_app_url(host, chosen_port, str(getattr(runtime, "auth_token", "") or ""))
+    # Dev mode (vite on :5173): open http://localhost:5173/?token=... with this token.
+    print(f"Prompter: open {url}", flush=True)
     try:
         webview.create_window(
             "Prompter — AI Interview & Chat Assistant",

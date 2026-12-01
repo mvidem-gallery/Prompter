@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "./api/client";
+import { AUTH_ERROR_MESSAGE, onAuthError } from "./api/auth";
 import { ActionToolbar } from "./components/ActionToolbar";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatPane } from "./components/ChatPane";
@@ -329,6 +330,11 @@ export const App: React.FC = () => {
       }
     }
   }, []);
+
+  useEffect(
+    () => onAuthError(() => setErrorBanner(AUTH_ERROR_MESSAGE)),
+    []
+  );
 
   const { status: wsStatus } = useWebSocket({
     onEvent: handleWsEvent,

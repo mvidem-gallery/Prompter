@@ -73,7 +73,7 @@ class TestMainEntrypoint(unittest.TestCase):
 
     def test_launch_webview_app_starts_uvicorn_and_webview(self) -> None:
         fake_server_mod = types.ModuleType("backend.server.app")
-        fake_runtime = object()
+        fake_runtime = types.SimpleNamespace(auth_token="tok en/1")
         fake_asgi_app = object()
         fake_server_mod.ServerRuntime = MagicMock(return_value=fake_runtime)  # type: ignore[attr-defined]
         fake_server_mod.create_app = MagicMock(return_value=fake_asgi_app)  # type: ignore[attr-defined]
@@ -105,7 +105,13 @@ class TestMainEntrypoint(unittest.TestCase):
             fake_asgi_app, host="127.0.0.1", port=8777, log_level="warning"
         )
         fake_webview.create_window.assert_called_once()
-        self.assertEqual(fake_webview.create_window.call_args.args[1], "http://127.0.0.1:8777")
+        self.assertEqual(
+            fake_webview.create_window.call_args.args[1],
+            "http://127.0.0.1:8777/?token=tok%20en%2F1",
+        )
+        self.assertEqual(
+            main_mod.build_app_url("127.0.0.1", 8777, "abc"), "http://127.0.0.1:8777/?token=abc"
+        )
         fake_webview.start.assert_called_once()
         self.assertTrue(fake_server_instance.should_exit)
 
@@ -618,6 +624,46 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "availableClaudeModels",
         ):
             self.assertIn(token, settings_src)
+
+
+class TestTokenClient(unittest.TestCase):
+    def _read(self, *parts: str) -> str:
+        return (FRONTEND_DIR / "src" / Path(*parts)).read_text(encoding="utf-8")
+
+    def test_every_fetch_goes_through_token_wrapper(self) -> None:
+        client_src = self._read("api", "client.ts")
+        self.assertNotRegex(client_src, r"(?<![A-Za-z])fetch\(")
+        self.assertEqual(client_src.count("authFetch("), 3)  # json, upload, export
+        for path in ("/api/context/files", "/api/session/export"):
+            idx = client_src.index(path)
+            self.assertIn("authFetch(", client_src[max(0, idx - 40) : idx])
+        auth_src = self._read("api", "auth.ts")
+        self.assertIn('"X-Prompter-Token"', auth_src)
+        self.assertIn("headers.set(TOKEN_HEADER", auth_src)
+        self.assertIn("prompter_token", auth_src)
+        self.assertIn("history.replaceState", auth_src)
+        self.assertIn("response.status === 401", auth_src)
+        self.assertIn("localhost:5173/?token=", auth_src)
+        # No other component may use raw fetch.
+        for path in (FRONTEND_DIR / "src").rglob("*.ts*"):
+            if path.name != "auth.ts":
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?<![A-Za-z])fetch\(")
+
+    def test_ws_url_includes_token_and_4401_stops_reconnect(self) -> None:
+        self.assertIn("/ws?token=${encodeURIComponent(getToken())}", self._read("api", "auth.ts"))
+        ws_src = self._read("hooks", "useWebSocket.ts")
+        self.assertIn("buildWsUrl()", ws_src)
+        self.assertIn("event.code === 4401", ws_src)
+        self.assertIn("notifyAuthError()", ws_src)
+        self.assertIn("session token invalid, restart Prompter", self._read("api", "auth.ts"))
+        self.assertIn("initToken()", self._read("main.tsx"))
+
+    def test_settings_never_sends_masked_keys(self) -> None:
+        src = self._read("components", "SettingsModal.tsx")
+        self.assertIn("...keyEdits", src)
+        self.assertIn("Clear", src)
+        self.assertNotIn("draft.gemini_api_key", src)
+        self.assertNotIn("draft.remote_whisper_api_key", src)
 
 
 if __name__ == "__main__":
