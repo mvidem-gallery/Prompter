@@ -1,0 +1,8 @@
+changes:
+  - id: fe-0001
+    class: medium
+    branch: work/0001/frontend/vite-ignore-agents
+    status: merged
+    prompt: "0001"
+    summary: Ignore .agents/** in the Vite dev-server watcher
+    why_safe: dev-server watcher config only; build output unchanged
