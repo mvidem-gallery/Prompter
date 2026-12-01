@@ -31,7 +31,7 @@ changes:
   - id: ops-0005
     class: big
     branch: work/0006/architect-ops/readme-user-guide
-    status: active
+    status: merged
     prompt: "0006"
     summary: Rewrite README.md as a user guide (requirements, install, UI walkthrough, remote GPU STT, build, privacy, troubleshooting); drop sponsor section, GPU model names and the internal folder tree
     why_safe: null  # big only because of the size gate; docs plus a docstring-only edit in scripts/remote_whisper_server.py; no deletions of behaviour
