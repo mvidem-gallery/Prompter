@@ -25,3 +25,8 @@ reviews:
     commit_sha: 19e8dfe
     patch_id: null
     notes: B1 owner-only state clear plus a cancel-aware active check; B2 tempfile+os.replace and corrupt-file quarantine; B4 regenerate reuses the user turn; B8 no cwd; testserver removed from production hosts.
+  ops-0002:
+    verdict: reviewed-ok
+    commit_sha: a30b856
+    patch_id: null
+    notes: E2E tests pass the token and the test allowed_hosts; a new smoke test checks the 401 and the WS rejection without the token. Test-only.
