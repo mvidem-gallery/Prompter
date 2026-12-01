@@ -123,6 +123,12 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
                     {msg.elapsed_seconds > 0 && (
                       <span>• {msg.elapsed_seconds.toFixed(2)}с</span>
                     )}
+                    {msg.live && (
+                      <span className="inline-flex items-center gap-1 rounded bg-gemini-accent/20 px-1.5 py-0.5 text-gemini-accent">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gemini-accent" />
+                        Live
+                      </span>
+                    )}
                     {msg.cancelled && (
                       <span className="rounded bg-gemini-warn/20 px-1.5 py-0.5 text-gemini-warn">
                         Зупинено
@@ -134,7 +140,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
                     {msg.text ? (
                       <MarkdownRenderer
                         content={msg.text}
-                        streaming={isLastAssistant && generating}
+                        streaming={Boolean(msg.live) || (isLastAssistant && generating)}
                       />
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-gemini-muted">
@@ -165,7 +171,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
                         )}
                       </button>
 
-                      {isLastAssistant && !generating && (
+                      {isLastAssistant && !generating && !msg.live && (
                         <button
                           type="button"
                           onClick={onRegenerate}

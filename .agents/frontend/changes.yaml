@@ -6,3 +6,10 @@ changes:
     prompt: "0001"
     summary: Ignore .agents/** in the Vite dev-server watcher
     why_safe: dev-server watcher config only; build output unchanged
+  - id: fe-0002
+    class: medium
+    branch: work/0002/frontend/bug-fixes
+    status: open
+    prompt: "0002"
+    summary: "Audit fixes B3 (live hints persist/merge, no generating toggle), B5 (per-component status map, gemini badge), B6 (main.py startup failure handling, port fallback), B7 (confirm before clear session)"
+    why_safe: "frontend state/UI + launcher only; frontend_test passes (73 tests); no contract or backend changes"

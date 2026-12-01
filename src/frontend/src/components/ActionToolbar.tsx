@@ -27,6 +27,9 @@ interface ActionToolbarProps {
   onClearSession: () => void;
 }
 
+const CLEAR_SESSION_CONFIRM =
+  "Очистити сесію? Транскрипт, чат і файли контексту буде видалено.";
+
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   scale,
   recording,
@@ -152,7 +155,9 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
         <button
           type="button"
-          onClick={onClearSession}
+          onClick={() => {
+            if (window.confirm(CLEAR_SESSION_CONFIRM)) onClearSession();
+          }}
           className="inline-flex items-center gap-1.5 rounded-xl border border-gemini-border bg-gemini-surface px-2.5 py-1.5 text-gemini-muted transition hover:border-gemini-danger/50 hover:bg-gemini-danger/10 hover:text-gemini-danger"
           title="Очистити сесію"
         >

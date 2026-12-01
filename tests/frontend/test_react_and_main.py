@@ -110,6 +110,77 @@ class TestMainEntrypoint(unittest.TestCase):
         self.assertTrue(fake_server_instance.should_exit)
 
 
+class TestStartupFailures(unittest.TestCase):
+    def test_wait_for_server_returns_bool_and_detects_dead_thread(self) -> None:
+        started = MagicMock(started=True)
+        self.assertTrue(main_mod._wait_for_server(started, "127.0.0.1", 1, timeout=0.5))
+
+        dead = MagicMock()
+        dead.is_alive.return_value = False
+        not_started = MagicMock(started=False)
+        self.assertFalse(
+            main_mod._wait_for_server(not_started, "127.0.0.1", 1, timeout=2.0, thread=dead)
+        )
+        self.assertFalse(main_mod._wait_for_server(not_started, "127.0.0.1", 1, timeout=0.2))
+
+    def test_launch_exits_nonzero_when_server_fails_to_start(self) -> None:
+        fake_server_mod = types.ModuleType("backend.server.app")
+        fake_server_mod.ServerRuntime = MagicMock()  # type: ignore[attr-defined]
+        fake_server_mod.create_app = MagicMock()  # type: ignore[attr-defined]
+        fake_uvicorn = types.ModuleType("uvicorn")
+        failing = MagicMock()
+        failing.started = False
+        failing.run.side_effect = SystemExit(1)
+        fake_uvicorn.Config = MagicMock()  # type: ignore[attr-defined]
+        fake_uvicorn.Server = MagicMock(return_value=failing)  # type: ignore[attr-defined]
+        fake_webview = types.ModuleType("webview")
+        fake_webview.create_window = MagicMock()  # type: ignore[attr-defined]
+        fake_webview.start = MagicMock()  # type: ignore[attr-defined]
+
+        with patch.dict(
+            sys.modules,
+            {"backend.server.app": fake_server_mod, "uvicorn": fake_uvicorn, "webview": fake_webview},
+        ), patch.object(main_mod, "_report_startup_error") as report:
+            with self.assertRaises(SystemExit) as ctx:
+                main_mod.launch_webview_app(MagicMock(), Path("c.json"), port=8777)
+        self.assertNotEqual(ctx.exception.code, 0)
+        report.assert_called_once()
+        fake_webview.start.assert_not_called()
+
+    def test_busy_explicit_port_falls_back_to_free_port(self) -> None:
+        import socket
+
+        with socket.socket() as busy:
+            busy.bind(("127.0.0.1", 0))
+            busy.listen(1)
+            busy_port = busy.getsockname()[1]
+            chosen = main_mod._pick_available_port("127.0.0.1", busy_port)
+        self.assertNotEqual(chosen, busy_port)
+
+
+class TestFrontendBugFixSources(unittest.TestCase):
+    def _read(self, rel: str) -> str:
+        return (FRONTEND_DIR / "src" / rel).read_text(encoding="utf-8")
+
+    def test_status_map_and_gemini_badge(self) -> None:
+        app = self._read("App.tsx")
+        self.assertIn("setStatuses", app)
+        self.assertIn("statuses.gemini", app)
+        self.assertNotIn("setStatusBadge", app)
+
+    def test_live_hints_merged_and_do_not_toggle_generating(self) -> None:
+        app = self._read("App.tsx")
+        self.assertIn("state.responses", app)
+        self.assertIn("resp-", app)
+        block = app.split('frame.topic === "response"', 1)[1].split('frame.topic === "chat"', 1)[0]
+        self.assertNotIn("setGenerating", block)
+
+    def test_clear_session_requires_confirmation(self) -> None:
+        toolbar = self._read("components/ActionToolbar.tsx")
+        self.assertIn("window.confirm", toolbar)
+        self.assertNotIn("onClick={onClearSession}", toolbar)
+
+
 class TestReactFrontendScaffold(unittest.TestCase):
     def test_package_json_contains_required_dependencies(self) -> None:
         pkg_path = FRONTEND_DIR / "package.json"
