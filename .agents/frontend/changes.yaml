@@ -48,3 +48,10 @@ changes:
     prompt: "0005"
     summary: "Replace personal start_server.bat placeholder path in SettingsModal with a generic example"
     why_safe: "placeholder string only; no runtime behaviour; frontend_test passes (104 tests)"
+  - id: fe-0008
+    class: medium
+    branch: work/0006/frontend/stt-label
+    status: active
+    prompt: "0006"
+    summary: "Remote STT label in SettingsModal: 'Remote GPU (SSH / RTX 3090)' -> 'Remote GPU (SSH)'; test assertion updated"
+    why_safe: "label text only; no runtime behaviour; frontend_test passes (104 tests)"
