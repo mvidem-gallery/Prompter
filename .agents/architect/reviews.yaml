@@ -1,0 +1,12 @@
+approved_contract_sha: null
+reviews:
+  ops-0001:
+    verdict: reviewed-ok
+    commit_sha: 5c47d27
+    patch_id: 3e6762837ddde9c2de85919cd0b545b100b7352a
+    notes: Index-only removal of dist/ (4657), sessions/, config.json, .idea/; anchored ignores leave src/frontend/dist intact; .agents excluded from syntax walk.
+  fe-0001:
+    verdict: reviewed-ok
+    commit_sha: bf96ae8
+    patch_id: null
+    notes: Adds server.watch.ignored for .agents/** only; no lockfile or dependency change; build passes.
