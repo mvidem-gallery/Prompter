@@ -10,8 +10,7 @@ interface ScalePopoverProps {
 }
 
 const LABELS: { key: WidgetKey; label: string }[] = [
-  { key: "header", label: "Шапка" },
-  { key: "toolbar", label: "Панель дій" },
+  { key: "header", label: "Командна панель" },
   { key: "transcript", label: "Транскрипт" },
   { key: "chat", label: "Чат (відповіді)" },
   { key: "composer", label: "Поле вводу" },
@@ -25,7 +24,7 @@ export const ScalePopover: React.FC<ScalePopoverProps> = ({
   onClose,
 }) => {
   return (
-    <div className="absolute right-3 top-14 z-50 w-80 rounded-2xl border border-gemini-border bg-gemini-surface p-4 shadow-2xl">
+    <div className="absolute bottom-full right-0 z-50 mb-2 w-80 rounded-2xl border border-gemini-border bg-gemini-surface p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-medium text-gemini-text">
           <SlidersHorizontal className="h-4 w-4 text-gemini-accent" />

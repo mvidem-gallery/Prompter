@@ -2,6 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme palettes. Tailwind `gemini-*` colors read these (space-separated RGB channels). */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --gemini-bg: 18 19 21;
+  --gemini-surface: 30 31 34;
+  --gemini-elevated: 41 43 47;
+  --gemini-hover: 54 57 62;
+  --gemini-border: 64 68 74;
+  --gemini-accent: 138 180 248;
+  --gemini-accent-hover: 168 199 250;
+  --gemini-purple: 197 138 249;
+  --gemini-text: 232 234 237;
+  --gemini-muted: 157 163 170;
+  --gemini-code: 14 15 17;
+  --gemini-user-bubble: 44 46 51;
+  --gemini-success: 129 201 149;
+  --gemini-warn: 253 214 99;
+  --gemini-danger: 242 139 130;
+}
+
+/* Light palette: text/muted/accent/status colors are >= 4.5:1 on surface and bg (WCAG AA). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --gemini-bg: 244 246 250;
+  --gemini-surface: 255 255 255;
+  --gemini-elevated: 236 240 246;
+  --gemini-hover: 224 229 238;
+  --gemini-border: 203 209 221;
+  --gemini-accent: 26 94 200;
+  --gemini-accent-hover: 18 72 160;
+  --gemini-purple: 124 58 190;
+  --gemini-text: 28 31 38;
+  --gemini-muted: 82 89 102;
+  /* Code blocks stay dark in both themes (highlight.js github-dark tokens). */
+  --gemini-code: 22 24 28;
+  --gemini-user-bubble: 226 235 252;
+  --gemini-success: 22 112 56;
+  --gemini-warn: 138 90 0;
+  --gemini-danger: 183 28 28;
+}
+
 @layer base {
   html,
   body,
@@ -9,8 +51,8 @@
     height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #131314;
-    color: #e3e3e3;
+    background-color: rgb(var(--gemini-bg));
+    color: rgb(var(--gemini-text));
     overflow: hidden;
   }
 }
@@ -26,12 +68,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3c4043;
+  background: rgb(var(--gemini-border));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5f6368;
+  background: rgb(var(--gemini-muted));
 }
 
 /* KaTeX dark mode adjustments */
@@ -44,7 +86,7 @@
 
 .katex {
   font-size: 1.05em;
-  color: #e8eaed;
+  color: rgb(var(--gemini-text));
 }
 
 /* Markdown prose polish */
@@ -70,9 +112,9 @@
 }
 
 .prompter-markdown blockquote {
-  border-left: 3px solid #8ab4f8;
+  border-left: 3px solid rgb(var(--gemini-accent));
   padding-left: 0.75rem;
-  color: #bdc1c6;
+  color: rgb(var(--gemini-muted));
   margin: 0.5rem 0;
 }
 
@@ -85,11 +127,11 @@
 
 .prompter-markdown th,
 .prompter-markdown td {
-  border: 1px solid #3c4043;
+  border: 1px solid rgb(var(--gemini-border));
   padding: 0.35rem 0.6rem;
   text-align: left;
 }
 
 .prompter-markdown th {
-  background-color: #282a2c;
+  background-color: rgb(var(--gemini-elevated));
 }

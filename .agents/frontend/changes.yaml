@@ -20,3 +20,10 @@ changes:
     prompt: "0002"
     summary: "Per-launch API token: main.py opens ?token= URL and prints it; client stores token in sessionStorage, sends X-Prompter-Token on all fetches and ?token= on /ws; 401/4401 show a restart banner; Settings shows masked keys and only sends typed/cleared keys"
     why_safe: "touches auth surface, so held for review; frontend_test passes (76 tests); no backend or contract edits"
+  - id: fe-0004
+    class: big
+    branch: work/0003/frontend/react-redesign
+    status: active
+    prompt: "0003"
+    summary: "React redesign: CommandBar (REC timer, Live/Mic, Profile/STT/AI popovers, theme toggle, settings) replaces HeaderBar+ActionToolbar; StatusFooter (component status dots, WS, export, clear-session confirm, logs, Aa); transcript collapse in TranscriptPane; gemini-* colors via CSS variables with dark and light themes; ui_theme read from config (mirrored to localStorage)"
+    why_safe: "layout/style rework, held for review as big; frontend_test passes (85 tests); no backend, Tk or e2e edits; ui_theme is an optional field pending the backend contract"

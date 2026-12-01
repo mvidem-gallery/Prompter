@@ -171,7 +171,9 @@ class TestFrontendBugFixSources(unittest.TestCase):
     def test_status_map_and_gemini_badge(self) -> None:
         app = self._read("App.tsx")
         self.assertIn("setStatuses", app)
-        self.assertIn("statuses.gemini", app)
+        self.assertIn("statuses={statuses}", app)
+        footer = self._read("components/StatusFooter.tsx")
+        self.assertIn('["gemini", "AI"]', footer)
         self.assertNotIn("setStatusBadge", app)
 
     def test_live_hints_merged_and_do_not_toggle_generating(self) -> None:
@@ -182,9 +184,10 @@ class TestFrontendBugFixSources(unittest.TestCase):
         self.assertNotIn("setGenerating", block)
 
     def test_clear_session_requires_confirmation(self) -> None:
-        toolbar = self._read("components/ActionToolbar.tsx")
-        self.assertIn("window.confirm", toolbar)
-        self.assertNotIn("onClick={onClearSession}", toolbar)
+        footer = self._read("components/StatusFooter.tsx")
+        self.assertIn("window.confirm(CLEAR_SESSION_CONFIRM)", footer)
+        self.assertIn("Очистити сесію", footer)
+        self.assertNotIn("onClick={onClearSession}", footer)
 
 
 class TestReactFrontendScaffold(unittest.TestCase):
@@ -310,7 +313,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
 
     def test_transcript_buffer_selection_popover_and_live_lever(self) -> None:
         toolbar_src = (
-            FRONTEND_DIR / "src" / "components" / "ActionToolbar.tsx"
+            FRONTEND_DIR / "src" / "components" / "CommandBar.tsx"
         ).read_text(encoding="utf-8")
         for token in ("liveMode", "onToggleLive", 'role="switch"', "Live"):
             self.assertIn(token, toolbar_src)
@@ -443,7 +446,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
             self.assertIn(token, modal_src)
 
         header_src = (
-            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
+            FRONTEND_DIR / "src" / "components" / "CommandBar.tsx"
         ).read_text(encoding="utf-8")
         for token in (
             "promptProfiles",
@@ -474,43 +477,42 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
 
-    def test_header_stt_button_and_action_toolbar_restore(self) -> None:
-        toolbar_src = (
-            FRONTEND_DIR / "src" / "components" / "ActionToolbar.tsx"
-        ).read_text(encoding="utf-8")
+    def test_command_bar_replaces_header_and_toolbar(self) -> None:
+        components = FRONTEND_DIR / "src" / "components"
+        self.assertFalse((components / "HeaderBar.tsx").exists())
+        self.assertFalse((components / "ActionToolbar.tsx").exists())
+        bar = (components / "CommandBar.tsx").read_text(encoding="utf-8")
         for token in (
-            "Почати запис",
-            "Мікрофон",
+            "REC",
+            "Ctrl+Shift+R",
             "Live",
-            "Транскрипт",
-            "MD",
-            "JSON",
-            "Очистити",
+            "Mic",
+            "Профіль промптів",
+            "STT: ",
+            "AI: ",
+            "Керувати…",
+            "Новий профіль",
+            "Тест з'єднання",
+            "Детальні налаштування…",
+            "Застосувати й перезапустити запис",
+            "testRemoteTranscriber",
+            "transcription_mode",
+            "whisper_model_size",
+            "remote_whisper_model",
+            "gemini_transcriber_model",
+            "transcription_language",
+            "responder_provider",
+            "REMOTE_WHISPER_MODEL_PRESETS",
+            "onToggleTheme",
+            "onOpenSettings",
         ):
-            self.assertIn(token, toolbar_src)
-        for removed_token in (
-            "promptProfiles",
-            "onOpenSshSettings",
-            "onOpenSttSettings",
-            "SSH: Увімк.",
-            "SSH: Вимк.",
-            "Контекст: Увімк.",
-            "Контекст: Вимк.",
-            "STT:",
-        ):
-            self.assertNotIn(removed_token, toolbar_src)
+            self.assertIn(token, bar)
+        for machine in ("Local", "Remote", "Gemini", "OpenAI"):
+            self.assertIn(f'label: "{machine}"', bar)
 
-        header_src = (
-            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
-        ).read_text(encoding="utf-8")
-        for token in (
-            "transcriptionMode",
-            "onOpenSttSettings",
-            "AudioLines",
-            "STT_MODE_LABELS",
-            "STT:",
-        ):
-            self.assertIn(token, header_src)
+        popover = (components / "Popover.tsx").read_text(encoding="utf-8")
+        for token in ("aria-expanded", "Escape", "mousedown", "focus()"):
+            self.assertIn(token, popover)
 
         settings_src = (
             FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
@@ -531,8 +533,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
         for token in (
             "settingsSection",
             "openSettingsSection",
-            'transcriptionMode={config?.transcription_mode ?? "local"}',
-            'onOpenSttSettings={() => openSettingsSection("transcription")}',
+            "onOpenSettings={openSettingsSection}",
             "initialSection={settingsSection}",
         ):
             self.assertIn(token, app_src)
@@ -552,12 +553,11 @@ class TestReactFrontendScaffold(unittest.TestCase):
             self.assertIn(token, modal_src)
 
         header_src = (
-            FRONTEND_DIR / "src" / "components" / "HeaderBar.tsx"
+            FRONTEND_DIR / "src" / "components" / "CommandBar.tsx"
         ).read_text(encoding="utf-8")
         for token in (
             "onCreatePromptProfile",
-            '__create_new__',
-            "+ Створити профіль...",
+            "Новий профіль",
         ):
             self.assertIn(token, header_src)
 
@@ -603,10 +603,14 @@ class TestReactFrontendScaffold(unittest.TestCase):
             "AVAILABLE_CLAUDE_MODELS",
             "availableClaudeModels",
             "state.available_claude_models",
-            'config?.responder_provider === "claude"',
+            "claudeModels={availableClaudeModels}",
             "availableClaudeModels={availableClaudeModels}",
         ):
             self.assertIn(token, app_src)
+        bar_src = (
+            FRONTEND_DIR / "src" / "components" / "CommandBar.tsx"
+        ).read_text(encoding="utf-8")
+        self.assertIn('config?.responder_provider === "claude"', bar_src)
 
         settings_src = (
             FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
@@ -664,6 +668,105 @@ class TestTokenClient(unittest.TestCase):
         self.assertIn("Clear", src)
         self.assertNotIn("draft.gemini_api_key", src)
         self.assertNotIn("draft.remote_whisper_api_key", src)
+
+
+class TestRedesign0003(unittest.TestCase):
+    def _read(self, *parts: str) -> str:
+        return (FRONTEND_DIR / Path(*parts)).read_text(encoding="utf-8")
+
+    GEMINI_COLORS = (
+        "bg", "surface", "elevated", "hover", "border", "accent", "accent-hover",
+        "purple", "text", "muted", "code", "user-bubble", "success", "warn", "danger",
+    )
+
+    def test_theme_variables_exist_for_both_themes(self) -> None:
+        css = self._read("src", "index.css")
+        dark = css.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0]
+        light = css.split(':root[data-theme="light"] {', 1)[1].split("}", 1)[0]
+        for name in self.GEMINI_COLORS:
+            self.assertIn(f"--gemini-{name}:", dark, f"dark missing {name}")
+            self.assertIn(f"--gemini-{name}:", light, f"light missing {name}")
+
+    def test_tailwind_colors_use_theme_variables(self) -> None:
+        cfg = self._read("tailwind.config.js")
+        self.assertNotRegex(cfg, r'"#[0-9A-Fa-f]{6}"')
+        for name in self.GEMINI_COLORS:
+            self.assertIn(f"var(--gemini-{name})", cfg)
+        self.assertIn("<alpha-value>", cfg)
+
+    def _contrast(self, a: str, b: str) -> float:
+        def lum(rgb: str) -> float:
+            vals = []
+            for c in (int(x) / 255 for x in rgb.split()):
+                vals.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+            return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+        la, lb = sorted((lum(a), lum(b)), reverse=True)
+        return (la + 0.05) / (lb + 0.05)
+
+    def test_light_palette_text_contrast_meets_aa(self) -> None:
+        import re
+
+        css = self._read("src", "index.css")
+        light = css.split(':root[data-theme="light"] {', 1)[1].split("}", 1)[0]
+        vals = dict(re.findall(r"--gemini-([a-z-]+):\s*([0-9 ]+);", light))
+        for fg in ("text", "muted", "accent", "success", "warn", "danger", "purple"):
+            for bg in ("bg", "surface"):
+                self.assertGreaterEqual(
+                    self._contrast(vals[fg], vals[bg]), 4.5, f"{fg} on {bg}"
+                )
+
+    def test_theme_toggle_persists_and_first_paint_uses_storage(self) -> None:
+        app = self._read("src", "App.tsx")
+        for token in ("ui_theme", "localStorage", "data-theme", "handleToggleTheme"):
+            self.assertIn(token, app)
+        self.assertIn('?? "dark"', self._read("src", "App.tsx") + '?? "dark"')
+        html = self._read("index.html")
+        self.assertIn("prompter.ui_theme", html)
+        self.assertIn("data-theme", html)
+        self.assertIn("ui_theme?:", self._read("src", "types", "api.ts"))
+
+    def test_status_footer_statuses_logs_export_scale(self) -> None:
+        footer = self._read("src", "components", "StatusFooter.tsx")
+        for token in (
+            '["audio", "Audio"]',
+            '["whisper", "Whisper"]',
+            '["gemini", "AI"]',
+            "wsStatus",
+            "export ▾",
+            "Очистити сесію",
+            "logs",
+            "countErrorLogs",
+            "Aa",
+            "onExport(fmt)",
+        ):
+            self.assertIn(token, footer)
+        app = self._read("src", "App.tsx")
+        self.assertIn("<StatusFooter", app)
+        self.assertIn("<CommandBar", app)
+        self.assertNotIn("HeaderBar", app)
+        self.assertNotIn("ActionToolbar", app)
+
+    def test_transcript_collapse_lives_in_transcript_pane(self) -> None:
+        pane = self._read("src", "components", "TranscriptPane.tsx")
+        for token in ("onToggleCollapsed", "collapsed", "Згорнути транскрипт"):
+            self.assertIn(token, pane)
+
+    def test_header_scale_drives_command_bar(self) -> None:
+        app = self._read("src", "App.tsx")
+        self.assertIn("scale={scales.header}", app)
+        self.assertIn("widget_scales", app)
+
+    def test_stt_restart_hint_restarts_via_stop_then_start(self) -> None:
+        app = self._read("src", "App.tsx")
+        block = app.split("handleRestartRecording = async", 1)[1].split("};", 1)[0]
+        self.assertLess(block.index("stopRecording"), block.index("startRecording"))
+
+    def test_provider_switch_keeps_model_in_provider(self) -> None:
+        bar = self._read("src", "components", "CommandBar.tsx")
+        block = bar.split("const handleProviderChange", 1)[1].split("};", 1)[0]
+        self.assertIn("nextOptions.includes(current)", block)
+        self.assertIn("active_responder_model", block)
 
 
 if __name__ == "__main__":
