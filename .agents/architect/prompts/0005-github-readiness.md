@@ -1,5 +1,5 @@
-# Prompt 0005: GitHub readiness
-Status: open
+﻿# Prompt 0005: GitHub readiness
+Status: done
 Branch: prompt/0005-github-readiness
 Opened: 2026-12-01
 
@@ -32,3 +32,4 @@ and `dist/` (755 MB, one 309 MB file); removed in `17b8b21`.
    sensitive strings and the author email with noreply; upstream ecoute commits stay.
 
 ## Summary
+Generic SettingsModal placeholder (fe-0007); .gitignore covers secrets and local state, stdlib scanner scripts/check_secrets.py (tree and --history, masked output, local .secrets-denylist) with e2e tests and a README privacy section (ops-0004). Tree scan clean; backend 95, e2e 24 and frontend tests pass. Part B (history rewrite incl. noreply email, upstream ecoute history kept) is left to the human.
