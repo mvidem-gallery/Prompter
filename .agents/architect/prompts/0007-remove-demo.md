@@ -1,5 +1,5 @@
 # Prompt 0007: Remove demo
-Status: open
+Status: done
 Branch: prompt/0007-remove-demo
 Opened: 2026-12-01
 
@@ -12,3 +12,4 @@ The video is an upstream GitHub user-attachment, not a file in this repo; it dis
 release is pushed. The human pushes (Trio has git.remote: none).
 
 ## Summary
+Demo section (heading, upstream video link, rule) removed from README.md (ee6ace6).
