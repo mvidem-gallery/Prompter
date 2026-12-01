@@ -8,6 +8,7 @@ import queue
 import re
 import threading
 import time
+from tkinter import messagebox
 from typing import Any, Callable, Sequence
 import uuid
 
@@ -17,6 +18,7 @@ from backend.audio.devices import list_loopback_devices
 from backend.audio.recorder import DefaultMicRecorder, DefaultSpeakerRecorder
 from backend.audio.transcriber import AudioTranscriber, MIC_SPEAKER_LABEL
 from backend.core.config import (
+    AVAILABLE_CLAUDE_MODELS,
     AppConfig,
     DEFAULT_RESPONDER_MODELS,
     LAYOUT_RATIO_BOUNDS,
@@ -36,25 +38,30 @@ from backend.core.events import (
     emit_chat_message,
 )
 from backend.core.logging import LogManager
-from backend.providers import GeminiResponder, create_transcriber
+from backend.providers import GeminiResponder, create_responder, create_transcriber
 from backend.session.exporter import export_session
 from backend.session.store import SessionStore
 from ui.components import (
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
-    ActionToolbar,
+    CLEAR_SESSION_CONFIRM,
+    CLEAR_SESSION_TITLE,
     ChatComposer,
     ChatPane,
-    HeaderBar,
+    CommandBar,
     LogDrawer,
     QuickActionChip,
     SettingsData,
     SettingsModal,
     SplitterHandle,
+    StatusFooter,
     TranscriptPane,
     WidgetScalePopover,
     compute_horizontal_ratio,
     compute_vertical_size,
+    resolve_ai_model,
+    stt_models_for,
+    stt_signature,
 )
 from ui.rendering import FormulaRenderer
 from ui.theme import (
@@ -67,7 +74,10 @@ from ui.theme import (
     WINDOW_MIN_SIZE,
     WINDOW_SIZE,
     WINDOW_TITLE,
+    apply_palette,
     clamp_widget_scale,
+    normalize_theme,
+    recolor_widget_tree,
 )
 
 DEFAULT_CONFIG_PATH = Path("config.json")
@@ -116,6 +126,8 @@ class PrompterApp:
         self._refresh_after_id: Any = None
         self._audio_activity_after_id: Any = None
         self._settings_modal: SettingsModal | None = None
+        self._recording_started_at: float | None = None
+        self._applied_signature: tuple[str, str, str] | None = None
         self._scale_popover: WidgetScalePopover | None = None
 
         self.formula_renderer = FormulaRenderer()
@@ -146,7 +158,9 @@ class PrompterApp:
             self._unsubscribers.append(unsub)
 
     def _build_ui(self) -> None:
-        ctk.set_appearance_mode(APPEARANCE_MODE)
+        theme_name = normalize_theme(getattr(self.config, "ui_theme", APPEARANCE_MODE))
+        apply_palette(theme_name)
+        ctk.set_appearance_mode(theme_name)
         ctk.set_default_color_theme(COLOR_THEME)
         self.root.title(WINDOW_TITLE)
         self.root.geometry(WINDOW_SIZE)
@@ -155,50 +169,64 @@ class PrompterApp:
 
         self.root.grid_columnconfigure(0, weight=1)
         self.root.grid_rowconfigure(0, weight=0)
-        self.root.grid_rowconfigure(1, weight=0)
-        self.root.grid_rowconfigure(2, weight=1)
+        self.root.grid_rowconfigure(1, weight=1)
+        self.root.grid_rowconfigure(2, weight=0)
         self.root.grid_rowconfigure(3, weight=0)
         self.root.grid_rowconfigure(4, weight=0)
 
-        self.header_bar = HeaderBar(
+        self.command_bar = CommandBar(
             self.root,
-            on_settings_click=self.open_settings,
+            live=self.config.auto_respond,
+            mic_enabled=self.config.mic_enabled,
+            profiles=self._profile_choices(),
+            active_profile_id=self.config.active_prompt_profile_id,
+            stt_mode=self.config.transcription_mode,
+            stt_model=self._stt_model_for(self.config.transcription_mode),
+            transcriber_models=AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+            provider=self._get_provider(),
+            ai_model=self._get_active_model(),
+            gemini_models=self._get_available_gemini_models(),
+            claude_models=self._get_available_claude_models(),
+            theme=theme_name,
+            on_toggle_recording=self.toggle_recording,
+            on_toggle_live=self.on_auto_toggle,
+            on_toggle_mic=self.on_mic_toggle,
+            on_select_profile=self.select_prompt_profile,
+            on_manage_profiles=self.open_settings,
+            on_stt_change=self.on_stt_change,
+            on_ai_change=self.on_ai_change,
+            on_restart_recording=self.restart_recording,
+            on_toggle_theme=self.toggle_theme,
+            on_open_settings=self.open_settings,
         )
-        self.header_bar.grid(
+        self.command_bar.grid(
             row=0,
             column=0,
             sticky="ew",
             padx=SPACING["xxl"],
-            pady=(SPACING["xl"], SPACING["sm"]),
+            pady=(SPACING["xl"], SPACING["md"]),
         )
-        self.header_bar.update_statuses(self._statuses)
 
-        self.toolbar = ActionToolbar(
+        self.status_footer = StatusFooter(
             self.root,
-            auto_respond=self.config.auto_respond,
-            response_interval=int(round(self.config.response_interval)),
-            mic_enabled=self.config.mic_enabled,
-            on_toggle_pause=self.toggle_pause,
             on_manual_respond=self.request_manual_response,
-            on_copy_response=self.copy_response,
-            on_clear_context=self.clear_context,
-            on_auto_toggle=self.on_auto_toggle,
-            on_interval_change=self.on_interval_change,
-            on_toggle_logs=self.toggle_logs,
             on_export=self.open_export_dialog,
-            on_mic_toggle=self.on_mic_toggle,
+            on_clear_session=self.confirm_clear_session,
+            on_toggle_logs=self.toggle_logs,
+            on_open_scale=self.open_scale_popover,
         )
-        self.toolbar.grid(
-            row=1,
+        self.status_footer.grid(
+            row=4,
             column=0,
             sticky="ew",
             padx=SPACING["xxl"],
             pady=(0, SPACING["md"]),
         )
+        self.status_footer.update_statuses(self._statuses)
 
         self.workspace = ctk.CTkFrame(self.root, fg_color="transparent")
         self.workspace.grid(
-            row=2,
+            row=1,
             column=0,
             sticky="nsew",
             padx=SPACING["xxl"],
@@ -251,41 +279,6 @@ class PrompterApp:
         )
         self.transcript_toggle_button.pack(side="left")
 
-        right_controls = ctk.CTkFrame(controls_bar, fg_color="transparent")
-        right_controls.pack(side="right")
-
-        ctk.CTkLabel(
-            right_controls,
-            text="Модель:",
-            font=FONTS["label"],
-            text_color=COLORS["text_muted"],
-        ).pack(side="left", padx=(0, SPACING["xs"]))
-
-        self.model_var = ctk.StringVar(value=self._get_active_gemini_model())
-        self.model_selector = ctk.CTkOptionMenu(
-            right_controls,
-            values=self._get_available_gemini_models(),
-            variable=self.model_var,
-            width=190,
-            height=28,
-            font=FONTS["label"],
-            command=self.set_active_model,
-        )
-        self.model_selector.pack(side="left", padx=(0, SPACING["xs"]))
-
-        self.scale_button = ctk.CTkButton(
-            right_controls,
-            text="Aa Масштаб",
-            width=105,
-            height=28,
-            corner_radius=SPACING["chip_radius"],
-            font=FONTS["label"],
-            fg_color=COLORS["bg_surface"],
-            hover_color=COLORS["btn_secondary_hover"],
-            text_color=COLORS["text_secondary"],
-            command=self.open_scale_popover,
-        )
-        self.scale_button.pack(side="left")
 
         self.chat_pane = ChatPane(
             self.right_panel,
@@ -324,7 +317,7 @@ class PrompterApp:
             on_drag_end=self._on_splitter_drag_end,
         )
         self.log_splitter.grid(
-            row=3,
+            row=2,
             column=0,
             sticky="ew",
             padx=SPACING["xxl"],
@@ -339,11 +332,11 @@ class PrompterApp:
             initially_visible=False,
         )
         self.log_drawer.grid(
-            row=4,
+            row=3,
             column=0,
             sticky="ew",
             padx=SPACING["xxl"],
-            pady=(0, SPACING["xl"]),
+            pady=(0, SPACING["md"]),
         )
         self.log_drawer.grid_remove()
         self.apply_layout_ratios()
@@ -352,6 +345,7 @@ class PrompterApp:
     def _initialize_pipeline(self) -> None:
         try:
             self._stop_event.clear()
+            self._applied_signature = self._pipeline_signature()
             speaker_recorder = DefaultSpeakerRecorder(
                 config=self.config,
                 log_manager=self.log_manager,
@@ -387,16 +381,19 @@ class PrompterApp:
             self.log_manager.set_status("gemini", "Підключення...", "busy")
             active_model = self._get_active_gemini_model()
             ordered_models = self._build_ordered_models(active_model)
-            responder = GeminiResponder(
-                models=ordered_models,
-                response_interval=self.config.response_interval,
-                system_prompt=self.config.interview_system_prompt,
-                chat_system_prompt=self.config.chat_system_prompt,
-                log_manager=self.log_manager,
-                event_bus=self.event_bus,
-            )
-            if hasattr(responder, "set_active_model"):
-                responder.set_active_model(active_model)
+            if self._get_provider() == "claude":
+                responder = create_responder(self.config, self.log_manager, self.event_bus)
+            else:
+                responder = GeminiResponder(
+                    models=ordered_models,
+                    response_interval=self.config.response_interval,
+                    system_prompt=self.config.interview_system_prompt,
+                    chat_system_prompt=self.config.chat_system_prompt,
+                    log_manager=self.log_manager,
+                    event_bus=self.event_bus,
+                )
+                if hasattr(responder, "set_active_model"):
+                    responder.set_active_model(active_model)
             responder.set_auto_respond(self.config.auto_respond)
             self.responder = responder
 
@@ -422,12 +419,16 @@ class PrompterApp:
 
     def _on_pipeline_ready(self) -> None:
         self.pipeline_ready = True
-        self.toolbar.set_pipeline_ready(True)
+        self.command_bar.set_pipeline_ready(True)
+        self.status_footer.set_pipeline_ready(True)
+        self._set_recording_state(not self.paused)
+        self._refresh_restart_state()
         if self.transcriber is not None and not self.transcriber.get_transcript():
             self.transcript_pane.clear()
 
     def _schedule_ui_refresh(self) -> None:
         self.process_pending_events()
+        self._tick_recording_timer()
         self._refresh_after_id = self.root.after(50, self._schedule_ui_refresh)
 
     def process_pending_events(self) -> int:
@@ -459,15 +460,15 @@ class PrompterApp:
                         "text": str(payload.get("text", "—")),
                         "kind": str(payload.get("kind", "idle")),
                     }
-                    self.header_bar.update_statuses(self._statuses)
+                    self.status_footer.update_statuses(self._statuses)
                     if component == "audio":
                         if "active" in payload or "audio_level" in payload:
-                            self.header_bar.set_audio_activity(
+                            self.status_footer.set_audio_activity(
                                 bool(payload.get("active", False)),
                                 float(payload.get("audio_level", 0.0)),
                             )
                         elif payload.get("kind") in ("error", "idle") or self.paused:
-                            self.header_bar.set_audio_activity(False, 0.0)
+                            self.status_footer.set_audio_activity(False, 0.0)
             elif event.topic == TOPIC_TRANSCRIPT:
                 transcript_text = str(payload.get("transcript", ""))
                 self.transcript_pane.set_text(
@@ -497,7 +498,7 @@ class PrompterApp:
 
         if new_logs:
             total, errors = self.log_drawer.append_logs(new_logs)
-            self.toolbar.update_logs_button(
+            self.status_footer.update_logs_button(
                 visible=self.log_drawer.is_visible,
                 total_count=total,
                 error_count=errors,
@@ -505,14 +506,44 @@ class PrompterApp:
 
         return processed
 
+    @property
+    def recording(self) -> bool:
+        """True while the pipeline is running and not paused."""
+        return self.pipeline_ready and not self.paused
+
+    def _set_recording_state(self, recording: bool) -> None:
+        self._recording_started_at = time.time() if recording else None
+        self.command_bar.set_recording(recording, 0.0)
+
+    def _tick_recording_timer(self) -> None:
+        if self._recording_started_at is not None:
+            self.command_bar.set_elapsed(time.time() - self._recording_started_at)
+
+    def toggle_recording(self) -> None:
+        """REC button: pause or resume recording (resume restarts the pipeline if STT/AI changed)."""
+        if not self.pipeline_ready:
+            return
+        if self.paused and self._restart_needed():
+            self.restart_recording()
+            return
+        self.toggle_pause()
+
     def toggle_pause(self) -> None:
         if self.transcriber is None:
             return
         self.paused = not self.paused
         self.transcriber.set_paused(self.paused)
-        self.toolbar.set_paused(self.paused)
+        self._set_recording_state(not self.paused)
         if self.paused:
             self._reset_audio_activity()
+
+    def restart_recording(self) -> None:
+        """Apply the current STT/AI selection by restarting the audio pipeline."""
+        if not self.pipeline_ready:
+            return
+        self.paused = False
+        self.log_manager.log_info("Налаштування", "Перезапуск запису з новими параметрами...")
+        self._restart_pipeline()
 
     def request_manual_response(self) -> None:
         if self.responder is not None:
@@ -663,13 +694,39 @@ class PrompterApp:
     def _get_available_gemini_models(self) -> list[str]:
         models = list(AVAILABLE_GEMINI_MODELS)
         active = getattr(self.config, "active_responder_model", None)
-        if isinstance(active, str) and active.strip() and active.strip() not in models:
+        if (
+            isinstance(active, str)
+            and active.strip()
+            and not active.strip().startswith("claude")
+            and active.strip() not in models
+        ):
             models.insert(0, active.strip())
         return models
 
+    def _get_available_claude_models(self) -> list[str]:
+        models = list(AVAILABLE_CLAUDE_MODELS)
+        for name in getattr(self.config, "claude_responder_models", ()) or ():
+            if name and name not in models:
+                models.append(name)
+        return models
+
+    def _get_provider(self) -> str:
+        return "claude" if getattr(self.config, "responder_provider", "gemini") == "claude" else "gemini"
+
+    def _get_active_model(self) -> str:
+        """Active model of the current provider."""
+        if self._get_provider() == "claude":
+            return resolve_ai_model(
+                "claude",
+                str(getattr(self.config, "active_responder_model", "") or ""),
+                (),
+                self._get_available_claude_models(),
+            )
+        return self._get_active_gemini_model()
+
     def _get_active_gemini_model(self) -> str:
         active = getattr(self.config, "active_responder_model", None)
-        if isinstance(active, str) and active.strip():
+        if isinstance(active, str) and active.strip() and not active.strip().startswith("claude"):
             return active.strip()
         if self.config.gemini_responder_models:
             return self.config.gemini_responder_models[0]
@@ -691,11 +748,13 @@ class PrompterApp:
         self.config.active_responder_model = clean
         self.config.gemini_responder_models = self._build_ordered_models(clean)
 
-        if hasattr(self, "model_selector"):
-            values = self._get_available_gemini_models()
-            self.model_selector.configure(values=values)
-        if hasattr(self, "model_var"):
-            self.model_var.set(clean)
+        if hasattr(self, "command_bar"):
+            self.command_bar.set_ai(
+                self._get_provider(),
+                self._get_active_model(),
+                self._get_available_gemini_models(),
+                self._get_available_claude_models(),
+            )
 
         if self.responder is not None:
             if hasattr(self.responder, "set_active_model"):
@@ -711,8 +770,8 @@ class PrompterApp:
 
     def _scale_targets(self) -> dict[str, Any]:
         return {
-            "header": self.header_bar,
-            "toolbar": self.toolbar,
+            "header": self.command_bar,
+            "toolbar": self.status_footer,
             "transcript": self.transcript_pane,
             "chat": self.chat_pane,
             "composer": self.chat_composer,
@@ -829,7 +888,7 @@ class PrompterApp:
             err_msg = "Gemini асистент ще не ініціалізований."
             self.chat_pane.begin_assistant_message(message_id=assistant_msg_id)
             emit_chat_error(self.event_bus, err_msg, message_id=assistant_msg_id)
-            self.log_manager.log_warning("Чат", err_msg)
+            self.log_manager.log_warn("Чат", err_msg)
             return False
 
         cancel_event = threading.Event()
@@ -1014,7 +1073,7 @@ class PrompterApp:
     def _pulse_audio_activity(self, level: float = 0.85) -> None:
         if self.paused:
             return
-        self.header_bar.set_audio_activity(True, level)
+        self.status_footer.set_audio_activity(True, level)
         if self._audio_activity_after_id is not None:
             try:
                 self.root.after_cancel(self._audio_activity_after_id)
@@ -1024,7 +1083,7 @@ class PrompterApp:
 
     def _reset_audio_activity(self) -> None:
         self._audio_activity_after_id = None
-        self.header_bar.set_audio_activity(False, 0.0)
+        self.status_footer.set_audio_activity(False, 0.0)
 
     def _copy_chat_message(self, text: str) -> None:
         if text:
@@ -1039,8 +1098,9 @@ class PrompterApp:
             self.log_manager.log_info("UI", "Блок коду скопійовано до буфера обміну.")
 
     def on_auto_toggle(self, enabled: bool | None = None) -> None:
-        state = bool(self.toolbar.auto_respond_var.get()) if enabled is None else bool(enabled)
+        state = self.command_bar.live if enabled is None else bool(enabled)
         self.config.auto_respond = state
+        self.command_bar.set_live(state)
         if self.responder is not None:
             self.responder.set_auto_respond(state)
 
@@ -1051,8 +1111,9 @@ class PrompterApp:
             self.responder.update_response_interval(seconds)
 
     def on_mic_toggle(self, enabled: bool | None = None) -> None:
-        state = bool(self.toolbar.mic_enabled_var.get()) if enabled is None else bool(enabled)
+        state = self.command_bar.mic_enabled if enabled is None else bool(enabled)
         self.config.mic_enabled = state
+        self.command_bar.set_mic_enabled(state)
         if state:
             if self.mic_recorder is None:
                 try:
@@ -1075,7 +1136,7 @@ class PrompterApp:
                 except Exception as exc:
                     self.log_manager.log_error("Аудіо", f"Не вдалося увімкнути мікрофон: {exc}")
                     self.config.mic_enabled = False
-                    self.toolbar.set_mic_enabled(False)
+                    self.command_bar.set_mic_enabled(False)
                     return
             self.log_manager.log_info("Аудіо", "Мікрофон увімкнено.")
         else:
@@ -1091,7 +1152,7 @@ class PrompterApp:
             self.log_splitter.grid()
         else:
             self.log_splitter.grid_remove()
-        self.toolbar.update_logs_button(
+        self.status_footer.update_logs_button(
             visible=visible,
             total_count=self.log_drawer.total_count,
             error_count=self.log_drawer.error_count,
@@ -1102,13 +1163,7 @@ class PrompterApp:
         if text:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
-            self.toolbar.set_copy_feedback(True)
-            if self._copy_reset_after_id is not None:
-                self.root.after_cancel(self._copy_reset_after_id)
-            self._copy_reset_after_id = self.root.after(
-                1500,
-                lambda: self.toolbar.set_copy_feedback(False),
-            )
+            self.log_manager.log_info("UI", "Відповідь скопійовано до буфера обміну.")
 
     def _copy_text_to_clipboard(self, text: str) -> None:
         if text:
@@ -1126,7 +1181,7 @@ class PrompterApp:
     def clear_log_view(self) -> None:
         self.log_manager.clear_logs()
         self.log_drawer.clear()
-        self.toolbar.update_logs_button(
+        self.status_footer.update_logs_button(
             visible=self.log_drawer.is_visible,
             total_count=0,
             error_count=0,
@@ -1231,8 +1286,8 @@ class PrompterApp:
         self.mode = self.config.transcription_mode
         self.config.save(self.config_path)
 
-        self.toolbar.auto_respond_var.set(data.auto_respond)
-        self.toolbar.set_interval(data.response_interval)
+        self.command_bar.set_live(data.auto_respond)
+        self._sync_command_bar()
         self.chat_composer.set_context_enabled(self.config.include_transcript_context)
 
         if self.responder is not None:
@@ -1246,12 +1301,18 @@ class PrompterApp:
         self.log_manager.log_info("Налаштування", "Налаштування збережено.")
         if pipeline_changed and self.pipeline_ready:
             self.log_manager.log_info("Налаштування", "Перезапуск аудіо/STT пайплайну з новими параметрами...")
+            self.paused = False
             self._restart_pipeline()
+        else:
+            self._refresh_restart_state()
 
     def _restart_pipeline(self) -> None:
         self._stop_pipeline()
         self.pipeline_ready = False
-        self.toolbar.set_pipeline_ready(False)
+        self.command_bar.set_pipeline_ready(False)
+        self.status_footer.set_pipeline_ready(False)
+        self._set_recording_state(False)
+        self.command_bar.set_restart_needed(False)
         threading.Thread(target=self._initialize_pipeline, daemon=True).start()
 
     def _stop_pipeline(self) -> None:
@@ -1264,6 +1325,145 @@ class PrompterApp:
             self.mic_recorder = None
         self._drain_queue(self.speaker_queue)
         self._drain_queue(self.mic_queue)
+
+    # ------------------------------------------------------------------ command bar controllers
+    def _profile_choices(self) -> list[tuple[str, str]]:
+        return [
+            (str(profile.get("id", "")), str(profile.get("name", profile.get("id", ""))))
+            for profile in getattr(self.config, "prompt_profiles", ()) or ()
+        ]
+
+    def _stt_model_for(self, mode: str) -> str:
+        """Model shown for an STT machine (same values as the React command bar)."""
+        if mode == "remote":
+            return str(getattr(self.config, "remote_whisper_model", "") or "large-v3-turbo")
+        if mode == "gemini":
+            return str(getattr(self.config, "gemini_transcriber_model", "") or AVAILABLE_GEMINI_TRANSCRIBER_MODELS[0])
+        if mode == "openai":
+            return "whisper-1"
+        return str(self.config.whisper_model_size or "base")
+
+    def _pipeline_signature(self) -> tuple[str, str, str]:
+        mode = self.config.transcription_mode
+        return (mode, stt_signature(mode, self._stt_model_for(mode)), self._get_provider())
+
+    def _restart_needed(self) -> bool:
+        return (
+            self.pipeline_ready
+            and self._applied_signature is not None
+            and self._applied_signature != self._pipeline_signature()
+        )
+
+    def _refresh_restart_state(self) -> None:
+        self.command_bar.set_restart_needed(self._restart_needed())
+
+    def _sync_command_bar(self) -> None:
+        """Re-read STT / AI / profile selections from the config into the command bar."""
+        mode = self.config.transcription_mode
+        self.command_bar.set_stt(mode, self._stt_model_for(mode), AVAILABLE_GEMINI_TRANSCRIBER_MODELS)
+        self.command_bar.set_ai(
+            self._get_provider(),
+            self._get_active_model(),
+            self._get_available_gemini_models(),
+            self._get_available_claude_models(),
+        )
+        self.command_bar.set_profiles(self._profile_choices(), self.config.active_prompt_profile_id)
+        self.command_bar.set_live(self.config.auto_respond)
+        self.command_bar.set_mic_enabled(self.config.mic_enabled)
+
+    def on_stt_change(self, mode: str, model: str | None = None) -> None:
+        """STT machine/model chosen in the command bar: persist and offer a recording restart."""
+        mode = mode if mode in ("local", "remote", "gemini", "openai") else "local"
+        self.config.transcription_mode = mode
+        self.mode = mode
+        clean = (model or "").strip()
+        if clean:
+            if mode == "local":
+                self.config.whisper_model_size = clean
+            elif mode == "remote":
+                self.config.remote_whisper_model = clean
+            elif mode == "gemini":
+                self.config.gemini_transcriber_model = clean
+        self.command_bar.set_stt(mode, self._stt_model_for(mode), AVAILABLE_GEMINI_TRANSCRIBER_MODELS)
+        self.config.save(self.config_path)
+        self._refresh_restart_state()
+
+    def on_ai_change(self, provider: str, model: str | None = None) -> None:
+        """AI provider/model chosen in the command bar (the active model always stays inside the provider)."""
+        provider = "claude" if provider == "claude" else "gemini"
+        gemini_models = self._get_available_gemini_models()
+        claude_models = self._get_available_claude_models()
+        clean = (model or "").strip() or resolve_ai_model(
+            provider,
+            str(getattr(self.config, "active_responder_model", "") or ""),
+            gemini_models,
+            claude_models,
+        )
+        self.config.responder_provider = provider
+        if provider == "claude":
+            ordered = [clean] + [m for m in self.config.claude_responder_models if m != clean]
+            self.config.claude_responder_models = tuple(ordered)
+            self.config.active_responder_model = clean
+            if self.responder is not None and hasattr(self.responder, "set_active_model"):
+                self.responder.set_active_model(clean)
+            self.config.save(self.config_path)
+            self.log_manager.log_info("Модель", f"Активна модель Claude: {clean}")
+        else:
+            self.set_active_model(clean)
+        self.command_bar.set_ai(provider, clean, self._get_available_gemini_models(), claude_models)
+        self._refresh_restart_state()
+
+    def select_prompt_profile(self, profile_id: str) -> None:
+        """Activate a prompt profile and copy its prompts into the live config/responder."""
+        profile = self.config.get_prompt_profile(profile_id)
+        if profile is None:
+            return
+        self.config.active_prompt_profile_id = profile_id
+        self.config.interview_system_prompt = profile["interview_system_prompt"]
+        self.config.chat_system_prompt = profile["chat_system_prompt"]
+        if self.responder is not None:
+            self.responder.system_prompt = self.config.interview_system_prompt
+            self.responder.chat_system_prompt = self.config.chat_system_prompt
+        self.config.save(self.config_path)
+        self.log_manager.log_info("Профіль", f"Активний профіль: {profile.get('name', profile_id)}")
+
+    def toggle_theme(self) -> str:
+        """Switch between the dark and light palettes live and persist `ui_theme`."""
+        from ui.theme import current_theme
+
+        return self.set_theme("light" if current_theme() == "dark" else "dark")
+
+    def set_theme(self, name: str, *, persist: bool = True) -> str:
+        """Apply a palette to every widget (live) and persist `config.ui_theme`."""
+        target = normalize_theme(name)
+        color_map = apply_palette(target)
+        ctk.set_appearance_mode(target)
+        self.root.configure(fg_color=COLORS["bg_app"])
+        recolor_widget_tree(self.root, color_map)
+        self.log_drawer.recolor()
+        self.command_bar.set_theme(target)
+        self.command_bar.refresh_theme()
+        self.status_footer.update_statuses(self._statuses)
+        self.config.ui_theme = target
+        if persist:
+            self.config.save(self.config_path)
+        return target
+
+    def confirm_clear_session(self) -> bool:
+        """Ask for confirmation, then clear the whole session. Returns True when cleared."""
+        if not messagebox.askyesno(CLEAR_SESSION_TITLE, CLEAR_SESSION_CONFIRM, parent=self.root):
+            return False
+        self.clear_session()
+        return True
+
+    def clear_session(self) -> None:
+        """Clear transcript, chat and the stored session (the audio pipeline keeps running)."""
+        self.stop_chat_generation()
+        self.clear_context()
+        self.session_store.clear()
+        self.chat_pane.clear()
+        emit_chat_cleared(self.event_bus)
+        self.log_manager.log_info("Сесія", "Сесію очищено.")
 
     def open_export_dialog(self) -> Path | None:
         from tkinter import filedialog

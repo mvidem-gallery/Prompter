@@ -105,6 +105,11 @@ class LogDrawer(ctk.CTkFrame):
         if not self._visible:
             self.grid_remove()
 
+    def recolor(self, _color_map: dict[str, str] | None = None) -> None:
+        """Re-apply log level tag colors after a theme switch."""
+        for level, color in LOG_TAG_COLORS.items():
+            self.textbox.tag_config(level, foreground=color)
+
     @property
     def scale(self) -> float:
         """Return the current UI scale factor."""
