@@ -328,7 +328,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="w-full rounded-xl border border-gemini-border bg-gemini-bg px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
               >
                 <option value="local">Local Whisper</option>
-                <option value="remote">Remote GPU (SSH / RTX 3090)</option>
+                <option value="remote">Remote GPU (SSH)</option>
                 <option value="gemini">Gemini Audio</option>
                 <option value="openai">OpenAI Whisper</option>
               </select>
@@ -383,7 +383,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </label>
           </div>
 
-          {/* Remote GPU (SSH / RTX 3090) */}
+          {/* Remote GPU (SSH) */}
           {(draft.transcription_mode === "remote" || initialSection === "ssh") && (
             <div
               ref={sshRef}
@@ -394,7 +394,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gemini-accent">
-                    Remote GPU (SSH / RTX 3090)
+                    Remote GPU (SSH)
                   </span>
                   {draft.transcription_mode !== "remote" && (
                     <button

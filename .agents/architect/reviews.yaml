@@ -70,3 +70,13 @@ reviews:
     commit_sha: 5d3987d
     patch_id: null
     notes: Placeholder string only.
+  ops-0005:
+    verdict: reviewed-ok
+    commit_sha: 8d51f0bcba1be3dc64079bd5048582e254881484
+    patch_id: 3b80be394e3e7ce4ed6d954e673e327003fe8ec2
+    notes: README rewritten as a user guide; UI walkthrough matches the components; no sponsor, Recall.ai or GPU-model text; clone uses a placeholder. Docstring-only script edit. Big only through the size gate.
+  fe-0008:
+    verdict: reviewed-ok
+    commit_sha: 427944c
+    patch_id: null
+    notes: Label text "Remote GPU (SSH)" plus its test assertion.

@@ -291,7 +291,7 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ).read_text(encoding="utf-8")
         for token in (
             'value="remote"',
-            "Remote GPU (SSH / RTX 3090)",
+            "Remote GPU (SSH)",
             "large-v3-turbo",
             "distil-large-v3",
             "remote_whisper_url",

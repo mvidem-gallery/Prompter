@@ -28,3 +28,10 @@ changes:
     prompt: "0005"
     summary: Secret hygiene for publication - extended .gitignore, scripts/check_secrets.py (tree and --history scanner), tests/e2e/test_no_secrets.py, README privacy section (registered big because the size gate needs it)
     why_safe: null  # additive only, no deletions; no src changes; nothing tracked becomes ignored (git ls-files -ci empty); scanner reports clean on the tree
+  - id: ops-0005
+    class: big
+    branch: work/0006/architect-ops/readme-user-guide
+    status: merged
+    prompt: "0006"
+    summary: Rewrite README.md as a user guide (requirements, install, UI walkthrough, remote GPU STT, build, privacy, troubleshooting); drop sponsor section, GPU model names and the internal folder tree
+    why_safe: null  # big only because of the size gate; docs plus a docstring-only edit in scripts/remote_whisper_server.py; no deletions of behaviour

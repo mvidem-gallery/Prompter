@@ -1,4 +1,4 @@
-"""Standalone FastAPI + faster-whisper STT server for a remote GPU host (e.g. RTX 3090).
+"""Standalone FastAPI + faster-whisper STT server for a remote GPU host.
 
 Run on the GPU machine and forward port 8766 over SSH to the local Windows laptop:
     ssh -N -L 8766:127.0.0.1:8766 user@gpu-host
