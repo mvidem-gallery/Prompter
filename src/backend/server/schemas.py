@@ -66,7 +66,12 @@ class ConfigUpdateRequest(BaseModel):
     remote_ssh_dir: str | None = None
     gemini_transcriber_model: str | None = None
     gemini_transcriber_prompt: str | None = None
+    gemini_api_key: str | None = None
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None
+    responder_provider: str | None = None
     gemini_responder_models: list[str] | None = None
+    claude_responder_models: list[str] | None = None
     active_responder_model: str | None = None
     active_prompt_profile_id: str | None = None
     prompt_profiles: list[PromptProfileSchema] | None = None
@@ -168,6 +173,7 @@ class StateResponse(BaseModel):
     config: dict[str, Any]
     available_gemini_models: list[str]
     available_gemini_transcriber_models: list[str]
+    available_claude_models: list[str] = Field(default_factory=list)
     statuses: dict[str, dict[str, str]]
     transcripts: list[dict[str, Any]]
     responses: list[dict[str, Any]]

@@ -12,6 +12,7 @@ import { SplitHandle } from "./components/SplitPane";
 import { TranscriptPane } from "./components/TranscriptPane";
 import { useWebSocket } from "./hooks/useWebSocket";
 import {
+  AVAILABLE_CLAUDE_MODELS,
   AVAILABLE_GEMINI_MODELS,
   DEFAULT_LAYOUT_RATIOS,
   DEFAULT_WIDGET_SCALES,
@@ -59,6 +60,9 @@ export const App: React.FC = () => {
   const [availableResponderModels, setAvailableResponderModels] = useState<string[]>(
     AVAILABLE_GEMINI_MODELS
   );
+  const [availableClaudeModels, setAvailableClaudeModels] = useState<string[]>(
+    AVAILABLE_CLAUDE_MODELS
+  );
   const [availableTranscriberModels, setAvailableTranscriberModels] = useState<string[]>(
     AVAILABLE_GEMINI_MODELS
   );
@@ -103,6 +107,9 @@ export const App: React.FC = () => {
       }
       if (state.available_gemini_models?.length) {
         setAvailableResponderModels(state.available_gemini_models);
+      }
+      if (state.available_claude_models?.length) {
+        setAvailableClaudeModels(state.available_claude_models);
       }
       if (state.available_gemini_transcriber_models?.length) {
         setAvailableTranscriberModels(state.available_gemini_transcriber_models);
@@ -624,13 +631,18 @@ export const App: React.FC = () => {
     void persistConfigPatch({ layout_ratios: layoutRatiosRef.current });
   }, [persistConfigPatch]);
 
+  const isClaudeProvider = config?.responder_provider === "claude";
   const modelChoices = Array.from(
-    new Set([
-      ...(config?.gemini_responder_models ?? []),
-      ...availableResponderModels,
-    ])
+    new Set(
+      isClaudeProvider
+        ? [...(config?.claude_responder_models ?? []), ...availableClaudeModels]
+        : [...(config?.gemini_responder_models ?? []), ...availableResponderModels]
+    )
   );
-  const activeModel = config?.active_responder_model || modelChoices[0] || "gemini-3.5-flash-lite";
+  const activeModel =
+    config?.active_responder_model ||
+    modelChoices[0] ||
+    (isClaudeProvider ? "claude-sonnet-4-5" : "gemini-3.5-flash-lite");
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-gemini-bg text-gemini-text">
@@ -785,6 +797,7 @@ export const App: React.FC = () => {
           inputDevices={inputDevices}
           loopbackDevices={loopbackDevices}
           availableResponderModels={availableResponderModels}
+          availableClaudeModels={availableClaudeModels}
           availableTranscriberModels={availableTranscriberModels}
           initialSection={settingsSection}
           onOpenPromptProfiles={() => openPromptProfiles("manage")}

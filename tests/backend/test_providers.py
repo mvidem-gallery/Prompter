@@ -22,6 +22,7 @@ from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_RESPONSE
 from backend.core.logging import LogManager
 from backend.providers import (
+    ClaudeResponder,
     GeminiResponder,
     GeminiTranscriber,
     OpenAIWhisperTranscriber,
@@ -29,6 +30,7 @@ from backend.providers import (
     ResponderProvider,
     TranscriberProvider,
     WhisperLocalTranscriber,
+    create_responder,
     create_transcriber,
 )
 
@@ -938,6 +940,194 @@ class TestRemoteWhisperTranscriber(unittest.TestCase):
         self.assertNotIn("Path.home() / '.prompter-remote'", remote_py)
 
         provider.close()
+
+
+class _FakeAnthropicStream:
+    def __init__(self, chunks: list[str], error: Exception | None = None) -> None:
+        self._chunks = chunks
+        self._error = error
+
+    def __enter__(self) -> "_FakeAnthropicStream":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        return None
+
+    @property
+    def text_stream(self):
+        for chunk in self._chunks:
+            if self._error is not None:
+                raise self._error
+            yield chunk
+        if self._error is not None:
+            raise self._error
+
+
+class TestClaudeAndFactoryProviders(unittest.TestCase):
+    def test_claude_responder_streaming_fallback_and_runtime_methods(self) -> None:
+        calls: list[dict] = []
+
+        def fake_stream(**kwargs):
+            calls.append(kwargs)
+            if kwargs["model"] == "claude-sonnet-4-5":
+                return _FakeAnthropicStream([], error=RuntimeError("529 overloaded"))
+            return _FakeAnthropicStream(["Перша ", "частина"])
+
+        fake_client = SimpleNamespace(messages=SimpleNamespace(stream=fake_stream))
+        lm = LogManager(emit_to_stdlib=False)
+        bus = EventBus()
+        responder = ClaudeResponder(
+            client=fake_client,
+            models=("claude-sonnet-4-5", "claude-haiku-4-5"),
+            log_manager=lm,
+            event_bus=bus,
+        )
+        self.assertIsInstance(responder, ResponderProvider)
+
+        partials: list[str] = []
+        answer, model_used, _ttft = responder.generate_response(
+            "Що таке GIL?",
+            on_chunk=lambda text, _m, _t: partials.append(text),
+        )
+        self.assertEqual(answer, "Перша частина")
+        self.assertEqual(model_used, "claude-haiku-4-5")
+        self.assertGreaterEqual(len(partials), 1)
+        self.assertEqual(calls[0]["system"], responder.system_prompt)
+
+        self.assertEqual(responder.set_active_model("claude-opus-4-1"), "claude-opus-4-1")
+        self.assertEqual(responder.models[0], "claude-opus-4-1")
+        responder.set_auto_respond(False)
+        self.assertFalse(responder.auto_respond)
+        responder.update_response_interval(2.5)
+        self.assertEqual(responder.response_interval, 2.5)
+        responder.clear_response()
+        self.assertEqual(responder.get_response(), ClaudeResponder.INITIAL_PLACEHOLDER)
+        responder.request_manual_response()
+        self.assertTrue(responder._manual_trigger_event.is_set())
+
+    def test_claude_responder_chat_context_files_and_cancellation(self) -> None:
+        calls: list[dict] = []
+
+        def fake_stream(**kwargs):
+            calls.append(kwargs)
+            return _FakeAnthropicStream(["Крок 1 ", "Крок 2"])
+
+        fake_client = SimpleNamespace(messages=SimpleNamespace(stream=fake_stream))
+        responder = ClaudeResponder(
+            client=fake_client,
+            models=("claude-sonnet-4-5",),
+            log_manager=LogManager(emit_to_stdlib=False),
+        )
+
+        context_files = [
+            {"name": "notes.txt", "mime_type": "text/plain", "text_content": "hello", "is_multimodal": False, "enabled": True},
+            {"name": "pic.png", "mime_type": "image/png", "raw_bytes": b"PNGDATA", "is_multimodal": True, "enabled": True},
+            {"name": "doc.pdf", "mime_type": "application/pdf", "raw_bytes": b"PDFDATA", "is_multimodal": True, "enabled": True},
+            {"name": "disabled.txt", "mime_type": "text/plain", "text_content": "skip", "is_multimodal": False, "enabled": False},
+        ]
+        chunks = list(
+            responder.send_chat_message_stream(
+                "Поясни це",
+                history=[{"role": "user", "text": "Привіт"}, {"role": "assistant", "text": "Вітаю"}],
+                transcript_context="Співрозмовник: Розкажи про REST",
+                system_prompt="Custom Claude System",
+                context_files=context_files,
+            )
+        )
+        self.assertEqual(chunks[-1].text, "Крок 1 Крок 2")
+        self.assertTrue(chunks[-1].is_final)
+        self.assertFalse(chunks[-1].cancelled)
+
+        sent = calls[0]
+        self.assertEqual(sent["system"], "Custom Claude System")
+        self.assertEqual(sent["messages"][0], {"role": "user", "content": "Привіт"})
+        self.assertEqual(sent["messages"][1], {"role": "assistant", "content": "Вітаю"})
+        user_content = sent["messages"][2]["content"]
+        self.assertIsInstance(user_content, list)
+        self.assertIn("[Attached File: notes.txt]", user_content[0]["text"])
+        self.assertNotIn("disabled.txt", user_content[0]["text"])
+        self.assertIn("Розкажи про REST", user_content[0]["text"])
+        self.assertEqual(user_content[1]["type"], "image")
+        self.assertEqual(user_content[1]["source"]["media_type"], "image/png")
+        self.assertEqual(user_content[2]["type"], "document")
+        self.assertEqual(user_content[2]["source"]["media_type"], "application/pdf")
+
+        cancel_event = threading.Event()
+        stream_iter = responder.send_chat_message_stream("Скасуй", cancel_event=cancel_event)
+        first = next(stream_iter)
+        self.assertFalse(first.is_final)
+        cancel_event.set()
+        final = next(stream_iter)
+        self.assertTrue(final.is_final)
+        self.assertTrue(final.cancelled)
+
+    def test_claude_responder_api_key_precedence(self) -> None:
+        with unittest.mock.patch(
+            "backend.providers.claude._create_anthropic_client",
+            return_value=MagicMock(),
+        ) as create_client_mock, unittest.mock.patch(
+            "backend.providers.claude.load_api_key",
+            return_value="env-anthropic-key",
+        ) as load_key_mock:
+            ClaudeResponder(api_key="explicit-anthropic-key", log_manager=LogManager(emit_to_stdlib=False))
+            create_client_mock.assert_called_once_with("explicit-anthropic-key")
+            load_key_mock.assert_not_called()
+
+            create_client_mock.reset_mock()
+            ClaudeResponder(api_key=None, log_manager=LogManager(emit_to_stdlib=False))
+            load_key_mock.assert_called_once_with("ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
+            create_client_mock.assert_called_once_with("env-anthropic-key")
+
+    def test_create_responder_and_create_transcriber_key_precedence(self) -> None:
+        cfg = AppConfig(
+            responder_provider="claude",
+            gemini_api_key="cfg-gemini-key",
+            openai_api_key="cfg-openai-key",
+            anthropic_api_key="cfg-anthropic-key",
+        )
+
+        with unittest.mock.patch(
+            "backend.providers.claude._create_anthropic_client",
+            return_value=MagicMock(),
+        ) as ant_client_mock:
+            claude_resp = create_responder(config=cfg, log_manager=LogManager(emit_to_stdlib=False))
+            self.assertIsInstance(claude_resp, ClaudeResponder)
+            ant_client_mock.assert_called_once_with("cfg-anthropic-key")
+
+        with unittest.mock.patch(
+            "backend.providers.gemini._create_genai_client",
+            return_value=(MagicMock(), MagicMock()),
+        ) as genai_client_mock:
+            gemini_resp = create_responder(
+                provider="gemini",
+                config=cfg,
+                log_manager=LogManager(emit_to_stdlib=False),
+            )
+            self.assertIsInstance(gemini_resp, GeminiResponder)
+            genai_client_mock.assert_called_once_with("cfg-gemini-key")
+
+            genai_client_mock.reset_mock()
+            create_transcriber(mode="gemini", config=cfg, log_manager=LogManager(emit_to_stdlib=False))
+            genai_client_mock.assert_called_once_with("cfg-gemini-key")
+
+        openai_ctor = MagicMock(return_value=MagicMock())
+        with unittest.mock.patch.dict(sys.modules, {"openai": SimpleNamespace(OpenAI=openai_ctor)}):
+            create_transcriber(mode="openai", config=cfg, log_manager=LogManager(emit_to_stdlib=False))
+            openai_ctor.assert_called_once_with(api_key="cfg-openai-key")
+
+        empty_cfg = AppConfig(responder_provider="claude")
+        with unittest.mock.patch(
+            "backend.providers.claude._create_anthropic_client",
+            return_value=MagicMock(),
+        ) as ant_client_mock, unittest.mock.patch(
+            "backend.providers.claude.load_api_key",
+            return_value="fallback-ant-key",
+        ):
+            create_responder(config=empty_cfg, log_manager=LogManager(emit_to_stdlib=False))
+            ant_client_mock.assert_called_once_with("fallback-ant-key")
+
+        with self.assertRaises(ValueError):
+            create_responder(provider="unknown", config=cfg)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,9 @@ import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   Plus,
   Save,
@@ -11,7 +14,12 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "../api/client";
-import type { AppConfig, AudioDeviceInfo, RemoteWhisperTestResult } from "../types/api";
+import {
+  AVAILABLE_CLAUDE_MODELS,
+  type AppConfig,
+  type AudioDeviceInfo,
+  type RemoteWhisperTestResult,
+} from "../types/api";
 
 export type SettingsSection = "transcription" | "ssh" | "audio" | "prompts";
 
@@ -28,6 +36,7 @@ interface SettingsModalProps {
   inputDevices: AudioDeviceInfo[];
   loopbackDevices: AudioDeviceInfo[];
   availableResponderModels: string[];
+  availableClaudeModels?: string[];
   availableTranscriberModels: string[];
   initialSection?: SettingsSection;
   onOpenPromptProfiles?: () => void;
@@ -44,6 +53,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   inputDevices,
   loopbackDevices,
   availableResponderModels,
+  availableClaudeModels = AVAILABLE_CLAUDE_MODELS,
   availableTranscriberModels,
   initialSection,
   onOpenPromptProfiles,
@@ -53,6 +63,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<AppConfig>({ ...config });
   const [customModel, setCustomModel] = useState("");
+  const [showKeys, setShowKeys] = useState<Record<"gemini" | "anthropic" | "openai", boolean>>({
+    gemini: false,
+    anthropic: false,
+    openai: false,
+  });
   const [saving, setSaving] = useState(false);
   const [testingRemote, setTestingRemote] = useState(false);
   const [remoteTestResult, setRemoteTestResult] = useState<RemoteWhisperTestResult | null>(null);
@@ -138,16 +153,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const isClaudeProvider = draft.responder_provider === "claude";
+  const geminiOptions = Array.from(
+    new Set([...availableResponderModels, ...(draft.gemini_responder_models ?? [])])
+  );
+  const claudeOptions = Array.from(
+    new Set([...availableClaudeModels, ...(draft.claude_responder_models ?? [])])
+  );
+  const responderOptions = isClaudeProvider ? claudeOptions : geminiOptions;
+
+  const handleResponderProviderChange = (nextProvider: string) => {
+    const nextIsClaude = nextProvider === "claude";
+    const nextOptions = nextIsClaude ? claudeOptions : geminiOptions;
+    const currentModel = draft.active_responder_model ?? "";
+    const nextActiveModel = nextOptions.includes(currentModel)
+      ? currentModel
+      : nextOptions[0] ?? (nextIsClaude ? "claude-sonnet-4-5" : "gemini-3.5-flash-lite");
+    setDraft((prev) => ({
+      ...prev,
+      responder_provider: nextProvider,
+      active_responder_model: nextActiveModel,
+    }));
+  };
+
   const handleAddCustomModel = () => {
     const trimmed = customModel.trim();
     if (!trimmed) return;
-    setDraft((prev) => ({
-      ...prev,
-      active_responder_model: trimmed,
-      gemini_responder_models: prev.gemini_responder_models.includes(trimmed)
-        ? prev.gemini_responder_models
-        : [...prev.gemini_responder_models, trimmed],
-    }));
+    setDraft((prev) => {
+      if (prev.responder_provider === "claude") {
+        const existing = prev.claude_responder_models ?? [];
+        return {
+          ...prev,
+          active_responder_model: trimmed,
+          claude_responder_models: existing.includes(trimmed) ? existing : [...existing, trimmed],
+        };
+      }
+      const existing = prev.gemini_responder_models ?? [];
+      return {
+        ...prev,
+        active_responder_model: trimmed,
+        gemini_responder_models: existing.includes(trimmed) ? existing : [...existing, trimmed],
+      };
+    });
     setCustomModel("");
   };
 
@@ -170,8 +217,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         remote_ssh_dir: draft.remote_ssh_dir ?? "",
         remote_ssh_start_command: draft.remote_ssh_start_command ?? "",
         gemini_transcriber_model: draft.gemini_transcriber_model,
+        gemini_api_key: draft.gemini_api_key ?? "",
+        openai_api_key: draft.openai_api_key ?? "",
+        anthropic_api_key: draft.anthropic_api_key ?? "",
+        responder_provider: draft.responder_provider || "gemini",
         active_responder_model: draft.active_responder_model,
         gemini_responder_models: draft.gemini_responder_models,
+        claude_responder_models: draft.claude_responder_models ?? availableClaudeModels,
         speaker_device_index: draft.speaker_device_index,
         mic_device_index: draft.mic_device_index,
         energy_threshold: draft.energy_threshold,
@@ -200,9 +252,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const responderOptions = Array.from(
-    new Set([...availableResponderModels, ...draft.gemini_responder_models])
-  );
+  const apiKeyFields: Array<{
+    id: "gemini" | "anthropic" | "openai";
+    field: "gemini_api_key" | "anthropic_api_key" | "openai_api_key";
+    label: string;
+    placeholder: string;
+  }> = [
+    {
+      id: "gemini",
+      field: "gemini_api_key",
+      label: "Gemini API Key",
+      placeholder: "AIza...",
+    },
+    {
+      id: "anthropic",
+      field: "anthropic_api_key",
+      label: "Anthropic / Claude API Key",
+      placeholder: "sk-ant-...",
+    },
+    {
+      id: "openai",
+      field: "openai_api_key",
+      label: "OpenAI API Key",
+      placeholder: "sk-...",
+    },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
@@ -564,33 +638,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* Gemini Responder Model */}
-          <div className="space-y-2 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-gemini-muted">
-                Активна модель Gemini для відповідей
-              </span>
-              <select
-                value={draft.active_responder_model || responderOptions[0] || ""}
-                onChange={(e) =>
-                  setDraft((p) => ({ ...p, active_responder_model: e.target.value }))
-                }
-                className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
-              >
-                {responderOptions.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {/* Responder Provider & Model */}
+          <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-gemini-muted">
+                  Провайдер AI-відповідей
+                </span>
+                <select
+                  value={draft.responder_provider || "gemini"}
+                  onChange={(e) => handleResponderProviderChange(e.target.value)}
+                  className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                >
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-gemini-muted">
+                  {isClaudeProvider
+                    ? "Активна модель Claude для відповідей"
+                    : "Активна модель Gemini для відповідей"}
+                </span>
+                <select
+                  value={draft.active_responder_model || responderOptions[0] || ""}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, active_responder_model: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
+                >
+                  {responderOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
             <div className="flex gap-2">
               <input
                 type="text"
                 value={customModel}
                 onChange={(e) => setCustomModel(e.target.value)}
-                placeholder="Додати власну модель Gemini (напр. gemini-2.5-pro)..."
+                placeholder={
+                  isClaudeProvider
+                    ? "Додати власну модель Claude (напр. claude-sonnet-4-5)..."
+                    : "Додати власну модель Gemini (напр. gemini-2.5-pro)..."
+                }
                 className="flex-1 rounded-xl border border-gemini-border bg-gemini-surface px-3 py-1.5 text-xs text-gemini-text placeholder-gemini-muted outline-none focus:border-gemini-accent"
               />
               <button
@@ -600,6 +696,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 Додати
               </button>
+            </div>
+          </div>
+
+          {/* API Keys */}
+          <div className="space-y-3 rounded-xl border border-gemini-border/60 bg-gemini-bg/50 p-3.5">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-3.5 w-3.5 text-gemini-accent" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-gemini-accent">
+                API-ключі (AI моделі)
+              </span>
+            </div>
+            <p className="text-[11px] text-gemini-muted">
+              Якщо поле порожнє, використовується ключ із keys.py або змінних середовища.
+            </p>
+            <div className="grid grid-cols-1 gap-3">
+              {apiKeyFields.map(({ id, field, label, placeholder }) => {
+                const visible = showKeys[id];
+                return (
+                  <label key={field} className="block space-y-1">
+                    <span className="text-xs font-medium text-gemini-muted">{label}</span>
+                    <div className="relative flex items-center">
+                      <input
+                        type={visible ? "text" : "password"}
+                        value={draft[field] ?? ""}
+                        onChange={(e) =>
+                          setDraft((p) => ({ ...p, [field]: e.target.value }))
+                        }
+                        placeholder={placeholder}
+                        autoComplete="off"
+                        className="w-full rounded-xl border border-gemini-border bg-gemini-surface py-2 pl-3 pr-10 text-gemini-text placeholder-gemini-muted/60 outline-none focus:border-gemini-accent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowKeys((prev) => ({ ...prev, [id]: !prev[id] }))
+                        }
+                        aria-label={visible ? `Сховати ${label}` : `Показати ${label}`}
+                        className="absolute right-2 rounded-lg p-1 text-gemini-muted transition hover:bg-gemini-hover hover:text-gemini-text"
+                      >
+                        {visible ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           </div>
 

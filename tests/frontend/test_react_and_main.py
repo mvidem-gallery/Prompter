@@ -507,6 +507,47 @@ class TestReactFrontendScaffold(unittest.TestCase):
         ):
             self.assertIn(token, app_src)
 
+    def test_api_keys_and_claude_responder_ui(self) -> None:
+        types_src = (FRONTEND_DIR / "src" / "types" / "api.ts").read_text(encoding="utf-8")
+        for token in (
+            "gemini_api_key:",
+            "openai_api_key:",
+            "anthropic_api_key:",
+            "responder_provider:",
+            "claude_responder_models:",
+            "available_claude_models?:",
+            "AVAILABLE_CLAUDE_MODELS",
+            "claude-sonnet-4-5",
+        ):
+            self.assertIn(token, types_src)
+
+        app_src = (FRONTEND_DIR / "src" / "App.tsx").read_text(encoding="utf-8")
+        for token in (
+            "AVAILABLE_CLAUDE_MODELS",
+            "availableClaudeModels",
+            "state.available_claude_models",
+            'config?.responder_provider === "claude"',
+            "availableClaudeModels={availableClaudeModels}",
+        ):
+            self.assertIn(token, app_src)
+
+        settings_src = (
+            FRONTEND_DIR / "src" / "components" / "SettingsModal.tsx"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "API-ключі (AI моделі)",
+            "Gemini API Key",
+            "Anthropic / Claude API Key",
+            "OpenAI API Key",
+            "keys.py",
+            "EyeOff",
+            "Провайдер AI-відповідей",
+            "handleResponderProviderChange",
+            "claude_responder_models",
+            "availableClaudeModels",
+        ):
+            self.assertIn(token, settings_src)
+
 
 if __name__ == "__main__":
     unittest.main()
