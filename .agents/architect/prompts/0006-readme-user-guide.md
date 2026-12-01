@@ -1,5 +1,5 @@
 # Prompt 0006: README user guide
-Status: open
+Status: done
 Branch: prompt/0006-readme-user-guide
 Opened: 2026-12-01
 
@@ -22,3 +22,6 @@ Workstreams:
    assert the label.
 
 ## Summary
+ops-0005: README.md rewritten as a user guide (UI walkthrough from the components); Recall.ai sponsorship, GPU-model
+mentions and the folder tree removed; clone URL is a placeholder; remote_whisper_server.py docstring generic.
+fe-0008: Settings label now "Remote GPU (SSH)". Backend test fixtures still use rtx3090 sample strings (not user-facing).
