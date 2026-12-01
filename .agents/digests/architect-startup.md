@@ -10,13 +10,10 @@
 - `architect-ops`: _no exit.json_
 
 ## Active Dispatch Board (`.agents/architect/tasks.yaml`)
-- `T-065` (`backend`, **ready**): Add API key management in AppConfig and Claude AI responder provider
-- `T-066` (`frontend`, **ready**): Add API keys management section and Claude responder option in SettingsModal and App
+- None
 
 ## Ready to Launch in Parallel
-- `backend` -> `T-065`: Add API key management in AppConfig and Claude AI responder provider
-- `frontend` -> `T-066`: Add API keys management section and Claude responder option in SettingsModal and App
-- **Action:** Launch all 2 roles in parallel in the same turn (`dispatch.py --auto --prepare --json` or `dispatch.py --auto`).
+- None
 
 ## Review SLA Queue (Backend)
 - None
