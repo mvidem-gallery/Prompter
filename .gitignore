@@ -2,5 +2,3 @@ __pycache__/
 *.wav
 keys.py
 .venv/
-.agents/*/exit.json
-.worktrees/
