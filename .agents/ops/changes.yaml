@@ -14,3 +14,10 @@ changes:
     prompt: "0002"
     summary: E2E tests use create_app(auth_token="e2e-token") with X-Prompter-Token header and /ws?token=; add missing-token 401 / WS rejection smoke test
     why_safe: test-only; no src changes; all 13 e2e tests pass
+  - id: ops-0003
+    class: medium
+    branch: work/0003/architect-ops/verify-0003
+    status: open
+    prompt: "0003"
+    summary: Update unified-window e2e tests to the redesigned Tk UI (app.model_selector -> command_bar.ai_model_var, app.header_bar -> command_bar)
+    why_safe: test-only; no src changes; full suite passes
