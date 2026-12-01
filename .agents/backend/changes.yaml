@@ -6,3 +6,10 @@ changes:
     prompt: "0002"
     summary: Local-API hardening (per-launch token, WS origin/token check, host check, masked API keys) and OpenAPI contract baseline
     why_safe: null
+  - id: be-0002
+    class: medium
+    branch: work/0002/backend/bug-fixes
+    status: merged
+    prompt: "0002"
+    summary: Chat cancel race (B1), atomic config save and corrupt-config recovery (B2), regenerate reuses the user turn (B4), load_api_key drops cwd (B8), create_app allowed_hosts parameter without testserver in production
+    why_safe: Backend tests cover each fix; no API contract change

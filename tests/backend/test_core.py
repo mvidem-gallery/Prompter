@@ -372,6 +372,38 @@ class TestAppConfig(unittest.TestCase):
             ):
                 self.assertEqual(get_runtime_base_dir(), Path(tmp).resolve())
 
+    def test_load_api_key_default_dirs_exclude_cwd(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd_dir = Path(tmp)
+            (cwd_dir / "keys.py").write_text('CWD_ONLY_KEY = "from-cwd"\n', encoding="utf-8")
+            with (
+                patch.object(sys, "frozen", False, create=True),
+                patch("backend.core.config.Path.cwd", return_value=cwd_dir),
+            ):
+                self.assertIsNone(load_api_key("CWD_ONLY_KEY"))
+
+    def test_config_save_is_atomic_and_load_recovers_corrupt_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            AppConfig(max_chat_history=7).save(path)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["config.json"])
+            self.assertEqual(AppConfig.load(path).max_chat_history, 7)
+
+            with patch("backend.core.config.os.replace", side_effect=OSError("boom")):
+                with self.assertRaises(OSError):
+                    AppConfig(max_chat_history=9).save(path)
+            self.assertEqual(AppConfig.load(path).max_chat_history, 7)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["config.json"])
+
+            path.write_text("{not json", encoding="utf-8")
+            self.assertEqual(AppConfig.load(path).max_chat_history, AppConfig().max_chat_history)
+            self.assertFalse(path.exists())
+            self.assertEqual(len(list(Path(tmp).glob("config.json.corrupt-*"))), 1)
+
+            path.write_bytes(b"\xff\xfe\x00bad")
+            AppConfig.load(path)
+            self.assertFalse(path.exists())
+
     def test_load_api_key_prefers_executable_dir_when_frozen(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             exe_dir = Path(tmp) / "exe_dir"
@@ -386,10 +418,10 @@ class TestAppConfig(unittest.TestCase):
                 patch.object(sys, "executable", str(exe_path)),
                 patch("backend.core.config.Path.cwd", return_value=cwd_dir),
             ):
-                # Falls back to cwd_dir when exe_dir has no keys.py
-                self.assertEqual(load_api_key("FROZEN_TEST_KEY"), "from-cwd")
+                # The working directory is never searched
+                self.assertIsNone(load_api_key("FROZEN_TEST_KEY"))
 
-                # Prefers exe_dir over cwd_dir once keys.py exists next to Prompter.exe
+                # keys.py next to Prompter.exe is found
                 (exe_dir / "keys.py").write_text('FROZEN_TEST_KEY = "from-exe"\n', encoding="utf-8")
                 self.assertEqual(load_api_key("FROZEN_TEST_KEY"), "from-exe")
 

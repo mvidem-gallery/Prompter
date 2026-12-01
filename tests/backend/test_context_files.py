@@ -37,8 +37,9 @@ class TestClient(_BaseTestClient):
     def __init__(self, app, *args, **kwargs):
         headers = dict(kwargs.pop("headers", None) or {})
         headers.setdefault("X-Prompter-Token", app.state.auth_token)
+        kwargs.setdefault("base_url", "http://127.0.0.1")
         super().__init__(app, *args, headers=headers, **kwargs)
-        self.ws_path = f"/ws?token={app.state.auth_token}"
+        self.ws_path = f"ws://127.0.0.1/ws?token={app.state.auth_token}"
 
 
 class _FakeTypes:

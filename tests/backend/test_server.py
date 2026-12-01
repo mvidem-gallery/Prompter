@@ -37,8 +37,9 @@ class TestClient(_BaseTestClient):
     def __init__(self, app, *args, **kwargs):
         headers = dict(kwargs.pop("headers", None) or {})
         headers.setdefault("X-Prompter-Token", app.state.auth_token)
+        kwargs.setdefault("base_url", "http://127.0.0.1")
         super().__init__(app, *args, headers=headers, **kwargs)
-        self.ws_path = f"/ws?token={app.state.auth_token}"
+        self.ws_path = f"ws://127.0.0.1/ws?token={app.state.auth_token}"
 
 
 class _FakeRecorder:
@@ -298,7 +299,11 @@ class TestServerBridge(unittest.TestCase):
                 deadline = time.time() + 2.0
                 while runtime.chat_streaming and time.time() < deadline:
                     time.sleep(0.01)
-                self.assertEqual(len(runtime.session_store.snapshot().chat_messages), 4)
+                msgs = runtime.session_store.snapshot().chat_messages
+                self.assertEqual([m.role for m in msgs], ["user", "assistant", "assistant"])
+                self.assertEqual(len(responder.calls), 2)
+                self.assertEqual(responder.calls[1]["message"], "Поясни коротко")
+                self.assertEqual(responder.calls[1]["history"], [])
 
                 # Export md, json, txt
                 md_res = client.get("/api/session/export?format=md")
@@ -350,6 +355,30 @@ class TestServerBridge(unittest.TestCase):
                 deadline = time.time() + 2.0
                 while runtime.chat_streaming and time.time() < deadline:
                     time.sleep(0.01)
+
+    def test_cancel_then_new_send_keeps_new_stream_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            responder = _FakeResponder(delay_per_chunk=0.3)
+            runtime = self._make_runtime(tmpdir, responder=responder)
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
+            with TestClient(app) as client:
+                first = client.post("/api/chat/send", json={"message": "перший"}).json()
+                client.post("/api/chat/cancel")
+                self.assertTrue(runtime.chat_streaming)  # the old thread has not exited yet
+                time.sleep(0.1)
+                responder.delay_per_chunk = 1.5  # the new stream outlives the old one
+                second = client.post("/api/chat/send", json={"message": "другий"})
+                self.assertEqual(second.status_code, 200)
+                second_id = second.json()["assistant_message_id"]
+                self.assertNotEqual(first["assistant_message_id"], second_id)
+                time.sleep(0.6)  # the cancelled first stream exits meanwhile
+                self.assertTrue(runtime.chat_streaming)
+                self.assertEqual(runtime.active_chat_message_id, second_id)
+                deadline = time.time() + 4.0
+                while runtime.chat_streaming and time.time() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(runtime.chat_streaming)
+                self.assertIsNone(runtime.active_chat_message_id)
 
     def test_websocket_streams_eventbus_topics(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -987,7 +1016,7 @@ class TestServerSecurity(unittest.TestCase):
         self.assertGreaterEqual(len(other.state.auth_token), 32)
 
     def test_api_requires_token(self) -> None:
-        raw = _BaseTestClient(self.app)
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
         for method, path in (("get", "/api/state"), ("get", "/api/health"), ("post", "/api/session/clear")):
             resp = getattr(raw, method)(path)
             self.assertEqual(resp.status_code, 401, path)
@@ -998,7 +1027,7 @@ class TestServerSecurity(unittest.TestCase):
         self.assertEqual(ok.status_code, 200)
 
     def test_cors_preflight_is_not_blocked(self) -> None:
-        raw = _BaseTestClient(self.app)
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
         resp = raw.options(
             "/api/state",
             headers={
@@ -1021,21 +1050,21 @@ class TestServerSecurity(unittest.TestCase):
     def test_websocket_requires_token_and_local_origin(self) -> None:
         from starlette.websockets import WebSocketDisconnect
 
-        raw = _BaseTestClient(self.app)
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("/ws"):
+            with raw.websocket_connect("ws://127.0.0.1/ws"):
                 pass
         self.assertEqual(ctx.exception.code, 4401)
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("/ws?token=wrong"):
+            with raw.websocket_connect("ws://127.0.0.1/ws?token=wrong"):
                 pass
         self.assertEqual(ctx.exception.code, 4401)
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("/ws?token=secret-token", headers={"Origin": "http://evil.example"}):
+            with raw.websocket_connect("ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://evil.example"}):
                 pass
         self.assertEqual(ctx.exception.code, 4401)
         with raw.websocket_connect(
-            "/ws?token=secret-token", headers={"Origin": "http://localhost:5173"}
+            "ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://localhost:5173"}
         ) as ws:
             ws.send_text("ping")
             self.assertEqual(ws.receive_json(), {"type": "pong"})

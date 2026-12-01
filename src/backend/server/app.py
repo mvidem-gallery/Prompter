@@ -17,7 +17,7 @@ import secrets
 import sys
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 import uuid
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
@@ -105,7 +105,7 @@ def resolve_frontend_dist_dir() -> Path:
 
 AUTH_HEADER = "X-Prompter-Token"
 WS_CLOSE_UNAUTHORIZED = 4401
-ALLOWED_HOSTS: tuple[str, ...] = ("127.0.0.1", "localhost", "testserver")
+ALLOWED_HOSTS: tuple[str, ...] = ("127.0.0.1", "localhost")
 _LOCAL_ORIGIN_RE = re.compile(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$")
 SECRET_CONFIG_KEYS: tuple[str, ...] = (
     "gemini_api_key",
@@ -889,41 +889,54 @@ class ServerRuntime:
         self,
         message: str,
         include_transcript_context: bool | None = None,
+        regenerate_user_message_id: str | None = None,
     ) -> ChatSendResponse:
-        """Validate, record, and stream a multi-turn chat response in the background."""
+        """Validate, record, and stream a multi-turn chat response in the background.
+
+        With regenerate_user_message_id the existing user turn is reused (not appended again) and the
+        history sent to the model ends right before that turn.
+        """
         clean_text = (message or "").strip()
         if not clean_text:
             raise HTTPException(status_code=400, detail="Повідомлення чату не може бути порожнім.")
 
         with self._lock:
-            if self.chat_streaming:
+            if self._chat_stream_active():
                 raise HTTPException(status_code=409, detail="Генерація відповіді вже триває.")
             responder = self._ensure_responder()
 
             snap = self.session_store.snapshot()
             max_hist = max(2, int(self.config.max_chat_history))
+            prior_messages = list(snap.chat_messages)
+            if regenerate_user_message_id:
+                for idx, m in enumerate(prior_messages):
+                    if m.message_id == regenerate_user_message_id:
+                        prior_messages = prior_messages[:idx]
+                        break
             history_snapshot = [
                 {"role": m.role, "text": m.text}
-                for m in snap.chat_messages[-max_hist:]
+                for m in prior_messages[-max_hist:]
                 if m.role in ("user", "assistant") and m.text
             ]
             transcript_context = self._build_transcript_context(include_transcript_context)
             enabled_context_files = self.context_files.get_enabled_files()
 
-            user_msg_id = uuid.uuid4().hex[:12]
             assistant_msg_id = uuid.uuid4().hex[:12]
-
-            self.session_store.add_chat_message(
-                role="user",
-                text=clean_text,
-                message_id=user_msg_id,
-            )
-            emit_chat_message(
-                self.event_bus,
-                role="user",
-                text=clean_text,
-                message_id=user_msg_id,
-            )
+            if regenerate_user_message_id:
+                user_msg_id = regenerate_user_message_id
+            else:
+                user_msg_id = uuid.uuid4().hex[:12]
+                self.session_store.add_chat_message(
+                    role="user",
+                    text=clean_text,
+                    message_id=user_msg_id,
+                )
+                emit_chat_message(
+                    self.event_bus,
+                    role="user",
+                    text=clean_text,
+                    message_id=user_msg_id,
+                )
 
             cancel_event = threading.Event()
             self._chat_cancel_event = cancel_event
@@ -1008,17 +1021,25 @@ class ServerRuntime:
             emit_chat_error(self.event_bus, str(exc), message_id=assistant_msg_id)
         finally:
             with self._lock:
-                self.chat_streaming = False
-                self.active_chat_message_id = None
-                self._chat_cancel_event = None
+                # A newer stream may already own this state; only the owner clears it.
+                if self.active_chat_message_id == assistant_msg_id:
+                    self.chat_streaming = False
+                    self.active_chat_message_id = None
+                    self._chat_cancel_event = None
+
+    def _chat_stream_active(self) -> bool:
+        """True while a chat stream runs and was not asked to cancel (call under self._lock)."""
+        if not self.chat_streaming:
+            return False
+        cancel_event = self._chat_cancel_event
+        return cancel_event is None or not cancel_event.is_set()
 
     def cancel_chat_generation(self) -> ChatActionResponse:
-        """Signal cooperative cancellation for an in-flight chat stream."""
+        """Signal cooperative cancellation; the stream thread clears chat_streaming when it exits."""
         with self._lock:
+            was_streaming = self._chat_stream_active()
             if self._chat_cancel_event is not None:
                 self._chat_cancel_event.set()
-            was_streaming = self.chat_streaming
-            self.chat_streaming = False
         return ChatActionResponse(
             ok=True,
             message="Генерацію скасовано." if was_streaming else "Активної генерації немає.",
@@ -1031,23 +1052,26 @@ class ServerRuntime:
                 raise HTTPException(status_code=409, detail="Генерація відповіді вже триває.")
 
         messages = self.session_store.snapshot().chat_messages
-        prompt = ""
+        target = None
         if message_id:
             for idx, msg in enumerate(messages):
                 if msg.message_id == message_id:
-                    for prev in reversed(messages[:idx]):
-                        if prev.role == "user" and prev.text.strip():
-                            prompt = prev.text
-                            break
+                    if msg.role == "user" and msg.text.strip():
+                        target = msg
+                    else:
+                        for prev in reversed(messages[:idx]):
+                            if prev.role == "user" and prev.text.strip():
+                                target = prev
+                                break
                     break
-        if not prompt:
+        if target is None:
             for msg in reversed(messages):
                 if msg.role == "user" and msg.text.strip():
-                    prompt = msg.text
+                    target = msg
                     break
-        if not prompt:
+        if target is None:
             raise HTTPException(status_code=400, detail="Немає попереднього запиту користувача для повторної генерації.")
-        return self.send_chat_message(prompt)
+        return self.send_chat_message(target.text, regenerate_user_message_id=target.message_id)
 
     def clear_chat(self) -> ChatActionResponse:
         """Clear chat history while preserving session transcripts."""
@@ -1286,6 +1310,7 @@ def create_app(
     runtime: ServerRuntime | None = None,
     frontend_dist_dir: str | Path | None = None,
     auth_token: str | None = None,
+    allowed_hosts: Sequence[str] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     active_runtime = runtime or ServerRuntime()
@@ -1331,7 +1356,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts or ALLOWED_HOSTS))
 
     @app.get("/api/health", response_model=HealthResponse)
     def get_health() -> HealthResponse:

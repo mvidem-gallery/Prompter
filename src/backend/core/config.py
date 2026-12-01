@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from dataclasses import asdict, dataclass, field, fields
 import importlib.util
 import json
@@ -9,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import sys
+import tempfile
 from typing import Any, Sequence
 
 DEFAULT_TRANSCRIPTION_LANGUAGE = "uk"
@@ -315,7 +317,7 @@ def load_api_key(
         dirs: list[Path] = []
         if getattr(sys, "frozen", False):
             dirs.append(Path(sys.executable).resolve().parent)
-        dirs.extend((Path.cwd(), package_root, package_root.parent))
+        dirs.append(package_root.parent)
         search_dirs = tuple(dict.fromkeys(dirs))
 
     for directory in search_dirs:
@@ -470,10 +472,18 @@ class AppConfig:
     def save(self, path: str | Path) -> Path:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            json.dumps(self.to_dict(), ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        payload = json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+        fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            os.replace(tmp_name, target)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
         return target
 
     @classmethod
@@ -481,7 +491,15 @@ class AppConfig:
         source = Path(path)
         if not source.is_file():
             return cls()
-        raw = json.loads(source.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(source.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            try:
+                source.replace(source.with_name(f"{source.name}.corrupt-{stamp}"))
+            except OSError:
+                pass
+            return cls()
         if not isinstance(raw, dict):
             return cls()
         return cls.from_dict(raw)
