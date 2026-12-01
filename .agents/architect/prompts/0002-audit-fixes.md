@@ -1,5 +1,5 @@
 # Prompt 0002: Audit fixes (security + bugs)
-Status: open
+Status: done
 Branch: prompt/0002-audit-fixes
 Opened: 2026-12-01
 
@@ -35,3 +35,10 @@ all of S1, S2 and B1-B8.
 4. architect-ops: update the e2e tests for the token; run the full suite.
 
 ## Summary
+Security: per-launch X-Prompter-Token on /api/*, WS token and local-Origin check, TrustedHost (127.0.0.1/localhost),
+API keys masked in client config with echo-ignore and ""-clears; contract baseline .agents/contracts/openapi.yaml
+(approved at 392a6d7) (be-0001, fe-0003). Bugs: B1 chat cancel race, B2 atomic config save + corrupt-file recovery,
+B4 regenerate reuses the user turn, B8 no cwd keys.py (be-0002); B3 live hints persist in the feed, B5 per-component
+statuses, B6 startup failure handling + port fallback, B7 clear-session confirm (fe-0002); e2e tests use the token
+(ops-0002). Full suite at 3a3188f: syntax 70, backend 93, frontend 76 + build, e2e 13 - all pass.
+Follow-up: accept-then-close(4401) on the WS so the client's 4401 branch is reachable.
