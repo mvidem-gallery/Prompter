@@ -883,6 +883,68 @@ class TestServerBridge(unittest.TestCase):
             self.assertEqual(cfg["interview_system_prompt"], "Explicit override interview prompt")
             self.assertEqual(responder.system_prompt, "Explicit override interview prompt")
 
+    def test_api_keys_and_responder_provider_switching_in_server_runtime(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            created_providers: list[tuple[str, str, str]] = []
+
+            def responder_factory(cfg: AppConfig, _lm, _bus):
+                created_providers.append(
+                    (cfg.responder_provider, cfg.gemini_api_key, cfg.anthropic_api_key)
+                )
+                return _FakeResponder()
+
+            runtime = self._make_runtime(tmp)
+            runtime._responder_factory = responder_factory
+            runtime.responder = None
+            app = create_app(runtime=runtime)
+            client = TestClient(app)
+
+            state = client.get("/api/state").json()
+            self.assertIn("available_claude_models", state)
+            self.assertIn("claude-sonnet-4-5", state["available_claude_models"])
+            self.assertEqual(state["config"]["responder_provider"], "gemini")
+
+            # Initialize responder lazily via chat or _ensure_responder
+            first_responder = runtime._ensure_responder()
+            self.assertEqual(len(created_providers), 1)
+
+            # Switch responder_provider to claude -> recreates responder
+            resp = client.put(
+                "/api/config",
+                json={
+                    "responder_provider": "claude",
+                    "anthropic_api_key": "sk-ant-test",
+                    "gemini_api_key": "AIza-test",
+                    "openai_api_key": "sk-oai-test",
+                    "claude_responder_models": ["claude-opus-4-1", "claude-sonnet-4-5"],
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            cfg = resp.json()["config"]
+            self.assertEqual(cfg["responder_provider"], "claude")
+            self.assertEqual(cfg["anthropic_api_key"], "sk-ant-test")
+            self.assertEqual(cfg["gemini_api_key"], "AIza-test")
+            self.assertEqual(cfg["openai_api_key"], "sk-oai-test")
+            self.assertEqual(cfg["claude_responder_models"], ["claude-opus-4-1", "claude-sonnet-4-5"])
+            self.assertEqual(len(created_providers), 2)
+            self.assertIsNot(runtime.responder, first_responder)
+            self.assertEqual(created_providers[-1], ("claude", "AIza-test", "sk-ant-test"))
+
+            # Updating anthropic_api_key alone also recreates responder
+            second_responder = runtime.responder
+            resp = client.put("/api/config", json={"anthropic_api_key": "sk-ant-new"})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(len(created_providers), 3)
+            self.assertIsNot(runtime.responder, second_responder)
+
+            # Updating gemini_api_key while recording emits pipeline restart warning
+            client.post("/api/recording/start")
+            resp = client.put("/api/config", json={"gemini_api_key": "AIza-updated"})
+            self.assertEqual(resp.status_code, 200)
+            logs_text = runtime.log_manager.get_all_logs_text()
+            self.assertIn("gemini_api_key", logs_text)
+            client.post("/api/recording/stop")
+
 
 if __name__ == "__main__":
     unittest.main()

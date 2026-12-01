@@ -511,3 +511,19 @@ reviews:
     patch_id: 0d70c21c638aa7019185b633e160a4516d79f813
     verdict: reviewed-ok
     summary: "Streamlined manual prompt profile creation: added '+ Створити профіль...' to HeaderBar dropdown, 'Зберегти як профіль' + config sync to SettingsModal, initialMode/initialDraftPrompts + auto-focus + name validation to PromptProfilesModal, and wired in App.tsx; npm run build and 66/66 frontend tests pass."
+
+  - change_id: CHG-023
+    role: backend
+    branch: backend/api-keys-and-claude-responder
+    commit_sha: fc124843e0ec0836a4c0b5a95009656d27465370
+    patch_id: fa6098196eb174cdf52337b2f26d6e9696a404a0
+    verdict: reviewed-ok
+    summary: "Added anthropic to requirements.txt, API key management (gemini/openai/anthropic) & Claude model/provider config in AppConfig, ClaudeResponder in src/backend/providers/claude.py, create_responder() & key precedence in providers/__init__.py, and ServerRuntime/schema integration; 84/84 backend tests pass."
+
+  - change_id: CHG-F-027
+    role: frontend
+    branch: frontend/api-keys-and-claude-responder
+    commit_sha: 08bc6ce48e9e0aa45f3a7b755d9dc415a53400ef
+    patch_id: 03bf80060ae63dac9b0c6a2c1f8545da763cfef4
+    verdict: reviewed-ok
+    summary: "Added API keys management section (Gemini, Anthropic, OpenAI with show/hide toggles) and Claude responder provider/model selection in types/api.ts, App.tsx, SettingsModal.tsx, and tests/frontend/test_react_and_main.py; npm run build and 67/67 frontend tests pass."

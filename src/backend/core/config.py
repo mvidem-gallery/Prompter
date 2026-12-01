@@ -54,6 +54,17 @@ DEFAULT_RESPONDER_MODELS: tuple[str, ...] = (
     "gemini-3.8-flash",
     "gemini-4-hydrogen",
 )
+AVAILABLE_CLAUDE_MODELS: tuple[str, ...] = (
+    "claude-sonnet-4-5",
+    "claude-opus-4-1",
+    "claude-haiku-4-5",
+)
+DEFAULT_CLAUDE_RESPONDER_MODELS: tuple[str, ...] = (
+    "claude-sonnet-4-5",
+    "claude-opus-4-1",
+    "claude-haiku-4-5",
+)
+AVAILABLE_RESPONDER_PROVIDERS: tuple[str, ...] = ("gemini", "claude")
 WIDGET_SCALE_MIN = 0.75
 WIDGET_SCALE_MAX = 1.60
 DEFAULT_WIDGET_SCALES: dict[str, float] = {
@@ -127,6 +138,24 @@ def normalize_layout_ratios(raw: Any) -> dict[str, float]:
 def clamp_phrase_overlap_ratio(value: Any, default: float = DEFAULT_PHRASE_OVERLAP_RATIO) -> float:
     """Clamp phrase_overlap_ratio to [PHRASE_OVERLAP_MIN, PHRASE_OVERLAP_MAX]."""
     return _clamp_float(value, PHRASE_OVERLAP_MIN, PHRASE_OVERLAP_MAX, default)
+
+
+def normalize_responder_provider(value: Any, default: str = "gemini") -> str:
+    """Normalize responder_provider to a supported provider ('gemini' or 'claude')."""
+    if isinstance(value, str):
+        cleaned = value.strip().lower()
+        if cleaned in AVAILABLE_RESPONDER_PROVIDERS:
+            return cleaned
+    return default
+
+
+def normalize_model_tuple(raw: Any, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Normalize a sequence of model names to a non-empty tuple of stripped strings."""
+    if isinstance(raw, (list, tuple)):
+        cleaned = tuple(str(item).strip() for item in raw if str(item).strip())
+        if cleaned:
+            return cleaned
+    return default
 DEFAULT_INTERVIEW_SYSTEM_PROMPT = (
     "Ти — швидкий асистент для технічної співбесіди в реальному часі. "
     "Тобі передається транскрипт реплік інтерв'юера («Співрозмовник»).\n"
@@ -325,7 +354,12 @@ class AppConfig:
     remote_ssh_dir: str = ""
     gemini_transcriber_model: str = DEFAULT_GEMINI_TRANSCRIBER_MODEL
     gemini_transcriber_prompt: str = DEFAULT_GEMINI_INTERVIEW_PROMPT
+    gemini_api_key: str = ""
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    responder_provider: str = "gemini"
     gemini_responder_models: tuple[str, ...] = DEFAULT_RESPONDER_MODELS
+    claude_responder_models: tuple[str, ...] = DEFAULT_CLAUDE_RESPONDER_MODELS
     active_responder_model: str | None = None
     active_prompt_profile_id: str = DEFAULT_PROMPT_PROFILE_ID
     prompt_profiles: list[dict[str, Any]] = field(default_factory=_default_prompt_profiles)
@@ -353,6 +387,16 @@ class AppConfig:
     sessions_dir: str = "sessions"
 
     def __post_init__(self) -> None:
+        self.gemini_api_key = str(self.gemini_api_key or "").strip()
+        self.openai_api_key = str(self.openai_api_key or "").strip()
+        self.anthropic_api_key = str(self.anthropic_api_key or "").strip()
+        self.responder_provider = normalize_responder_provider(self.responder_provider)
+        self.gemini_responder_models = normalize_model_tuple(
+            self.gemini_responder_models, DEFAULT_RESPONDER_MODELS
+        )
+        self.claude_responder_models = normalize_model_tuple(
+            self.claude_responder_models, DEFAULT_CLAUDE_RESPONDER_MODELS
+        )
         if isinstance(self.active_responder_model, str):
             stripped = self.active_responder_model.strip()
             self.active_responder_model = stripped if stripped else None
@@ -378,7 +422,9 @@ class AppConfig:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        data["responder_provider"] = normalize_responder_provider(self.responder_provider)
         data["gemini_responder_models"] = list(self.gemini_responder_models)
+        data["claude_responder_models"] = list(self.claude_responder_models)
         data["widget_scales"] = normalize_widget_scales(self.widget_scales)
         data["layout_ratios"] = normalize_layout_ratios(self.layout_ratios)
         data["phrase_overlap_ratio"] = clamp_phrase_overlap_ratio(self.phrase_overlap_ratio)
@@ -392,8 +438,14 @@ class AppConfig:
         for key, value in data.items():
             if key not in valid_fields:
                 continue
-            if key == "gemini_responder_models" and isinstance(value, list):
-                filtered[key] = tuple(str(item) for item in value)
+            if key in ("gemini_api_key", "openai_api_key", "anthropic_api_key"):
+                filtered[key] = str(value or "").strip()
+            elif key == "responder_provider":
+                filtered[key] = normalize_responder_provider(value)
+            elif key == "gemini_responder_models":
+                filtered[key] = normalize_model_tuple(value, DEFAULT_RESPONDER_MODELS)
+            elif key == "claude_responder_models":
+                filtered[key] = normalize_model_tuple(value, DEFAULT_CLAUDE_RESPONDER_MODELS)
             elif key == "widget_scales":
                 filtered[key] = normalize_widget_scales(value)
             elif key == "layout_ratios":

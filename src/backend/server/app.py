@@ -26,14 +26,18 @@ from backend.audio.devices import list_input_devices, list_loopback_devices
 from backend.audio.recorder import DefaultMicRecorder, DefaultSpeakerRecorder
 from backend.audio.transcriber import AudioTranscriber
 from backend.core.config import (
+    AVAILABLE_CLAUDE_MODELS,
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
+    DEFAULT_CLAUDE_RESPONDER_MODELS,
     DEFAULT_PROMPT_PROFILE_ID,
     DEFAULT_RESPONDER_MODELS,
     AppConfig,
     clamp_phrase_overlap_ratio,
     normalize_layout_ratios,
+    normalize_model_tuple,
     normalize_prompt_profiles,
+    normalize_responder_provider,
     normalize_widget_scales,
 )
 from backend.core.events import (
@@ -48,7 +52,7 @@ from backend.core.events import (
     emit_chat_message,
 )
 from backend.core.logging import LogManager
-from backend.providers import GeminiResponder, create_transcriber
+from backend.providers import ResponderProvider, create_responder, create_transcriber
 from backend.providers.remote_whisper import (
     RemoteWhisperTranscriber,
     probe_remote_whisper_health,
@@ -114,6 +118,8 @@ _AUDIO_PIPELINE_RESTART_FIELDS: tuple[str, ...] = (
     "remote_ssh_start_command",
     "remote_ssh_dir",
     "gemini_transcriber_model",
+    "gemini_api_key",
+    "openai_api_key",
     "transcription_language",
 )
 
@@ -414,20 +420,13 @@ class ServerRuntime:
         cfg: AppConfig,
         lm: LogManager,
         bus: EventBus,
-    ) -> GeminiResponder:
-        active_model = self._get_active_gemini_model()
-        ordered_models = self._build_ordered_models(active_model)
-        responder = GeminiResponder(
-            models=ordered_models,
-            response_interval=cfg.response_interval,
-            system_prompt=cfg.interview_system_prompt,
-            chat_system_prompt=cfg.chat_system_prompt,
+    ) -> ResponderProvider:
+        return create_responder(
+            provider=cfg.responder_provider,
+            config=cfg,
             log_manager=lm,
             event_bus=bus,
         )
-        responder.set_active_model(active_model)
-        responder.set_auto_respond(cfg.auto_respond)
-        return responder
 
     def _ensure_responder(self) -> Any:
         with self._lock:
@@ -501,6 +500,7 @@ class ServerRuntime:
             config=self.config.to_dict(),
             available_gemini_models=list(AVAILABLE_GEMINI_MODELS),
             available_gemini_transcriber_models=list(AVAILABLE_GEMINI_TRANSCRIBER_MODELS),
+            available_claude_models=list(AVAILABLE_CLAUDE_MODELS),
             statuses=self.log_manager.get_statuses(),
             transcripts=[t.to_dict() for t in snap.transcripts],
             responses=[r.to_dict() for r in snap.responses],
@@ -515,14 +515,27 @@ class ServerRuntime:
         payload = update.model_dump(exclude_unset=True)
         with self._lock:
             prev_active_profile_id = self.config.active_prompt_profile_id
+            prev_responder_provider = self.config.responder_provider
+            prev_gemini_api_key = self.config.gemini_api_key
+            prev_anthropic_api_key = self.config.anthropic_api_key
             changed_pipeline_fields = [
                 key
                 for key in _AUDIO_PIPELINE_RESTART_FIELDS
                 if key in payload and getattr(self.config, key) != payload[key]
             ]
             for key, value in payload.items():
-                if key == "gemini_responder_models" and isinstance(value, list):
-                    setattr(self.config, key, tuple(str(m) for m in value if str(m).strip()))
+                if key in ("gemini_api_key", "openai_api_key", "anthropic_api_key"):
+                    setattr(self.config, key, str(value or "").strip())
+                elif key == "responder_provider":
+                    self.config.responder_provider = normalize_responder_provider(value)
+                elif key == "gemini_responder_models" and isinstance(value, list):
+                    self.config.gemini_responder_models = normalize_model_tuple(
+                        value, DEFAULT_RESPONDER_MODELS
+                    )
+                elif key == "claude_responder_models" and isinstance(value, list):
+                    self.config.claude_responder_models = normalize_model_tuple(
+                        value, DEFAULT_CLAUDE_RESPONDER_MODELS
+                    )
                 elif key == "widget_scales" and isinstance(value, dict):
                     merged_scales = dict(self.config.widget_scales)
                     merged_scales.update(value)
@@ -540,7 +553,13 @@ class ServerRuntime:
                     clean = str(value).strip() if value is not None else ""
                     self.config.active_responder_model = clean or None
                     if clean:
-                        self.config.gemini_responder_models = self._build_ordered_models(clean)
+                        if self.config.responder_provider == "claude" or clean in AVAILABLE_CLAUDE_MODELS:
+                            ordered_claude = [clean] + [
+                                m for m in self.config.claude_responder_models if m != clean
+                            ]
+                            self.config.claude_responder_models = tuple(ordered_claude)
+                        else:
+                            self.config.gemini_responder_models = self._build_ordered_models(clean)
                 elif key == "max_chat_history" and value is not None:
                     self.config.max_chat_history = max(2, int(value))
                 elif key == "phrase_overlap_ratio" and value is not None:
@@ -570,7 +589,25 @@ class ServerRuntime:
             if self.transcriber is not None and "phrase_overlap_ratio" in payload:
                 self.transcriber.phrase_overlap_ratio = self.config.phrase_overlap_ratio
 
-            if self.responder is not None:
+            responder_reset_needed = (
+                self.config.responder_provider != prev_responder_provider
+                or self.config.gemini_api_key != prev_gemini_api_key
+                or self.config.anthropic_api_key != prev_anthropic_api_key
+            )
+            if responder_reset_needed and self.responder is not None:
+                self.responder = None
+                try:
+                    self.responder = self._responder_factory(
+                        self.config,
+                        self.log_manager,
+                        self.event_bus,
+                    )
+                except Exception as exc:
+                    self.log_manager.log_warn(
+                        "Налаштування",
+                        f"Не вдалося перестворити AI-відповідача ({self.config.responder_provider}): {exc}",
+                    )
+            elif self.responder is not None:
                 if "active_responder_model" in payload and self.config.active_responder_model:
                     if hasattr(self.responder, "set_active_model"):
                         self.responder.set_active_model(self.config.active_responder_model)
