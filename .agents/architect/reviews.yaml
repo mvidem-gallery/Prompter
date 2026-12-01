@@ -40,3 +40,8 @@ reviews:
     commit_sha: f6a334b
     patch_id: bcad2d1f0cceee1fc0c14968fc68706fccf6b0b4
     notes: ui_theme normalized in AppConfig, schema and update_config; WS accept-then-close(4401) with no events sent; contract regenerated.
+  fe-0004:
+    verdict: reviewed-ok
+    commit_sha: 55154d9
+    patch_id: 1c7f05f53ecb4cd0b0ec200a54ce6c90edefc965
+    notes: CommandBar with REC/Live/Mic/Profile/STT (machine+model+language, remote test, apply-and-restart)/AI (provider-consistent model)/theme; StatusFooter; CSS-variable themes with an AA light palette; first paint from localStorage. No hardcoded colors outside the modal scrims.
