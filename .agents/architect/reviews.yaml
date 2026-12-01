@@ -10,3 +10,8 @@ reviews:
     commit_sha: bf96ae8
     patch_id: null
     notes: Adds server.watch.ignored for .agents/** only; no lockfile or dependency change; build passes.
+  be-0001:
+    verdict: reviewed-ok
+    commit_sha: f381502
+    patch_id: 3f5d6b0ce35d7d567f7678bb1453993080eea816
+    notes: Token middleware on /api/*, WS token+Origin check, TrustedHost, masked keys with echo-ignore; contract documents all. Follow-up (in bug-fixes) - drop "testserver" from production ALLOWED_HOSTS; tests should pass it explicitly.
