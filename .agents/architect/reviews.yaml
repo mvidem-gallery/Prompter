@@ -1,4 +1,4 @@
-approved_contract_sha: 392a6d7
+approved_contract_sha: dcb3a7a
 reviews:
   ops-0001:
     verdict: reviewed-ok
@@ -35,3 +35,23 @@ reviews:
     commit_sha: 749972c
     patch_id: 91e2f44ce8a80268c89ecbb5c839ccd8d2a528c0
     notes: Token from URL to sessionStorage with the address bar stripped; authFetch on all paths; WS ?token=; keyEdits send only typed or cleared keys. Follow-up (later prompt) - backend rejects the WS before accept, so browsers see 1006 not 4401; accept-then-close(4401) would make the client's 4401 branch reachable (the REST 401 banner covers it meanwhile).
+  be-0003:
+    verdict: reviewed-ok
+    commit_sha: f6a334b
+    patch_id: bcad2d1f0cceee1fc0c14968fc68706fccf6b0b4
+    notes: ui_theme normalized in AppConfig, schema and update_config; WS accept-then-close(4401) with no events sent; contract regenerated.
+  fe-0004:
+    verdict: reviewed-ok
+    commit_sha: 55154d9
+    patch_id: 1c7f05f53ecb4cd0b0ec200a54ce6c90edefc965
+    notes: CommandBar with REC/Live/Mic/Profile/STT (machine+model+language, remote test, apply-and-restart)/AI (provider-consistent model)/theme; StatusFooter; CSS-variable themes with an AA light palette; first paint from localStorage. No hardcoded colors outside the modal scrims.
+  fe-0005:
+    verdict: reviewed-ok
+    commit_sha: 9654b44
+    patch_id: 67d59c4548588f46c13f0c8ba78e5e6f048ebebd
+    notes: Tk command bar and status footer mirror the React layout; PALETTES identical to the React CSS variables; live theme switch with recolor and ui_theme persisted via config.save; STT/AI changes during recording offer a pipeline restart. "Керувати…" opens the settings (the Tk UI has no profile manager).
+  ops-0003:
+    verdict: reviewed-ok
+    commit_sha: 342e30a
+    patch_id: null
+    notes: Two e2e assertions repointed from the removed model_selector/header_bar to command_bar; test-only.

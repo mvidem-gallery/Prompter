@@ -183,7 +183,7 @@ class UnifiedWindowE2ETests(unittest.TestCase):
                 self.assertEqual(selected, "gemini-4-hydrogen")
                 self.assertEqual(app.config.active_responder_model, "gemini-4-hydrogen")
                 self.assertEqual(app.responder.active_model, "gemini-4-hydrogen")
-                self.assertEqual(app.model_selector.get(), "gemini-4-hydrogen")
+                self.assertEqual(app.command_bar.ai_model_var.get(), "gemini-4-hydrogen")
 
                 reloaded = AppConfig.load(cfg_path)
                 self.assertEqual(reloaded.active_responder_model, "gemini-4-hydrogen")
@@ -206,7 +206,7 @@ class UnifiedWindowE2ETests(unittest.TestCase):
                 self.assertAlmostEqual(applied_chat, 1.35)
                 self.assertAlmostEqual(applied_header, WIDGET_SCALE_MIN)
                 self.assertAlmostEqual(app.chat_pane.scale, 1.35)
-                self.assertAlmostEqual(app.header_bar.scale, WIDGET_SCALE_MIN)
+                self.assertAlmostEqual(app.command_bar.scale, WIDGET_SCALE_MIN)
 
                 reloaded = AppConfig.load(cfg_path)
                 self.assertAlmostEqual(reloaded.widget_scales["chat"], 1.35)

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, Check, Copy, MousePointerClick, Search, Send, Trash2, User, Users, X } from "lucide-react";
+import { ArrowDown, Check, Copy, MousePointerClick, PanelLeftClose, PanelLeftOpen, Search, Send, Trash2, User, Users, X } from "lucide-react";
 import { useSmartAutoScroll } from "../hooks/useSmartAutoScroll";
 import type { TranscriptEntry } from "../types/api";
 
@@ -10,6 +10,8 @@ interface TranscriptPaneProps {
   onSendToChat: (text: string) => void;
   onInsertToChat: (text: string) => void;
   onClearTranscript: () => void;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 interface SelectionPopover {
@@ -39,6 +41,8 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
   onSendToChat,
   onInsertToChat,
   onClearTranscript,
+  collapsed = false,
+  onToggleCollapsed,
 }) => {
   const [query, setQuery] = useState("");
   const [sentOffset, setSentOffset] = useState(0);
@@ -196,6 +200,22 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
     clearSelectionPopover();
   };
 
+  if (collapsed) {
+    return (
+      <section className="flex h-full w-9 flex-col items-center rounded-2xl border border-gemini-border/70 bg-gemini-surface py-2">
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label="Показати транскрипт"
+          title="Показати транскрипт"
+          className="rounded-lg p-1.5 text-gemini-muted transition hover:bg-gemini-hover hover:text-gemini-text"
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       style={{ fontSize: `${13.5 * scale}px` }}
@@ -211,6 +231,17 @@ export const TranscriptPane: React.FC<TranscriptPaneProps> = ({
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          {onToggleCollapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Згорнути транскрипт"
+              title="Згорнути панель транскрипту"
+              className="inline-flex items-center rounded-lg border border-gemini-border bg-gemini-elevated px-2 py-1 text-gemini-muted transition hover:text-gemini-text"
+            >
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCopyTranscript}

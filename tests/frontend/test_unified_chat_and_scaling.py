@@ -219,8 +219,8 @@ class UnifiedChatAndScalingTests(unittest.TestCase):
         self.assertEqual(renderer.set_scale(5.0), theme.WIDGET_SCALE_MAX)
 
     def test_all_main_widgets_support_set_scale(self):
-        header = self.components.HeaderBar(master=None, on_settings_click=lambda: None)
-        toolbar = self.components.ActionToolbar(master=None, on_export=lambda: None, on_mic_toggle=lambda _v: None)
+        header = self.components.CommandBar(master=None)
+        toolbar = self.components.StatusFooter(master=None, on_export=lambda: None)
         transcript = self.components.TranscriptPane(master=None, initial_text="Hello")
         chat = self.components.ChatPane(master=None, on_new_chat=lambda: None)
         chat.add_voice_message("Voice turn")
@@ -234,8 +234,9 @@ class UnifiedChatAndScalingTests(unittest.TestCase):
             self.assertEqual(applied, 1.3)
             self.assertEqual(widget.scale, 1.3)
 
-        self.assertEqual(header.title_label.config["font"], theme.scale_font(theme.FONTS["title"], 1.3))
-        self.assertEqual(toolbar.pause_button.config["font"], theme.scale_font(theme.FONTS["body"], 1.3))
+        self.assertEqual(header.rec_button.config["font"], theme.scale_font(theme.FONTS["chip"], 1.3))
+        self.assertEqual(header.stt_model_menu.config["font"], theme.scale_font(theme.FONTS["label"], 1.3))
+        self.assertEqual(toolbar.logs_button.config["font"], theme.scale_font(theme.FONTS["caption"], 1.3))
         self.assertEqual(transcript.textbox.config["font"], theme.scale_font(theme.FONTS["transcript"], 1.3))
         self.assertEqual(chat.formula_renderer.ui_scale, 1.3)
         self.assertEqual(composer.textbox.config["font"], theme.scale_font(theme.FONTS["chat_input"], 1.3))

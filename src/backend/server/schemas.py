@@ -97,6 +97,7 @@ class ConfigUpdateRequest(BaseModel):
     mic_device_index: int | None = None
     speaker_device_index: int | None = None
     sessions_dir: str | None = None
+    ui_theme: str | None = None
 
 
 class ConfigUpdateResponse(BaseModel):

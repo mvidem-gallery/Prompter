@@ -190,16 +190,18 @@ class ComponentTests(unittest.TestCase):
         cls._patcher.stop()
 
     def test_pure_formatters(self):
-        self.assertEqual(self.components.format_pill_text("Whisper", "Готово"), "Whisper: Готово")
-        self.assertEqual(self.components.format_pill_text("Whisper", ""), "Whisper: —")
-        self.assertEqual(self.components.format_interval_label(3), "Затримка: 3 с")
+        self.assertEqual(self.components.format_status_text("Whisper", "Готово"), "Whisper: Готово")
+        self.assertEqual(self.components.format_status_text("Whisper", ""), "Whisper: —")
+        self.assertEqual(self.components.format_elapsed(0), "00:00")
+        self.assertEqual(self.components.format_elapsed(75.9), "01:15")
+        self.assertEqual(self.components.format_elapsed(3725), "1:02:05")
 
         txt, fg, _ = self.components.format_logs_button_state(False, 5, 0)
-        self.assertEqual(txt, "Логи (5)")
-        self.assertEqual(fg, self.theme.COLORS["btn_neutral"])
+        self.assertEqual(txt, "logs ▴ (5)")
+        self.assertEqual(fg, self.theme.COLORS["bg_transparent"])
 
         txt_err, fg_err, _ = self.components.format_logs_button_state(True, 7, 2)
-        self.assertEqual(txt_err, "Сховати логи (7 • !2)")
+        self.assertEqual(txt_err, "logs ▾ (7 • !2)")
         self.assertEqual(fg_err, self.theme.COLORS["btn_error"])
 
     def test_settings_data_validation_and_roundtrip(self):
@@ -221,64 +223,190 @@ class ComponentTests(unittest.TestCase):
         self.assertFalse(self.components.SettingsData().auto_respond)
         self.assertFalse(self.components.SettingsData.from_dict({}).auto_respond)
 
-    def test_header_bar_updates_status_pills(self):
-        clicked = []
-        header = self.components.HeaderBar(
+    def test_status_footer_dots_buttons_and_callbacks(self):
+        events = []
+        footer = self.components.StatusFooter(
             master=None,
-            on_settings_click=lambda: clicked.append(True),
+            on_manual_respond=lambda: events.append("respond"),
+            on_export=lambda: events.append("export"),
+            on_clear_session=lambda: events.append("clear"),
+            on_toggle_logs=lambda: events.append("logs"),
+            on_open_scale=lambda: events.append("scale"),
         )
-        self.assertIsNotNone(header.settings_button)
-        header.settings_button.config["command"]()
-        self.assertEqual(clicked, [True])
+        self.assertEqual(list(footer._entries), ["audio", "whisper", "gemini"])
+        self.assertEqual(footer.respond_button.config["state"], "disabled")
+        footer.set_pipeline_ready(True)
+        self.assertEqual(footer.respond_button.config["state"], "normal")
 
-        header.update_statuses(
+        footer.update_statuses(
             {
                 "audio": {"text": "Підключено", "kind": "ok"},
                 "gemini": {"text": "Помилка", "kind": "error"},
             }
         )
-        audio_pill, audio_lbl, _ = header._pills["audio"]
-        self.assertEqual(audio_pill.config["fg_color"], self.theme.STATUS_STYLES["ok"][0])
-        self.assertEqual(audio_lbl.config["text"], "Динаміки: Підключено")
-        self.assertEqual(audio_lbl.config["text_color"], self.theme.STATUS_STYLES["ok"][1])
+        dot, label, _ = footer._entries["audio"]
+        self.assertEqual(dot.config["text_color"], self.theme.STATUS_STYLES["ok"][1])
+        self.assertEqual(label.config["text"], "Audio: Підключено")
+        self.assertEqual(footer._entries["gemini"][0].config["text_color"], self.theme.STATUS_STYLES["error"][1])
+        self.assertEqual(footer._entries["gemini"][1].config["text"], "AI: Помилка")
+        self.assertEqual(footer._entries["whisper"][1].config["text"], "Whisper: —")
 
-        _, whisper_lbl, _ = header._pills["whisper"]
-        self.assertEqual(whisper_lbl.config["text"], "Whisper: —")
+        for button in (
+            footer.respond_button,
+            footer.export_button,
+            footer.clear_button,
+            footer.logs_button,
+            footer.scale_button,
+        ):
+            button.config["command"]()
+        self.assertEqual(events, ["respond", "export", "clear", "logs", "scale"])
 
-    def test_action_toolbar_states_and_callbacks(self):
-        events = []
-        toolbar = self.components.ActionToolbar(
+        footer.update_logs_button(visible=True, total_count=4, error_count=1)
+        self.assertEqual(footer.logs_button.config["text"], "logs ▾ (4 • !1)")
+        self.assertEqual(footer.logs_button.config["fg_color"], self.theme.COLORS["btn_error"])
+
+    def _make_command_bar(self, events, **overrides):
+        kwargs = dict(
             master=None,
-            auto_respond=True,
-            response_interval=2,
-            on_auto_toggle=lambda val: events.append(("auto", val)),
-            on_interval_change=lambda val: events.append(("interval", val)),
+            profiles=[("default", "Default"), ("tech", "Tech")],
+            active_profile_id="default",
+            transcriber_models=("gemini-2.5-flash", "gemini-3.1-flash-lite"),
+            gemini_models=("gemini-2.5-pro", "gemini-3.5-flash-lite"),
+            claude_models=("claude-sonnet-4-5", "claude-opus-4-1"),
+            on_toggle_recording=lambda: events.append(("rec",)),
+            on_toggle_live=lambda v: events.append(("live", v)),
+            on_toggle_mic=lambda v: events.append(("mic", v)),
+            on_select_profile=lambda pid: events.append(("profile", pid)),
+            on_manage_profiles=lambda: events.append(("manage",)),
+            on_stt_change=lambda mode, model: events.append(("stt", mode, model)),
+            on_ai_change=lambda prov, model: events.append(("ai", prov, model)),
+            on_restart_recording=lambda: events.append(("restart",)),
+            on_toggle_theme=lambda: events.append(("theme",)),
+            on_open_settings=lambda: events.append(("settings",)),
         )
-        self.assertEqual(toolbar.pause_button.config["state"], "disabled")
-        toolbar.set_pipeline_ready(True)
-        self.assertEqual(toolbar.pause_button.config["state"], "normal")
-        self.assertEqual(toolbar.respond_button.config["state"], "normal")
+        kwargs.update(overrides)
+        return self.components.CommandBar(**kwargs)
 
-        toolbar.set_paused(True)
-        self.assertEqual(toolbar.pause_button.config["text"], "Продовжити")
-        self.assertEqual(toolbar.pause_button.config["fg_color"], self.theme.COLORS["btn_paused"])
+    def test_command_bar_rec_timer_and_toggle_states(self):
+        events = []
+        bar = self._make_command_bar(events)
+        self.assertEqual(bar.rec_button.config["state"], "disabled")
+        bar.set_pipeline_ready(True)
+        self.assertEqual(bar.rec_button.config["state"], "normal")
+        self.assertEqual(bar.rec_button.config["text"], "● REC")
 
-        toolbar.set_paused(False)
-        self.assertEqual(toolbar.pause_button.config["text"], "Пауза")
+        bar.set_recording(True, 0)
+        self.assertEqual(bar.rec_button.config["text"], "■ REC 00:00")
+        self.assertEqual(bar.rec_button.config["fg_color"], self.theme.COLORS["btn_danger"])
+        self.assertFalse(bar.set_elapsed(0.4))  # same whole second: no relabel
+        self.assertTrue(bar.set_elapsed(65.2))
+        self.assertEqual(bar.rec_button.config["text"], "■ REC 01:05")
+        bar.set_recording(False)
+        self.assertEqual(bar.rec_button.config["text"], "● REC")
+        self.assertFalse(bar.set_elapsed(5))
+        self.assertEqual(bar.rec_button.config["fg_color"], self.theme.COLORS["accent_gemini"])
 
-        toolbar.set_copy_feedback(True)
-        self.assertEqual(toolbar.copy_answer_button.config["text"], "Скопійовано ✓")
-        toolbar.set_copy_feedback(False)
-        self.assertEqual(toolbar.copy_answer_button.config["text"], "Копіювати відповідь")
+        # Live / Mic: clear on/off states and callbacks with the new value.
+        self.assertEqual(bar.live_button.config["text"], "Live ○")
+        self.assertEqual(bar.live_button.config["fg_color"], self.theme.COLORS["btn_neutral"])
+        bar.live_button.config["command"]()
+        self.assertEqual(bar.live_button.config["text"], "Live ◉")
+        self.assertEqual(bar.live_button.config["fg_color"], self.theme.COLORS["accent_live"])
+        bar.mic_button.config["command"]()
+        self.assertEqual(bar.mic_button.config["text"], "Mic ◉")
+        bar.mic_button.config["command"]()
+        self.assertEqual(bar.mic_button.config["text"], "Mic ○")
+        bar.rec_button.config["command"]()
+        bar.theme_button.config["command"]()
+        bar.settings_button.config["command"]()
+        self.assertEqual(
+            events,
+            [("live", True), ("mic", True), ("mic", False), ("rec",), ("theme",), ("settings",)],
+        )
 
-        toolbar.auto_respond_var.set(False)
-        toolbar._handle_auto_toggle()
-        toolbar._handle_interval_change(3.6)
-        self.assertEqual(events, [("auto", False), ("interval", 4)])
-        self.assertEqual(toolbar.interval_label.config["text"], "Затримка: 4 с")
+    def test_command_bar_profile_menu_and_manage_entry(self):
+        events = []
+        bar = self._make_command_bar(events)
+        self.assertEqual(bar.profile_var.get(), "Default")
+        self.assertEqual(bar.profile_menu.config["values"], ["Default", "Tech", "Керувати…"])
+        bar._handle_profile("Tech")
+        bar._handle_profile("Керувати…")
+        self.assertEqual(events, [("profile", "tech"), ("manage",)])
+        # The manage entry is an action: the visible value stays the active profile.
+        self.assertEqual(bar.profile_var.get(), "Tech")
 
-        toolbar.update_logs_button(visible=True, total_count=4, error_count=1)
-        self.assertEqual(toolbar.logs_button.config["text"], "Сховати логи (4 • !1)")
+    def test_command_bar_stt_machines_and_models_match_react_values(self):
+        events = []
+        bar = self._make_command_bar(events, stt_mode="local", stt_model="base")
+        self.assertEqual(
+            bar.stt_machine_menu.config["values"], ["Local", "Remote", "Gemini", "OpenAI"]
+        )
+        self.assertEqual(
+            bar.stt_model_menu.config["values"],
+            ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"],
+        )
+        bar.set_stt("remote", "large-v3-turbo")
+        self.assertEqual(
+            bar.stt_model_menu.config["values"],
+            ["large-v3-turbo", "large-v3", "distil-large-v3", "medium", "small"],
+        )
+        self.assertEqual(bar.stt_machine_var.get(), "Remote")
+        bar.set_stt("remote", "my-custom")
+        self.assertEqual(bar.stt_model_menu.config["values"][0], "my-custom")
+        bar.set_stt("gemini", "gemini-2.5-flash")
+        self.assertEqual(
+            bar.stt_model_menu.config["values"], ["gemini-2.5-flash", "gemini-3.1-flash-lite"]
+        )
+        bar.set_stt("openai", "whisper-1")
+        self.assertEqual(bar.stt_model_menu.config["values"], ["whisper-1"])
+        self.assertEqual(self.components.OPENAI_STT_MODEL, "whisper-1")
+
+        bar._handle_stt_machine("OpenAI")
+        bar._handle_stt_model("whisper-1")
+        self.assertEqual(events, [("stt", "openai", None), ("stt", "openai", "whisper-1")])
+
+        # Without a controller callback the bar still updates itself.
+        solo = self.components.CommandBar(master=None, stt_mode="local", stt_model="base")
+        solo._handle_stt_machine("Remote")
+        self.assertEqual(solo.stt_mode, "remote")
+        self.assertEqual(solo.stt_model, "large-v3-turbo")
+
+    def test_command_bar_ai_provider_keeps_active_model_inside_provider(self):
+        events = []
+        bar = self._make_command_bar(events, provider="gemini", ai_model="gemini-2.5-pro")
+        self.assertEqual(bar.ai_provider_menu.config["values"], ["Gemini", "Claude"])
+        self.assertEqual(bar.ai_model_menu.config["values"], ["gemini-2.5-pro", "gemini-3.5-flash-lite"])
+        bar._handle_ai_provider("Claude")
+        bar._handle_ai_model("claude-opus-4-1")
+        self.assertEqual(events, [("ai", "claude", None), ("ai", "gemini", "claude-opus-4-1")])
+
+        resolve = self.components.resolve_ai_model
+        gem, cla = ("gemini-2.5-pro",), ("claude-sonnet-4-5", "claude-opus-4-1")
+        self.assertEqual(resolve("claude", "gemini-2.5-pro", gem, cla), "claude-sonnet-4-5")
+        self.assertEqual(resolve("claude", "claude-opus-4-1", gem, cla), "claude-opus-4-1")
+        self.assertEqual(resolve("gemini", "claude-opus-4-1", gem, cla), "gemini-2.5-pro")
+
+        bar.set_ai("claude", "claude-opus-4-1")
+        self.assertEqual(bar.ai_provider_var.get(), "Claude")
+        self.assertEqual(bar.ai_model_menu.config["values"], ["claude-sonnet-4-5", "claude-opus-4-1"])
+
+    def test_command_bar_restart_action_visibility_and_theme_glyph(self):
+        events = []
+        bar = self._make_command_bar(events, theme="dark")
+        self.assertEqual(self.components.RESTART_LABEL, "Застосувати й перезапустити запис")
+        self.assertEqual(bar.restart_button.config["text"], self.components.RESTART_LABEL)
+        self.assertFalse(bar.restart_visible)
+        self.assertFalse(bar.restart_button.visible)
+        bar.set_restart_needed(True)
+        self.assertTrue(bar.restart_button.visible)
+        bar.restart_button.config["command"]()
+        self.assertEqual(events, [("restart",)])
+        bar.set_restart_needed(False)
+        self.assertFalse(bar.restart_button.visible)
+
+        self.assertEqual(bar.theme_button.config["text"], "☀")
+        bar.set_theme("light")
+        self.assertEqual(bar.theme_button.config["text"], "☾")
 
     def test_transcript_and_response_panes_deduplicate_updates(self):
         copied = []

@@ -42,6 +42,7 @@ from backend.core.config import (
     normalize_model_tuple,
     normalize_prompt_profiles,
     normalize_responder_provider,
+    normalize_ui_theme,
     normalize_widget_scales,
 )
 from backend.core.events import (
@@ -575,6 +576,8 @@ class ServerRuntime:
             for key, value in payload.items():
                 if key in ("gemini_api_key", "openai_api_key", "anthropic_api_key"):
                     setattr(self.config, key, str(value or "").strip())
+                elif key == "ui_theme":
+                    self.config.ui_theme = normalize_ui_theme(value)
                 elif key == "responder_provider":
                     self.config.responder_provider = normalize_responder_provider(value)
                 elif key == "gemini_responder_models" and isinstance(value, list):
@@ -1453,6 +1456,7 @@ def create_app(
         if not _token_matches(token, websocket.query_params.get("token")) or (
             origin is not None and not _LOCAL_ORIGIN_RE.match(origin)
         ):
+            await websocket.accept()
             await websocket.close(code=WS_CLOSE_UNAUTHORIZED)
             return
         await active_runtime.ws_hub.handle_connection(websocket)

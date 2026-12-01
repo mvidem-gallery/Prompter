@@ -1,25 +1,27 @@
 /** @type {import('tailwindcss').Config} */
+// `gemini-*` colors resolve to CSS variables defined in src/index.css
+// (:root[data-theme="dark"] / :root[data-theme="light"]), so every component themes automatically.
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
         gemini: {
-          bg: "#131314",
-          surface: "#1E1F20",
-          elevated: "#282A2C",
-          hover: "#333537",
-          border: "#3C4043",
-          accent: "#8AB4F8",
-          accentHover: "#A8C7FA",
-          purple: "#C58AF9",
-          text: "#E3E3E3",
-          muted: "#9AA0A6",
-          code: "#111214",
-          userBubble: "#2B2D30",
-          success: "#81C995",
-          warn: "#FDD663",
-          danger: "#F28B82",
+          bg: "rgb(var(--gemini-bg) / <alpha-value>)",
+          surface: "rgb(var(--gemini-surface) / <alpha-value>)",
+          elevated: "rgb(var(--gemini-elevated) / <alpha-value>)",
+          hover: "rgb(var(--gemini-hover) / <alpha-value>)",
+          border: "rgb(var(--gemini-border) / <alpha-value>)",
+          accent: "rgb(var(--gemini-accent) / <alpha-value>)",
+          accentHover: "rgb(var(--gemini-accent-hover) / <alpha-value>)",
+          purple: "rgb(var(--gemini-purple) / <alpha-value>)",
+          text: "rgb(var(--gemini-text) / <alpha-value>)",
+          muted: "rgb(var(--gemini-muted) / <alpha-value>)",
+          code: "rgb(var(--gemini-code) / <alpha-value>)",
+          userBubble: "rgb(var(--gemini-user-bubble) / <alpha-value>)",
+          success: "rgb(var(--gemini-success) / <alpha-value>)",
+          warn: "rgb(var(--gemini-warn) / <alpha-value>)",
+          danger: "rgb(var(--gemini-danger) / <alpha-value>)",
         },
       },
       fontFamily: {

@@ -179,6 +179,14 @@ class TestAppConfig(unittest.TestCase):
                     "from-env",
                 )
 
+    def test_ui_theme_normalized(self) -> None:
+        self.assertEqual(AppConfig().ui_theme, "dark")
+        self.assertEqual(AppConfig(ui_theme="light").ui_theme, "light")
+        self.assertEqual(AppConfig(ui_theme="neon").ui_theme, "dark")
+        self.assertEqual(AppConfig.from_dict({"ui_theme": " Light "}).ui_theme, "light")
+        self.assertEqual(AppConfig.from_dict({"ui_theme": 5}).ui_theme, "dark")
+        self.assertEqual(AppConfig.from_dict({"ui_theme": None}).to_dict()["ui_theme"], "dark")
+
     def test_chat_config_fields_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = Path(tmp) / "chat_config.json"
