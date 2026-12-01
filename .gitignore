@@ -2,3 +2,8 @@ __pycache__/
 *.wav
 keys.py
 .venv/
+/dist/
+/sessions/
+/config.json
+.idea/
+.agents/wt/
