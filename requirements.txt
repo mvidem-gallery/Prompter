@@ -2,6 +2,7 @@ numpy
 faster-whisper
 openai
 google-genai
+anthropic
 customtkinter
 PyAudioWPatch
 matplotlib

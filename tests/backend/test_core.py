@@ -15,9 +15,11 @@ if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
 from backend.core.config import (
+    AVAILABLE_CLAUDE_MODELS,
     AVAILABLE_GEMINI_MODELS,
     AVAILABLE_GEMINI_TRANSCRIBER_MODELS,
     BUILTIN_PROMPT_PROFILES,
+    DEFAULT_CLAUDE_RESPONDER_MODELS,
     DEFAULT_GEMINI_TRANSCRIBER_MODEL,
     DEFAULT_LAYOUT_RATIOS,
     DEFAULT_PHRASE_OVERLAP_RATIO,
@@ -453,6 +455,57 @@ class TestAppConfig(unittest.TestCase):
             self.assertEqual(loaded.active_prompt_profile_id, "english-tutor")
             self.assertEqual([p["id"] for p in loaded.prompt_profiles], ["technical-interview", "student", "english-tutor"])
             self.assertEqual(loaded.get_prompt_profile()["name"], "English Tutor")
+
+    def test_api_keys_responder_provider_and_claude_models_normalization_and_persistence(self) -> None:
+        self.assertIn("claude-sonnet-4-5", AVAILABLE_CLAUDE_MODELS)
+        self.assertEqual(DEFAULT_CLAUDE_RESPONDER_MODELS[0], "claude-sonnet-4-5")
+
+        default_cfg = AppConfig()
+        self.assertEqual(default_cfg.gemini_api_key, "")
+        self.assertEqual(default_cfg.openai_api_key, "")
+        self.assertEqual(default_cfg.anthropic_api_key, "")
+        self.assertEqual(default_cfg.responder_provider, "gemini")
+        self.assertEqual(default_cfg.claude_responder_models, DEFAULT_CLAUDE_RESPONDER_MODELS)
+
+        normalized_cfg = AppConfig.from_dict(
+            {
+                "gemini_api_key": "  gem-key  ",
+                "openai_api_key": "  oai-key ",
+                "anthropic_api_key": "  ant-key  ",
+                "responder_provider": "  CLAUDE ",
+                "claude_responder_models": [" claude-opus-4-1 ", "", "claude-haiku-4-5"],
+            }
+        )
+        self.assertEqual(normalized_cfg.gemini_api_key, "gem-key")
+        self.assertEqual(normalized_cfg.openai_api_key, "oai-key")
+        self.assertEqual(normalized_cfg.anthropic_api_key, "ant-key")
+        self.assertEqual(normalized_cfg.responder_provider, "claude")
+        self.assertEqual(
+            normalized_cfg.claude_responder_models,
+            ("claude-opus-4-1", "claude-haiku-4-5"),
+        )
+
+        invalid_cfg = AppConfig.from_dict(
+            {
+                "responder_provider": "unknown-provider",
+                "claude_responder_models": ["  "],
+            }
+        )
+        self.assertEqual(invalid_cfg.responder_provider, "gemini")
+        self.assertEqual(invalid_cfg.claude_responder_models, DEFAULT_CLAUDE_RESPONDER_MODELS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "claude_config.json"
+            normalized_cfg.save(cfg_path)
+            reloaded = AppConfig.load(cfg_path)
+            self.assertEqual(reloaded.gemini_api_key, "gem-key")
+            self.assertEqual(reloaded.openai_api_key, "oai-key")
+            self.assertEqual(reloaded.anthropic_api_key, "ant-key")
+            self.assertEqual(reloaded.responder_provider, "claude")
+            self.assertEqual(
+                reloaded.claude_responder_models,
+                ("claude-opus-4-1", "claude-haiku-4-5"),
+            )
 
 
 class TestChatEvents(unittest.TestCase):

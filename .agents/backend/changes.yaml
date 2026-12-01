@@ -109,3 +109,8 @@ changes:
     branch: backend/prompt-profiles
     status: active
     summary: "Add Prompt Profiles (technical-interview, student, and custom profiles) with normalization, AppConfig persistence, ConfigUpdateRequest schema, and live ServerRuntime/responder prompt sync"
+  - id: CHG-023
+    class: big
+    branch: backend/api-keys-and-claude-responder
+    status: active
+    summary: "Add API key management (gemini/openai/anthropic) in AppConfig, ClaudeResponder provider, create_responder() factory, and ServerRuntime/schema integration"
