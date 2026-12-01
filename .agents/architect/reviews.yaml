@@ -45,3 +45,8 @@ reviews:
     commit_sha: 55154d9
     patch_id: 1c7f05f53ecb4cd0b0ec200a54ce6c90edefc965
     notes: CommandBar with REC/Live/Mic/Profile/STT (machine+model+language, remote test, apply-and-restart)/AI (provider-consistent model)/theme; StatusFooter; CSS-variable themes with an AA light palette; first paint from localStorage. No hardcoded colors outside the modal scrims.
+  fe-0005:
+    verdict: reviewed-ok
+    commit_sha: 9654b44
+    patch_id: 67d59c4548588f46c13f0c8ba78e5e6f048ebebd
+    notes: Tk command bar and status footer mirror the React layout; PALETTES identical to the React CSS variables; live theme switch with recolor and ui_theme persisted via config.save; STT/AI changes during recording offer a pipeline restart. "Керувати…" opens the settings (the Tk UI has no profile manager).
