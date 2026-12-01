@@ -8,9 +8,12 @@ from dataclasses import asdict
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as email_default_policy
+import hmac
 import inspect
 from pathlib import Path
 import queue
+import re
+import secrets
 import sys
 import threading
 import time
@@ -19,7 +22,8 @@ import uuid
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from backend.audio.devices import list_input_devices, list_loopback_devices
@@ -97,6 +101,41 @@ def resolve_frontend_dist_dir() -> Path:
             return Path(meipass) / "frontend" / "dist"
         return exe_dist
     return Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+AUTH_HEADER = "X-Prompter-Token"
+WS_CLOSE_UNAUTHORIZED = 4401
+ALLOWED_HOSTS: tuple[str, ...] = ("127.0.0.1", "localhost", "testserver")
+_LOCAL_ORIGIN_RE = re.compile(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$")
+SECRET_CONFIG_KEYS: tuple[str, ...] = (
+    "gemini_api_key",
+    "openai_api_key",
+    "anthropic_api_key",
+    "remote_whisper_api_key",
+)
+
+
+def mask_secret(value: Any) -> str:
+    """Return "" for an unset secret, else a bullet mask plus the last 4 characters."""
+    text = str(value or "")
+    if not text:
+        return ""
+    return "••••" + text[-4:]
+
+
+def mask_config_dict(data: dict[str, Any]) -> dict[str, Any]:
+    """Copy a config dict with all secret keys masked for client consumption."""
+    masked = dict(data)
+    for key in SECRET_CONFIG_KEYS:
+        if key in masked:
+            masked[key] = mask_secret(masked[key])
+    return masked
+
+
+def _token_matches(expected: str, supplied: str | None) -> bool:
+    return supplied is not None and hmac.compare_digest(
+        expected.encode("utf-8"), supplied.encode("utf-8")
+    )
 
 
 _DEFAULT_CONFIG_PATH = Path("config.json")
@@ -312,6 +351,7 @@ class ServerRuntime:
         self.chat_streaming: bool = False
         self.active_chat_message_id: str | None = None
         self._chat_cancel_event: threading.Event | None = None
+        self.auth_token: str = ""
 
         self.ws_hub.subscribe(self.event_bus)
         self._unsub_transcript = self.event_bus.subscribe(TOPIC_TRANSCRIPT, self._on_transcript_event)
@@ -497,7 +537,7 @@ class ServerRuntime:
             pipeline_ready=pipeline_ready,
             chat_streaming=chat_streaming,
             active_chat_message_id=active_chat_id,
-            config=self.config.to_dict(),
+            config=mask_config_dict(self.config.to_dict()),
             available_gemini_models=list(AVAILABLE_GEMINI_MODELS),
             available_gemini_transcriber_models=list(AVAILABLE_GEMINI_TRANSCRIBER_MODELS),
             available_claude_models=list(AVAILABLE_CLAUDE_MODELS),
@@ -514,6 +554,15 @@ class ServerRuntime:
         """Apply partial configuration updates, persist, and sync live components."""
         payload = update.model_dump(exclude_unset=True)
         with self._lock:
+            for secret_key in SECRET_CONFIG_KEYS:
+                if secret_key not in payload:
+                    continue
+                current = getattr(self.config, secret_key, "") or ""
+                supplied = payload[secret_key]
+                if current and supplied is not None and str(supplied) == mask_secret(current):
+                    del payload[secret_key]
+                elif supplied is None or not str(supplied).strip():
+                    payload[secret_key] = ""
             prev_active_profile_id = self.config.active_prompt_profile_id
             prev_responder_provider = self.config.responder_provider
             prev_gemini_api_key = self.config.gemini_api_key
@@ -646,7 +695,7 @@ class ServerRuntime:
                     "Перезапустіть запис для застосування змін.",
                 )
                 self.log_manager.set_status("audio", "Потрібен перезапуск запису", "warn")
-            return self.config.to_dict()
+            return mask_config_dict(self.config.to_dict())
 
     def _cleanup_recording_resources(
         self,
@@ -1236,9 +1285,12 @@ class ServerRuntime:
 def create_app(
     runtime: ServerRuntime | None = None,
     frontend_dist_dir: str | Path | None = None,
+    auth_token: str | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     active_runtime = runtime or ServerRuntime()
+    token = auth_token or secrets.token_urlsafe(32)
+    active_runtime.auth_token = token
     dist_path = (
         Path(frontend_dist_dir)
         if frontend_dist_dir is not None
@@ -1260,6 +1312,17 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.runtime = active_runtime
+    app.state.auth_token = token
+
+    @app.middleware("http")
+    async def require_token(request: Request, call_next):
+        if request.url.path.startswith("/api/") and request.method != "OPTIONS":
+            if not _token_matches(token, request.headers.get(AUTH_HEADER)):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Missing or invalid X-Prompter-Token header."},
+                )
+        return await call_next(request)
 
     app.add_middleware(
         CORSMiddleware,
@@ -1268,6 +1331,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
 
     @app.get("/api/health", response_model=HealthResponse)
     def get_health() -> HealthResponse:
@@ -1360,6 +1424,12 @@ def create_app(
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:
+        origin = websocket.headers.get("origin")
+        if not _token_matches(token, websocket.query_params.get("token")) or (
+            origin is not None and not _LOCAL_ORIGIN_RE.match(origin)
+        ):
+            await websocket.close(code=WS_CLOSE_UNAUTHORIZED)
+            return
         await active_runtime.ws_hub.handle_connection(websocket)
 
     if dist_path.is_dir():

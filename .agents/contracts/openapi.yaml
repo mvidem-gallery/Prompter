@@ -1,0 +1,1182 @@
+openapi: 3.1.0
+info:
+  title: Prompter Backend API
+  description: 'REST and WebSocket bridge for Prompter.
+
+
+    Authentication: the server generates a per-launch token (secrets.token_urlsafe(32)).
+    Every /api/* request must send it in the X-Prompter-Token header, otherwise the
+    server answers 401 {"detail": ...}. CORS preflight (OPTIONS) is not authenticated.
+    The WebSocket /ws requires the query parameter ?token=<token>; a wrong token or
+    an Origin that is not http://127.0.0.1:<port> / http://localhost:<port> is closed
+    with code 4401 before accept. Static frontend files are unauthenticated. Requests
+    whose Host is not 127.0.0.1, localhost or testserver are rejected with 400.
+
+
+    Key masking: in every config returned to clients (/api/state config, PUT /api/config
+    response) gemini_api_key, openai_api_key, anthropic_api_key and remote_whisper_api_key
+    are "" when unset or "••••" + last 4 characters when set. In PUT /api/config a
+    key equal to the current masked form is ignored (unchanged); "" clears it.'
+  version: 1.0.0
+paths:
+  /api/health:
+    get:
+      summary: Get Health
+      operationId: get_health_api_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/state:
+    get:
+      summary: Get State
+      operationId: get_state_api_state_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/config:
+    put:
+      summary: Put Config
+      operationId: put_config_api_config_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigUpdateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/recording/start:
+    post:
+      summary: Post Recording Start
+      operationId: post_recording_start_api_recording_start_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingActionResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/recording/stop:
+    post:
+      summary: Post Recording Stop
+      operationId: post_recording_stop_api_recording_stop_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingActionResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/transcriber/test-remote:
+    post:
+      summary: Post Transcriber Test Remote
+      operationId: post_transcriber_test_remote_api_transcriber_test_remote_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RemoteWhisperTestRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteWhisperTestResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/chat/send:
+    post:
+      summary: Post Chat Send
+      operationId: post_chat_send_api_chat_send_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSendRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSendResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/chat/cancel:
+    post:
+      summary: Post Chat Cancel
+      operationId: post_chat_cancel_api_chat_cancel_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatActionResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/chat/regenerate:
+    post:
+      summary: Post Chat Regenerate
+      operationId: post_chat_regenerate_api_chat_regenerate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/ChatRegenerateRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSendResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/chat/clear:
+    post:
+      summary: Post Chat Clear
+      operationId: post_chat_clear_api_chat_clear_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatActionResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/context/files:
+    get:
+      summary: Get Context Files
+      operationId: get_context_files_api_context_files_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFilesResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+    post:
+      summary: Post Context Files
+      operationId: post_context_files_api_context_files_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFilesResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+    delete:
+      summary: Delete All Context Files
+      operationId: delete_all_context_files_api_context_files_delete
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFilesResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/context/files/{file_id}:
+    patch:
+      summary: Patch Context File
+      operationId: patch_context_file_api_context_files__file_id__patch
+      parameters:
+      - name: file_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: File Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextFileToggleRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFileToggleResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+    delete:
+      summary: Delete Context File
+      operationId: delete_context_file_api_context_files__file_id__delete
+      parameters:
+      - name: file_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: File Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFilesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/transcript/clear:
+    post:
+      summary: Post Transcript Clear
+      operationId: post_transcript_clear_api_transcript_clear_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatActionResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/session/clear:
+    post:
+      summary: Post Session Clear
+      operationId: post_session_clear_api_session_clear_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionClearResponse'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+  /api/session/export:
+    get:
+      summary: Get Session Export
+      operationId: get_session_export_api_session_export_get
+      parameters:
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          description: 'Export format: md, json, or txt'
+          default: md
+          title: Format
+        description: 'Export format: md, json, or txt'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        '401':
+          description: Missing or invalid X-Prompter-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedResponse'
+components:
+  schemas:
+    AudioDeviceSchema:
+      properties:
+        index:
+          type: integer
+          title: Index
+        name:
+          type: string
+          title: Name
+        sample_rate:
+          type: integer
+          title: Sample Rate
+        channels:
+          type: integer
+          title: Channels
+        is_loopback:
+          type: boolean
+          title: Is Loopback
+          default: false
+        is_input:
+          type: boolean
+          title: Is Input
+          default: false
+        is_output:
+          type: boolean
+          title: Is Output
+          default: false
+      type: object
+      required:
+      - index
+      - name
+      - sample_rate
+      - channels
+      title: AudioDeviceSchema
+      description: Normalized host audio device metadata.
+    AudioDevicesResponse:
+      properties:
+        inputs:
+          items:
+            $ref: '#/components/schemas/AudioDeviceSchema'
+          type: array
+          title: Inputs
+        loopbacks:
+          items:
+            $ref: '#/components/schemas/AudioDeviceSchema'
+          type: array
+          title: Loopbacks
+      type: object
+      title: AudioDevicesResponse
+      description: Available input and loopback audio devices.
+    ChatActionResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        message:
+          type: string
+          title: Message
+          default: ''
+      type: object
+      title: ChatActionResponse
+      description: Generic response for chat control endpoints (cancel, clear).
+    ChatRegenerateRequest:
+      properties:
+        message_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message Id
+      type: object
+      title: ChatRegenerateRequest
+      description: Optional target message ID for POST /api/chat/regenerate.
+    ChatSendRequest:
+      properties:
+        message:
+          type: string
+          title: Message
+        include_transcript_context:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Include Transcript Context
+      type: object
+      required:
+      - message
+      title: ChatSendRequest
+      description: Payload for POST /api/chat/send.
+    ChatSendResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        user_message_id:
+          type: string
+          title: User Message Id
+        assistant_message_id:
+          type: string
+          title: Assistant Message Id
+      type: object
+      required:
+      - user_message_id
+      - assistant_message_id
+      title: ChatSendResponse
+      description: Response for POST /api/chat/send.
+    ConfigUpdateRequest:
+      properties:
+        transcription_mode:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Transcription Mode
+        transcription_language:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Transcription Language
+        whisper_model_size:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Whisper Model Size
+        whisper_initial_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Whisper Initial Prompt
+        remote_whisper_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Whisper Url
+        remote_whisper_model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Whisper Model
+        remote_whisper_api_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Whisper Api Key
+        remote_ssh_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Remote Ssh Enabled
+        remote_ssh_host:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Host
+        remote_ssh_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Port
+        remote_ssh_local_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Local Port
+        remote_ssh_remote_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Remote Port
+        remote_ssh_start_command:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Start Command
+        remote_ssh_dir:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Dir
+        gemini_transcriber_model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gemini Transcriber Model
+        gemini_transcriber_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gemini Transcriber Prompt
+        gemini_api_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gemini Api Key
+        openai_api_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Openai Api Key
+        anthropic_api_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Anthropic Api Key
+        responder_provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Responder Provider
+        gemini_responder_models:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Gemini Responder Models
+        claude_responder_models:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Claude Responder Models
+        active_responder_model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Active Responder Model
+        active_prompt_profile_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Active Prompt Profile Id
+        prompt_profiles:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/PromptProfileSchema'
+            type: array
+          - type: 'null'
+          title: Prompt Profiles
+        interview_system_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Interview System Prompt
+        chat_system_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chat System Prompt
+        include_transcript_context:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Include Transcript Context
+        max_chat_history:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Chat History
+        widget_scales:
+          anyOf:
+          - additionalProperties:
+              type: number
+            type: object
+          - type: 'null'
+          title: Widget Scales
+        layout_ratios:
+          anyOf:
+          - additionalProperties:
+              type: number
+            type: object
+          - type: 'null'
+          title: Layout Ratios
+        response_interval:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Response Interval
+        auto_respond:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Respond
+        max_context_phrases:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Context Phrases
+        max_phrases:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Phrases
+        phrase_timeout:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Phrase Timeout
+        max_phrase_seconds:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Phrase Seconds
+        phrase_overlap_ratio:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Phrase Overlap Ratio
+        record_timeout:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Record Timeout
+        energy_threshold:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Energy Threshold
+        dynamic_energy_threshold:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Dynamic Energy Threshold
+        pause_threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Pause Threshold
+        non_speaking_duration:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Non Speaking Duration
+        mic_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Mic Enabled
+        mic_device_index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mic Device Index
+        speaker_device_index:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Speaker Device Index
+        sessions_dir:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sessions Dir
+      type: object
+      title: ConfigUpdateRequest
+      description: Partial configuration update payload for PUT /api/config.
+    ConfigUpdateResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        config:
+          additionalProperties: true
+          type: object
+          title: Config
+      type: object
+      required:
+      - config
+      title: ConfigUpdateResponse
+      description: Response returned by PUT /api/config.
+    ContextFileMeta:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        mime_type:
+          type: string
+          title: Mime Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - id
+      - name
+      - mime_type
+      - size_bytes
+      title: ContextFileMeta
+      description: Metadata for an uploaded chat context file.
+    ContextFileToggleRequest:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+      type: object
+      required:
+      - enabled
+      title: ContextFileToggleRequest
+      description: Payload for PATCH /api/context/files/{file_id}.
+    ContextFileToggleResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        file:
+          $ref: '#/components/schemas/ContextFileMeta'
+      type: object
+      required:
+      - file
+      title: ContextFileToggleResponse
+      description: Response for PATCH /api/context/files/{file_id}.
+    ContextFilesResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        files:
+          items:
+            $ref: '#/components/schemas/ContextFileMeta'
+          type: array
+          title: Files
+      type: object
+      title: ContextFilesResponse
+      description: Response for GET / POST / DELETE /api/context/files.
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+          default: ok
+        version:
+          type: string
+          title: Version
+          default: 1.0.0
+        recording:
+          type: boolean
+          title: Recording
+          default: false
+        pipeline_ready:
+          type: boolean
+          title: Pipeline Ready
+          default: false
+        chat_streaming:
+          type: boolean
+          title: Chat Streaming
+          default: false
+      type: object
+      title: HealthResponse
+      description: Health check response payload.
+    PromptProfileSchema:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+          default: ''
+        interview_system_prompt:
+          type: string
+          title: Interview System Prompt
+        chat_system_prompt:
+          type: string
+          title: Chat System Prompt
+        is_builtin:
+          type: boolean
+          title: Is Builtin
+          default: false
+      type: object
+      required:
+      - id
+      - name
+      - interview_system_prompt
+      - chat_system_prompt
+      title: PromptProfileSchema
+      description: Prompt profile definition for interview and chat system prompts.
+    RecordingActionResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        recording:
+          type: boolean
+          title: Recording
+        pipeline_ready:
+          type: boolean
+          title: Pipeline Ready
+        message:
+          type: string
+          title: Message
+          default: ''
+      type: object
+      required:
+      - recording
+      - pipeline_ready
+      title: RecordingActionResponse
+      description: Response for recording start/stop endpoints.
+    RemoteWhisperTestRequest:
+      properties:
+        remote_whisper_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Whisper Url
+        remote_whisper_api_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Whisper Api Key
+        remote_ssh_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Remote Ssh Enabled
+        remote_ssh_host:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Host
+        remote_ssh_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Port
+        remote_ssh_local_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Local Port
+        remote_ssh_remote_port:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Remote Ssh Remote Port
+        remote_ssh_start_command:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Start Command
+        remote_ssh_dir:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remote Ssh Dir
+      type: object
+      title: RemoteWhisperTestRequest
+      description: Optional override payload for POST /api/transcriber/test-remote.
+    RemoteWhisperTestResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        latency_ms:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latency Ms
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        device:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Device
+        gpu_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gpu Name
+        model_dir:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Dir
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      type: object
+      required:
+      - ok
+      title: RemoteWhisperTestResponse
+      description: Diagnostics returned by POST /api/transcriber/test-remote.
+    SessionClearResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        session_id:
+          type: string
+          title: Session Id
+      type: object
+      required:
+      - session_id
+      title: SessionClearResponse
+      description: Response for POST /api/session/clear.
+    StateResponse:
+      properties:
+        session_id:
+          type: string
+          title: Session Id
+        recording:
+          type: boolean
+          title: Recording
+        pipeline_ready:
+          type: boolean
+          title: Pipeline Ready
+        chat_streaming:
+          type: boolean
+          title: Chat Streaming
+        active_chat_message_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Active Chat Message Id
+        config:
+          additionalProperties: true
+          type: object
+          title: Config
+        available_gemini_models:
+          items:
+            type: string
+          type: array
+          title: Available Gemini Models
+        available_gemini_transcriber_models:
+          items:
+            type: string
+          type: array
+          title: Available Gemini Transcriber Models
+        available_claude_models:
+          items:
+            type: string
+          type: array
+          title: Available Claude Models
+        statuses:
+          additionalProperties:
+            additionalProperties:
+              type: string
+            type: object
+          type: object
+          title: Statuses
+        transcripts:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Transcripts
+        responses:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Responses
+        chat_messages:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Chat Messages
+        context_files:
+          items:
+            $ref: '#/components/schemas/ContextFileMeta'
+          type: array
+          title: Context Files
+        logs:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Logs
+        audio_devices:
+          $ref: '#/components/schemas/AudioDevicesResponse'
+      type: object
+      required:
+      - session_id
+      - recording
+      - pipeline_ready
+      - chat_streaming
+      - config
+      - available_gemini_models
+      - available_gemini_transcriber_models
+      - statuses
+      - transcripts
+      - responses
+      - chat_messages
+      - logs
+      - audio_devices
+      title: StateResponse
+      description: Full backend state snapshot returned by GET /api/state.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    UnauthorizedResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+      title: UnauthorizedResponse
+  securitySchemes:
+    PrompterToken:
+      type: apiKey
+      in: header
+      name: X-Prompter-Token
+security:
+- PrompterToken: []
