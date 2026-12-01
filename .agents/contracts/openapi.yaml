@@ -8,9 +8,10 @@ info:
     Every /api/* request must send it in the X-Prompter-Token header, otherwise the
     server answers 401 {"detail": ...}. CORS preflight (OPTIONS) is not authenticated.
     The WebSocket /ws requires the query parameter ?token=<token>; a wrong token or
-    an Origin that is not http://127.0.0.1:<port> / http://localhost:<port> is closed
-    with code 4401 before accept. Static frontend files are unauthenticated. Requests
-    whose Host is not 127.0.0.1, localhost or testserver are rejected with 400.
+    an Origin that is not http://127.0.0.1:<port> / http://localhost:<port> is accepted
+    and then immediately closed with code 4401 (no events are sent first), so browsers
+    see the close code. Static frontend files are unauthenticated. Requests whose
+    Host is not 127.0.0.1, localhost or testserver are rejected with 400.
 
 
     Key masking: in every config returned to clients (/api/state config, PUT /api/config
@@ -775,6 +776,11 @@ components:
           - type: string
           - type: 'null'
           title: Sessions Dir
+        ui_theme:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ui Theme
       type: object
       title: ConfigUpdateRequest
       description: Partial configuration update payload for PUT /api/config.

@@ -142,6 +142,12 @@ def clamp_phrase_overlap_ratio(value: Any, default: float = DEFAULT_PHRASE_OVERL
     return _clamp_float(value, PHRASE_OVERLAP_MIN, PHRASE_OVERLAP_MAX, default)
 
 
+def normalize_ui_theme(value: Any) -> str:
+    """Return "light" or "dark"; anything else falls back to "dark"."""
+    text = value.strip().lower() if isinstance(value, str) else ""
+    return text if text in ("dark", "light") else "dark"
+
+
 def normalize_responder_provider(value: Any, default: str = "gemini") -> str:
     """Normalize responder_provider to a supported provider ('gemini' or 'claude')."""
     if isinstance(value, str):
@@ -387,8 +393,10 @@ class AppConfig:
     mic_device_index: int | None = None
     speaker_device_index: int | None = None
     sessions_dir: str = "sessions"
+    ui_theme: str = "dark"
 
     def __post_init__(self) -> None:
+        self.ui_theme = normalize_ui_theme(self.ui_theme)
         self.gemini_api_key = str(self.gemini_api_key or "").strip()
         self.openai_api_key = str(self.openai_api_key or "").strip()
         self.anthropic_api_key = str(self.anthropic_api_key or "").strip()
@@ -442,6 +450,8 @@ class AppConfig:
                 continue
             if key in ("gemini_api_key", "openai_api_key", "anthropic_api_key"):
                 filtered[key] = str(value or "").strip()
+            elif key == "ui_theme":
+                filtered[key] = normalize_ui_theme(value)
             elif key == "responder_provider":
                 filtered[key] = normalize_responder_provider(value)
             elif key == "gemini_responder_models":

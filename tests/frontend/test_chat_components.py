@@ -154,14 +154,14 @@ class ChatComponentsTests(unittest.TestCase):
         import ui.components as components
         import ui.components.chat_composer as chat_composer
         import ui.components.chat_pane as chat_pane
-        import ui.components.header as header
+        import ui.components.status_footer as status_footer
         import ui.components.settings_modal as settings_modal
         import ui.components.transcript_pane as transcript_pane
 
         cls.components = importlib.reload(components)
         cls.chat_pane = importlib.reload(chat_pane)
         cls.chat_composer = importlib.reload(chat_composer)
-        cls.header = importlib.reload(header)
+        cls.status_footer = importlib.reload(status_footer)
         cls.settings_modal = importlib.reload(settings_modal)
         cls.transcript_pane = importlib.reload(transcript_pane)
 
@@ -290,9 +290,9 @@ class ChatComponentsTests(unittest.TestCase):
         composer._handle_context_toggle()
         self.assertEqual(context_states, [False])
 
-    def test_header_audio_activity_and_transcript_filter_and_settings(self):
+    def test_footer_audio_activity_and_transcript_filter_and_settings(self):
         # Audio activity indicator
-        hb = self.header.HeaderBar(master=None)
+        hb = self.status_footer.StatusFooter(master=None)
         self.assertIn("Тиша", hb.audio_activity_label.cget("text"))
         hb.set_audio_activity(True, 0.8)
         self.assertIn("80%", hb.audio_activity_label.cget("text"))

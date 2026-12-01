@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "./api/client";
 import { AUTH_ERROR_MESSAGE, onAuthError } from "./api/auth";
-import { ActionToolbar } from "./components/ActionToolbar";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatPane } from "./components/ChatPane";
-import { HeaderBar } from "./components/HeaderBar";
+import { CommandBar, type Theme } from "./components/CommandBar";
+import { StatusFooter } from "./components/StatusFooter";
 import { LogDrawer } from "./components/LogDrawer";
 import { PromptProfilesModal } from "./components/PromptProfilesModal";
 import { ScalePopover } from "./components/ScalePopover";
@@ -57,6 +57,20 @@ function mergeFeed(messages: ChatMessage[], responses: ResponseEntry[]): ChatMes
   return all.map((x) => x.m);
 }
 
+const THEME_STORAGE_KEY = "prompter.ui_theme";
+
+function normalizeTheme(value: unknown): Theme {
+  return value === "light" ? "light" : "dark";
+}
+
+function readStoredTheme(): Theme {
+  try {
+    return normalizeTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return "dark";
+  }
+}
+
 function downloadTextFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -78,9 +92,8 @@ export const App: React.FC = () => {
   const [contextFiles, setContextFiles] = useState<ContextFileMeta[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
-  // Per-component statuses (audio, whisper, gemini, ...). The header AI badge uses `gemini` only.
+  // Per-component statuses (audio, whisper, gemini, ...) shown in the footer; `gemini` is the AI badge.
   const [statuses, setStatuses] = useState<Record<string, StatusInfo>>({});
-  const statusBadge = statuses.gemini;
   const [inputDevices, setInputDevices] = useState<AudioDeviceInfo[]>([]);
   const [loopbackDevices, setLoopbackDevices] = useState<AudioDeviceInfo[]>([]);
   const [availableResponderModels, setAvailableResponderModels] = useState<string[]>(
@@ -109,6 +122,18 @@ export const App: React.FC = () => {
   const [scales, setScales] = useState<WidgetScales>(DEFAULT_WIDGET_SCALES);
   const [layoutRatios, setLayoutRatios] = useState<LayoutRatios>(DEFAULT_LAYOUT_RATIOS);
   const [composerInsert, setComposerInsert] = useState<{ id: number; text: string } | null>(null);
+
+  // Theme: config.ui_theme wins; localStorage mirrors it so the first paint is right.
+  const [localTheme, setLocalTheme] = useState<Theme>(readStoredTheme);
+  const theme: Theme = config?.ui_theme ? normalizeTheme(config.ui_theme) : localTheme;
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [theme]);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement>(null);
@@ -384,10 +409,26 @@ export const App: React.FC = () => {
     await persistConfigPatch({ auto_respond: nextLive });
   };
 
-  const handleSelectModel = async (model: string) => {
-    if (!config) return;
-    setConfig({ ...config, active_responder_model: model });
-    await persistConfigPatch({ active_responder_model: model });
+  /** Optimistic config patch used by the command bar popovers. */
+  const handlePatchConfig = (patch: Partial<AppConfig>) => {
+    setConfig((prev) => (prev ? { ...prev, ...patch } : prev));
+    void persistConfigPatch(patch);
+  };
+
+  const handleToggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setLocalTheme(next);
+    handlePatchConfig({ ui_theme: next });
+  };
+
+  const handleRestartRecording = async () => {
+    try {
+      await apiClient.stopRecording();
+      const res = await apiClient.startRecording();
+      setRecording(Boolean(res.recording));
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Помилка перезапуску запису");
+    }
   };
 
   const handleSelectPromptProfile = async (profileId: string) => {
@@ -669,66 +710,29 @@ export const App: React.FC = () => {
     void persistConfigPatch({ layout_ratios: layoutRatiosRef.current });
   }, [persistConfigPatch]);
 
-  const isClaudeProvider = config?.responder_provider === "claude";
-  const modelChoices = Array.from(
-    new Set(
-      isClaudeProvider
-        ? [...(config?.claude_responder_models ?? []), ...availableClaudeModels]
-        : [...(config?.gemini_responder_models ?? []), ...availableResponderModels]
-    )
-  );
-  const activeModel =
-    config?.active_responder_model ||
-    modelChoices[0] ||
-    (isClaudeProvider ? "claude-sonnet-4-5" : "gemini-3.5-flash-lite");
-
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-gemini-bg text-gemini-text">
-      <HeaderBar
+      <CommandBar
         scale={scales.header}
-        wsStatus={wsStatus}
+        config={config}
         recording={recording}
-        generating={generating}
-        models={modelChoices}
-        activeModel={activeModel}
-        onSelectModel={handleSelectModel}
+        theme={theme}
         promptProfiles={config?.prompt_profiles ?? []}
         activePromptProfileId={config?.active_prompt_profile_id ?? ""}
+        geminiModels={availableResponderModels}
+        claudeModels={availableClaudeModels}
+        transcriberModels={availableTranscriberModels}
+        whisperStatus={statuses.whisper}
+        onToggleRecording={handleToggleRecording}
+        onRestartRecording={handleRestartRecording}
+        onToggleLive={handleToggleLive}
+        onToggleMic={handleToggleMic}
         onSelectPromptProfile={handleSelectPromptProfile}
         onOpenPromptProfiles={() => openPromptProfiles("manage")}
         onCreatePromptProfile={() => openPromptProfiles("create")}
-        transcriptionMode={config?.transcription_mode ?? "local"}
-        onOpenSttSettings={() => openSettingsSection("transcription")}
-        showLogs={showLogs}
-        onToggleLogs={() => setShowLogs((v) => !v)}
-        showScalePopover={showScalePopover}
-        onToggleScalePopover={() => setShowScalePopover((v) => !v)}
-        onOpenSettings={() => openSettingsSection(undefined)}
-        statusBadge={statusBadge}
-      />
-
-      {showScalePopover && (
-        <ScalePopover
-          scales={scales}
-          onChangeScale={handleChangeScale}
-          onReset={handleResetScales}
-          onClose={() => setShowScalePopover(false)}
-        />
-      )}
-
-      <ActionToolbar
-        scale={scales.toolbar}
-        recording={recording}
-        micEnabled={config?.mic_enabled ?? false}
-        liveMode={config?.auto_respond ?? false}
-        showTranscript={showTranscript}
-        onToggleRecording={handleToggleRecording}
-        onToggleMic={handleToggleMic}
-        onToggleLive={handleToggleLive}
-        onToggleTranscript={() => setShowTranscript((v) => !v)}
-        onExportMd={() => handleExport("md")}
-        onExportJson={() => handleExport("json")}
-        onClearSession={handleClearSession}
+        onPatchConfig={handlePatchConfig}
+        onOpenSettings={openSettingsSection}
+        onToggleTheme={handleToggleTheme}
       />
 
       {errorBanner && (
@@ -760,6 +764,7 @@ export const App: React.FC = () => {
                   onSendToChat={handleSendChat}
                   onInsertToChat={handleInsertToChat}
                   onClearTranscript={handleClearTranscript}
+                  onToggleCollapsed={() => setShowTranscript(false)}
                 />
               </div>
               <SplitHandle
@@ -768,6 +773,20 @@ export const App: React.FC = () => {
                 onDragEnd={commitLayoutRatios}
               />
             </>
+          )}
+          {!showTranscript && (
+            <div className="mr-2 shrink-0">
+              <TranscriptPane
+                scale={scales.transcript}
+                entries={transcript}
+                liveMode={config?.auto_respond ?? false}
+                onSendToChat={handleSendChat}
+                onInsertToChat={handleInsertToChat}
+                onClearTranscript={handleClearTranscript}
+                collapsed
+                onToggleCollapsed={() => setShowTranscript(true)}
+              />
+            </div>
           )}
 
           {/* Right column: ChatPane + Composer */}
@@ -828,6 +847,26 @@ export const App: React.FC = () => {
           </>
         )}
       </div>
+
+      <StatusFooter
+        statuses={statuses}
+        wsStatus={wsStatus}
+        logs={logs}
+        showLogs={showLogs}
+        onToggleLogs={() => setShowLogs((v) => !v)}
+        onExport={handleExport}
+        onClearSession={handleClearSession}
+        showScalePopover={showScalePopover}
+        onToggleScalePopover={() => setShowScalePopover((v) => !v)}
+        scalePopover={
+          <ScalePopover
+            scales={scales}
+            onChangeScale={handleChangeScale}
+            onReset={handleResetScales}
+            onClose={() => setShowScalePopover(false)}
+          />
+        }
+      />
 
       {showSettings && config && (
         <SettingsModal

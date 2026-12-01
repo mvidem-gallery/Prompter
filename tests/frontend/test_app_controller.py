@@ -511,7 +511,7 @@ class AppControllerTests(unittest.TestCase):
                 },
             )
             app.process_pending_events()
-            self.assertIn("90%", app.header_bar.audio_activity_label.config["text"])
+            self.assertIn("90%", app.status_footer.audio_activity_label.config["text"])
 
             app.transcript_pane.set_filter("Asyncio")
             self.assertEqual(app.transcript_pane.get_filtered_text(), "Ви: [Asyncio loop]")
@@ -521,7 +521,7 @@ class AppControllerTests(unittest.TestCase):
                 {"component": "audio", "text": "Пауза", "kind": "idle", "active": False},
             )
             app.process_pending_events()
-            self.assertIn("Тиша", app.header_bar.audio_activity_label.config["text"])
+            self.assertIn("Тиша", app.status_footer.audio_activity_label.config["text"])
 
             new_settings = self.components.SettingsData(
                 include_transcript_context=True,
@@ -596,7 +596,7 @@ class AppControllerTests(unittest.TestCase):
 
             selected = app.set_active_model("gemini-4-hydrogen")
             self.assertEqual(selected, "gemini-4-hydrogen")
-            self.assertEqual(app.model_var.get(), "gemini-4-hydrogen")
+            self.assertEqual(app.command_bar.ai_model_var.get(), "gemini-4-hydrogen")
             self.assertEqual(app.config.active_responder_model, "gemini-4-hydrogen")
             self.assertEqual(app.config.gemini_responder_models[0], "gemini-4-hydrogen")
             mock_responder.set_active_model.assert_called_once_with("gemini-4-hydrogen")
@@ -614,7 +614,7 @@ class AppControllerTests(unittest.TestCase):
             self.assertAlmostEqual(applied_chat, 1.25)
             self.assertAlmostEqual(applied_header, 0.75)
             self.assertAlmostEqual(app.chat_pane.scale, 1.25)
-            self.assertAlmostEqual(app.header_bar.scale, 0.75)
+            self.assertAlmostEqual(app.command_bar.scale, 0.75)
 
             popover = app.open_scale_popover()
             self.assertIsNotNone(popover)
@@ -622,7 +622,7 @@ class AppControllerTests(unittest.TestCase):
 
             popover.reset_all()
             self.assertAlmostEqual(app.chat_pane.scale, 1.0)
-            self.assertAlmostEqual(app.header_bar.scale, 1.0)
+            self.assertAlmostEqual(app.command_bar.scale, 1.0)
             for key in ("header", "toolbar", "transcript", "chat", "composer", "logs"):
                 self.assertAlmostEqual(app.config.widget_scales[key], 1.0)
 
@@ -670,4 +670,221 @@ class AppControllerTests(unittest.TestCase):
             self.assertAlmostEqual(saved["layout_ratios"]["transcript_ratio"], 0.50, places=3)
             self.assertAlmostEqual(saved["layout_ratios"]["composer_height"], 160.0)
             self.assertAlmostEqual(saved["layout_ratios"]["log_height"], 180.0)
+            app.on_close()
+
+    # ------------------------------------------------------------------ command bar / footer / theme
+    def test_command_bar_replaces_header_and_toolbar_in_the_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            self.assertFalse(hasattr(app, "header_bar"))
+            self.assertFalse(hasattr(app, "toolbar"))
+            self.assertFalse(hasattr(app, "model_selector"))
+            self.assertIsInstance(app.command_bar, self.components.CommandBar)
+            self.assertIsInstance(app.status_footer, self.components.StatusFooter)
+            self.assertEqual(app.command_bar.stt_mode, app.config.transcription_mode)
+            self.assertEqual(app.command_bar.provider, "gemini")
+            self.assertEqual(app.command_bar.ai_model, app._get_active_gemini_model())
+            self.assertIn("Керувати…", app.command_bar.profile_menu.config["values"])
+            app.command_bar._handle_profile("Керувати…")  # opens the settings modal
+            self.assertIsNotNone(app._settings_modal)
+            app.on_close()
+
+    def test_rec_button_pauses_resumes_and_tracks_elapsed_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            app.transcriber = MagicMock()
+            app.toggle_recording()  # pipeline not ready: ignored
+            self.assertFalse(app.command_bar.recording)
+
+            app._on_pipeline_ready()
+            self.assertTrue(app.recording)
+            self.assertTrue(app.command_bar.recording)
+            self.assertEqual(app.command_bar.rec_button.config["state"], "normal")
+            app._recording_started_at -= 75
+            app._tick_recording_timer()
+            self.assertEqual(app.command_bar.rec_button.config["text"], "■ REC 01:15")
+
+            app.toggle_recording()
+            self.assertTrue(app.paused)
+            self.assertFalse(app.command_bar.recording)
+            self.assertEqual(app.command_bar.rec_button.config["text"], "● REC")
+            app.transcriber.set_paused.assert_called_with(True)
+            app.toggle_recording()
+            self.assertTrue(app.command_bar.recording)
+            app.on_close()
+
+    def test_live_toggle_updates_config_and_responder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            mock_responder = MagicMock()
+            app.responder = mock_responder
+            app.command_bar.live_button.config["command"]()
+            self.assertTrue(app.config.auto_respond)
+            self.assertEqual(app.command_bar.live_button.config["text"], "Live ◉")
+            mock_responder.set_auto_respond.assert_called_with(True)
+            app.on_close()
+
+    def test_stt_change_persists_values_and_offers_restart_while_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            app.pipeline_ready = True
+            app.on_stt_change("local", "base")
+            app._applied_signature = app._pipeline_signature()
+            app._refresh_restart_state()
+            self.assertFalse(app.command_bar.restart_visible)
+
+            app.command_bar._handle_stt_machine("Remote")
+            self.assertEqual(app.config.transcription_mode, "remote")
+            self.assertEqual(app.command_bar.stt_model, "large-v3-turbo")
+            self.assertTrue(app.command_bar.restart_visible)
+            self.assertIn("large-v3-turbo", app.command_bar.stt_model_menu.config["values"])
+
+            app.command_bar._handle_stt_model("large-v3")
+            self.assertEqual(app.config.remote_whisper_model, "large-v3")
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["transcription_mode"], "remote")
+            self.assertEqual(saved["remote_whisper_model"], "large-v3")
+
+            app.on_stt_change("gemini", "gemini-2.5-flash")
+            self.assertEqual(app.config.gemini_transcriber_model, "gemini-2.5-flash")
+            app.on_stt_change("openai", None)
+            self.assertEqual(app.command_bar.stt_model, "whisper-1")
+
+            # Back to what the running recording was started with: no restart needed.
+            app.on_stt_change("local", "base")
+            self.assertFalse(app.command_bar.restart_visible)
+
+            app.on_stt_change("local", "small")
+            self.assertEqual(app.config.whisper_model_size, "small")
+            self.assertTrue(app.command_bar.restart_visible)
+            with patch.object(app, "_restart_pipeline") as restart:
+                app.command_bar.restart_button.config["command"]()
+                restart.assert_called_once()
+            self.assertFalse(app.paused)
+            app.on_close()
+
+    def test_ai_provider_change_keeps_active_model_inside_provider(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            app.pipeline_ready = True
+            app._applied_signature = app._pipeline_signature()
+            mock_responder = MagicMock()
+            app.responder = mock_responder
+            app.set_active_model("gemini-2.5-pro")
+
+            app.command_bar._handle_ai_provider("Claude")
+            self.assertEqual(app.config.responder_provider, "claude")
+            self.assertEqual(app.config.active_responder_model, "claude-sonnet-4-5")
+            self.assertEqual(app.command_bar.provider, "claude")
+            self.assertEqual(app.command_bar.ai_model, "claude-sonnet-4-5")
+            self.assertIn("claude-opus-4-1", app.command_bar.ai_model_menu.config["values"])
+            self.assertNotIn("gemini-2.5-pro", app.command_bar.ai_model_menu.config["values"])
+            self.assertTrue(app.command_bar.restart_visible)  # a different provider needs a new responder
+
+            app.command_bar._handle_ai_model("claude-opus-4-1")
+            self.assertEqual(app.config.active_responder_model, "claude-opus-4-1")
+            self.assertEqual(app.config.claude_responder_models[0], "claude-opus-4-1")
+            mock_responder.set_active_model.assert_called_with("claude-opus-4-1")
+
+            app.command_bar._handle_ai_provider("Gemini")
+            self.assertEqual(app.config.responder_provider, "gemini")
+            self.assertFalse(app.config.active_responder_model.startswith("claude"))
+            self.assertEqual(app.command_bar.ai_model, app.config.active_responder_model)
+            self.assertFalse(app.command_bar.restart_visible)
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["responder_provider"], "gemini")
+            app.on_close()
+
+    def test_select_prompt_profile_updates_prompts_and_persists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, _ = self._create_app(tmp)
+            mock_responder = MagicMock()
+            app.responder = mock_responder
+            profiles = app._profile_choices()
+            self.assertGreaterEqual(len(profiles), 1)
+            target_id, target_name = profiles[-1]
+            app.command_bar._handle_profile(target_name)
+            self.assertEqual(app.config.active_prompt_profile_id, target_id)
+            profile = app.config.get_prompt_profile(target_id)
+            self.assertEqual(app.config.interview_system_prompt, profile["interview_system_prompt"])
+            self.assertEqual(mock_responder.chat_system_prompt, profile["chat_system_prompt"])
+            saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["active_prompt_profile_id"], target_id)
+            app.on_close()
+
+    def test_theme_toggle_switches_palette_live_and_persists_ui_theme(self):
+        from ui import theme
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, _, root = self._create_app(tmp)
+            try:
+                self.assertEqual(app.config.ui_theme, "dark")
+                self.assertEqual(theme.COLORS["bg_app"], theme.rgb_hex(theme.PALETTES["dark"]["bg"]))
+                applied: list[str] = []
+                self._fake_ctk.set_appearance_mode = applied.append
+
+                self.assertEqual(app.toggle_theme(), "light")
+                self.assertEqual(applied, ["light"])
+                self.assertEqual(app.config.ui_theme, "light")
+                self.assertEqual(theme.COLORS["bg_app"], theme.rgb_hex(theme.PALETTES["light"]["bg"]))
+                self.assertEqual(root.config["fg_color"], theme.COLORS["bg_app"])
+                self.assertEqual(app.command_bar.theme, "light")
+                self.assertEqual(app.command_bar.theme_button.config["text"], "☾")
+                self.assertEqual(
+                    app.command_bar.rec_button.config["fg_color"],
+                    theme.rgb_hex(theme.PALETTES["light"]["accent"]),
+                )
+                saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+                self.assertEqual(saved["ui_theme"], "light")
+
+                self.assertEqual(app.toggle_theme(), "dark")
+                self.assertEqual(applied, ["light", "dark"])
+                saved = json.loads((Path(tmp) / "config.json").read_text(encoding="utf-8"))
+                self.assertEqual(saved["ui_theme"], "dark")
+                self.assertEqual(theme.COLORS["bg_app"], theme.rgb_hex(theme.PALETTES["dark"]["bg"]))
+            finally:
+                self._fake_ctk.set_appearance_mode = lambda _mode: None
+                theme.apply_palette("dark")
+                app.on_close()
+
+    def test_app_starts_in_the_persisted_light_theme(self):
+        from ui import theme
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = AppConfig(sessions_dir=str(Path(tmp) / "sessions"), ui_theme="light")
+            try:
+                app, _, _, _, root = self._create_app(tmp, config=cfg)
+                self.assertEqual(theme.current_theme(), "light")
+                self.assertEqual(root.config["fg_color"], theme.rgb_hex(theme.PALETTES["light"]["bg"]))
+                self.assertEqual(app.command_bar.theme_button.config["text"], "☾")
+                app.on_close()
+            finally:
+                theme.apply_palette("dark")
+
+    def test_clear_session_asks_for_confirmation_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app, _, _, store, _ = self._create_app(tmp)
+            app.send_chat_message("hello")  # no responder: the user message is stored, assistant errors
+            app.process_pending_events()
+            store.add_transcript("Співрозмовник", "Привіт")
+            app.transcript_pane.set_text("Співрозмовник: Привіт")
+            self.assertGreaterEqual(len(store.snapshot().chat_messages), 1)
+            old_session = store.session_id
+
+            with patch.object(self.app_mod.messagebox, "askyesno", return_value=False) as ask:
+                app.status_footer.clear_button.config["command"]()
+                ask.assert_called_once()
+            self.assertEqual(store.session_id, old_session)
+            self.assertGreaterEqual(len(store.snapshot().chat_messages), 1)
+            self.assertIn("Привіт", app.transcript_pane.get_text())
+
+            with patch.object(self.app_mod.messagebox, "askyesno", return_value=True) as ask:
+                self.assertTrue(app.confirm_clear_session())
+                self.assertEqual(ask.call_args.args[1], self.components.CLEAR_SESSION_CONFIRM)
+            app.process_pending_events()
+            self.assertNotEqual(store.session_id, old_session)
+            self.assertEqual(list(store.snapshot().chat_messages), [])
+            self.assertEqual(list(store.snapshot().transcripts), [])
+            self.assertEqual(app.chat_pane.get_messages(), [])
+            self.assertNotIn("Привіт", app.transcript_pane.get_text())
             app.on_close()

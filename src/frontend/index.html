@@ -1,6 +1,12 @@
 <!doctype html>
-<html lang="uk" class="dark">
+<html lang="uk" data-theme="dark">
   <head>
+    <script>
+      try {
+        var t = localStorage.getItem("prompter.ui_theme");
+        document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
+      } catch (e) {}
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Prompter — AI Interview & Chat Assistant</title>

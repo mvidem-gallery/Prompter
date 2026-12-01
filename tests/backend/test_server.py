@@ -1051,23 +1051,36 @@ class TestServerSecurity(unittest.TestCase):
         from starlette.websockets import WebSocketDisconnect
 
         raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
+        # The server accepts first, then closes with 4401 and sends no events.
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("ws://127.0.0.1/ws"):
-                pass
+            with raw.websocket_connect("ws://127.0.0.1/ws") as ws:
+                ws.receive_json()
         self.assertEqual(ctx.exception.code, 4401)
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("ws://127.0.0.1/ws?token=wrong"):
-                pass
+            with raw.websocket_connect("ws://127.0.0.1/ws?token=wrong") as ws:
+                ws.receive_json()
         self.assertEqual(ctx.exception.code, 4401)
         with self.assertRaises(WebSocketDisconnect) as ctx:
-            with raw.websocket_connect("ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://evil.example"}):
-                pass
+            with raw.websocket_connect(
+                "ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://evil.example"}
+            ) as ws:
+                ws.receive_json()
         self.assertEqual(ctx.exception.code, 4401)
         with raw.websocket_connect(
             "ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://localhost:5173"}
         ) as ws:
             ws.send_text("ping")
             self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+    def test_ui_theme_put_roundtrip_and_normalized(self) -> None:
+        client = TestClient(self.app)
+        self.assertEqual(client.get("/api/state").json()["config"]["ui_theme"], "dark")
+        resp = client.put("/api/config", json={"ui_theme": "light"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["config"]["ui_theme"], "light")
+        self.assertEqual(client.get("/api/state").json()["config"]["ui_theme"], "light")
+        resp = client.put("/api/config", json={"ui_theme": "neon"})
+        self.assertEqual(resp.json()["config"]["ui_theme"], "dark")
 
     def test_keys_masked_and_roundtrip(self) -> None:
         client = TestClient(self.app)

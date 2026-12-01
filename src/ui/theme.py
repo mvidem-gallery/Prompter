@@ -23,53 +23,131 @@ WINDOW_TITLE = "Prompter — AI Assistant & Live Transcript"
 WINDOW_SIZE = "1360x820"
 WINDOW_MIN_SIZE: Tuple[int, int] = (980, 620)
 
-COLORS = {
-    # Gemini-inspired dark surfaces
-    "bg_transparent": "transparent",
-    "bg_app": "#131314",
-    "bg_surface": "#1E1F20",
-    "bg_elevated": "#282A2C",
-    "bg_bubble_user": "#282A2C",
-    "bg_bubble_assistant": "#1E1F20",
-    "bg_bubble_voice": "#202833",
-    "bg_code": "#0D1117",
-    "bg_input": "#1E1F20",
-    "bg_pill_idle": "#282A2C",
-    # Borders & dividers
-    "border_subtle": "#333537",
-    "border_focus": "#8AB4F8",
-    # Gemini accents & status indicators
-    "accent_gemini": "#8AB4F8",
-    "accent_gemini_hover": "#A8C7FA",
-    "accent_gemini_muted": "#1B3A5C",
-    "accent_sparkle": "#A8C7FA",
-    "accent_recording": "#F28B82",
-    "accent_live": "#81C995",
-    "accent_voice": "#81C995",
-    # Text
-    "text_primary": "#E3E3E3",
-    "text_secondary": "#C4C7C5",
-    "text_muted": "#8E918F",
-    "text_transcript": "#F1F3F4",
-    "text_response": "#A8C7FA",
-    "text_code": "#E6EDF3",
-    "text_math": "#F1F3F4",
-    "text_log": "#C4C7C5",
-    # Buttons
-    "btn_secondary": "#282A2C",
-    "btn_secondary_hover": "#37393C",
-    "btn_danger": "#3C2525",
-    "btn_danger_hover": "#533131",
-    "btn_neutral": "#282A2C",
-    "btn_neutral_hover": "#37393C",
-    "btn_paused": "#4E3A16",
-    "btn_error": "#521B1B",
-    "btn_error_hover": "#6B2424",
-    # Log levels
-    "log_info": "#C4C7C5",
-    "log_warning": "#FCD34D",
-    "log_error": "#F28B82",
+# React CSS variables (src/frontend/src/index.css) as RGB triples; hex colors are derived from these.
+PALETTES: dict[str, dict[str, Tuple[int, int, int]]] = {
+    "dark": {
+        "bg": (18, 19, 21),
+        "surface": (30, 31, 34),
+        "elevated": (41, 43, 47),
+        "hover": (54, 57, 62),
+        "border": (64, 68, 74),
+        "accent": (138, 180, 248),
+        "accent_hover": (168, 199, 250),
+        "purple": (197, 138, 249),
+        "text": (232, 234, 237),
+        "muted": (157, 163, 170),
+        "code": (14, 15, 17),
+        "user_bubble": (44, 46, 51),
+        "success": (129, 201, 149),
+        "warn": (253, 214, 99),
+        "danger": (242, 139, 130),
+    },
+    "light": {
+        "bg": (244, 246, 250),
+        "surface": (255, 255, 255),
+        "elevated": (236, 240, 246),
+        "hover": (224, 229, 238),
+        "border": (203, 209, 221),
+        "accent": (26, 94, 200),
+        "accent_hover": (18, 72, 160),
+        "purple": (124, 58, 190),
+        "text": (28, 31, 38),
+        "muted": (82, 89, 102),
+        "code": (22, 24, 28),
+        "user_bubble": (226, 235, 252),
+        "success": (22, 112, 56),
+        "warn": (138, 90, 0),
+        "danger": (183, 28, 28),
+    },
 }
+THEME_NAMES: tuple[str, ...] = ("dark", "light")
+DEFAULT_THEME = "dark"
+
+
+def rgb_hex(rgb: Tuple[int, int, int]) -> str:
+    """Convert an RGB triple to an uppercase #RRGGBB string."""
+    return "#{:02X}{:02X}{:02X}".format(*rgb)
+
+
+def _mix(fg: Tuple[int, int, int], bg: Tuple[int, int, int], alpha: float) -> Tuple[int, int, int]:
+    """Blend fg over bg (like Tailwind `color/alpha`)."""
+    r, g, b = (int(round(f * alpha + c * (1.0 - alpha))) for f, c in zip(fg, bg))
+    return (r, g, b)
+
+
+def normalize_theme(value: Any) -> str:
+    """Return 'dark' or 'light' (anything else falls back to dark)."""
+    clean = str(value or "").strip().lower()
+    return clean if clean in THEME_NAMES else DEFAULT_THEME
+
+
+def build_colors(name: str) -> dict[str, str]:
+    """Build the COLORS token map for a palette name."""
+    p = PALETTES[normalize_theme(name)]
+    bg, surface, elevated = p["bg"], p["surface"], p["elevated"]
+    return {
+        "bg_transparent": "transparent",
+        "bg_app": rgb_hex(bg),
+        "bg_surface": rgb_hex(surface),
+        "bg_elevated": rgb_hex(elevated),
+        "bg_bubble_user": rgb_hex(p["user_bubble"]),
+        "bg_bubble_assistant": rgb_hex(surface),
+        "bg_bubble_voice": rgb_hex(elevated),
+        "bg_code": rgb_hex(p["code"]),
+        "bg_input": rgb_hex(surface),
+        "bg_pill_idle": rgb_hex(elevated),
+        "border_subtle": rgb_hex(p["border"]),
+        "border_focus": rgb_hex(p["accent"]),
+        "accent_gemini": rgb_hex(p["accent"]),
+        "accent_gemini_hover": rgb_hex(p["accent_hover"]),
+        "accent_gemini_muted": rgb_hex(_mix(p["accent"], surface, 0.25)),
+        "accent_sparkle": rgb_hex(p["accent_hover"]),
+        "accent_recording": rgb_hex(p["danger"]),
+        "accent_live": rgb_hex(p["success"]),
+        "accent_voice": rgb_hex(p["success"]),
+        "text_primary": rgb_hex(p["text"]),
+        "text_secondary": rgb_hex(p["text"]),
+        "text_muted": rgb_hex(p["muted"]),
+        "text_transcript": rgb_hex(p["text"]),
+        "text_response": rgb_hex(p["accent"]),
+        "text_code": "#E6EDF3",
+        "text_math": rgb_hex(p["text"]),
+        "text_log": rgb_hex(p["muted"]),
+        "btn_secondary": rgb_hex(elevated),
+        "btn_secondary_hover": rgb_hex(p["hover"]),
+        "btn_danger": rgb_hex(_mix(p["danger"], surface, 0.2)),
+        "btn_danger_hover": rgb_hex(_mix(p["danger"], surface, 0.32)),
+        "btn_neutral": rgb_hex(elevated),
+        "btn_neutral_hover": rgb_hex(p["hover"]),
+        "btn_paused": rgb_hex(_mix(p["warn"], surface, 0.25)),
+        "btn_error": rgb_hex(_mix(p["danger"], surface, 0.3)),
+        "btn_error_hover": rgb_hex(_mix(p["danger"], surface, 0.42)),
+        "log_info": rgb_hex(p["muted"]),
+        "log_warning": rgb_hex(p["warn"]),
+        "log_error": rgb_hex(p["danger"]),
+        "on_accent": rgb_hex(bg),
+    }
+
+
+def build_status_styles(name: str) -> dict[str, Tuple[str, str]]:
+    """Build the (background, foreground) status pill map for a palette name."""
+    p = PALETTES[normalize_theme(name)]
+    surface, elevated = p["surface"], p["elevated"]
+
+    def pair(key: str) -> Tuple[str, str]:
+        return (rgb_hex(_mix(p[key], surface, 0.2)), rgb_hex(p[key]))
+
+    return {
+        "idle": (rgb_hex(elevated), rgb_hex(p["muted"])),
+        "busy": pair("accent"),
+        "ok": pair("success"),
+        "warn": pair("warn"),
+        "error": pair("danger"),
+        "info": (rgb_hex(elevated), rgb_hex(p["text"])),
+    }
+
+
+COLORS: dict[str, str] = build_colors(DEFAULT_THEME)
 
 FONTS = {
     "title": ("Segoe UI", 18, "bold"),
@@ -116,20 +194,104 @@ SPACING = {
     "message_gap": 14,
 }
 
-STATUS_STYLES: dict[str, Tuple[str, str]] = {
-    "idle": ("#282A2C", "#8E918F"),
-    "busy": ("#1B3A5C", "#8AB4F8"),
-    "ok": ("#183B2B", "#81C995"),
-    "warn": ("#4A3512", "#FCD34D"),
-    "error": ("#521B1B", "#F28B82"),
-    "info": ("#282A2C", "#C4C7C5"),
-}
+STATUS_STYLES: dict[str, Tuple[str, str]] = build_status_styles(DEFAULT_THEME)
 
 LOG_TAG_COLORS: dict[str, str] = {
     "INFO": COLORS["log_info"],
     "WARNING": COLORS["log_warning"],
     "ERROR": COLORS["log_error"],
 }
+
+_current_theme = DEFAULT_THEME
+
+
+def current_theme() -> str:
+    """Return the name of the active palette."""
+    return _current_theme
+
+
+def apply_palette(name: str) -> dict[str, str]:
+    """Switch the active palette in place and return `{old_hex: new_hex}` for re-coloring widgets.
+
+    COLORS, STATUS_STYLES and LOG_TAG_COLORS are mutated in place so modules holding references see the update.
+    """
+    global _current_theme
+    target = normalize_theme(name)
+    old_values = list(COLORS.values()) + [c for pair in STATUS_STYLES.values() for c in pair]
+    new_colors = build_colors(target)
+    new_status = build_status_styles(target)
+    new_values = list(new_colors.values()) + [c for pair in new_status.values() for c in pair]
+    color_map: dict[str, str] = {}
+    for old, new in zip(old_values, new_values):
+        if old.startswith("#") and old.upper() != new.upper():
+            color_map.setdefault(old.upper(), new)
+    COLORS.clear()
+    COLORS.update(new_colors)
+    STATUS_STYLES.clear()
+    STATUS_STYLES.update(new_status)
+    LOG_TAG_COLORS.update(
+        {"INFO": COLORS["log_info"], "WARNING": COLORS["log_warning"], "ERROR": COLORS["log_error"]}
+    )
+    _current_theme = target
+    return color_map
+
+
+_COLOR_OPTIONS: tuple[str, ...] = (
+    "fg_color",
+    "text_color",
+    "hover_color",
+    "border_color",
+    "button_color",
+    "button_hover_color",
+    "dropdown_fg_color",
+    "dropdown_hover_color",
+    "dropdown_text_color",
+    "progress_color",
+    "scrollbar_button_color",
+    "scrollbar_button_hover_color",
+    "checkmark_color",
+)
+
+
+def recolor_widget_tree(root: Any, color_map: dict[str, str]) -> int:
+    """Recursively remap color options of `root` and its descendants using `{old_hex: new_hex}`.
+
+    Widgets exposing a `recolor(color_map)` method also get it called (for tags etc.).
+    Returns the number of option updates applied; unsupported widgets are skipped.
+    """
+    changed = 0
+    stack = [root]
+    while stack:
+        widget = stack.pop()
+        updates: dict[str, str] = {}
+        for option in _COLOR_OPTIONS:
+            try:
+                value = widget.cget(option)
+            except Exception:
+                continue
+            if isinstance(value, str) and value.upper() in color_map:
+                updates[option] = color_map[value.upper()]
+        if updates:
+            try:
+                widget.configure(**updates)
+                changed += len(updates)
+            except Exception:
+                pass
+        recolor = getattr(widget, "recolor", None)
+        if callable(recolor):
+            try:
+                recolor(color_map)
+            except Exception:
+                pass
+        children: Any = ()
+        try:
+            children = widget.winfo_children()
+        except Exception:
+            children = getattr(widget, "children", ()) or ()
+        if isinstance(children, dict):
+            children = list(children.values())
+        stack.extend(c for c in children if c is not None)
+    return changed
 
 
 def get_status_style(kind: str) -> Tuple[str, str]:

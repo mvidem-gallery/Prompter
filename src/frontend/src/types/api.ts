@@ -64,6 +64,8 @@ export interface AppConfig {
   mic_device_index: number | null;
   speaker_device_index: number | null;
   sessions_dir: string;
+  /** UI color theme; added by the backend (Prompt 0003). Absent on older servers → "dark". */
+  ui_theme?: "dark" | "light" | string;
 }
 
 export interface AudioDeviceInfo {
