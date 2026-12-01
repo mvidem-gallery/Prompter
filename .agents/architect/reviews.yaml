@@ -15,3 +15,8 @@ reviews:
     commit_sha: f381502
     patch_id: 3f5d6b0ce35d7d567f7678bb1453993080eea816
     notes: Token middleware on /api/*, WS token+Origin check, TrustedHost, masked keys with echo-ignore; contract documents all. Follow-up (in bug-fixes) - drop "testserver" from production ALLOWED_HOSTS; tests should pass it explicitly.
+  fe-0002:
+    verdict: reviewed-ok
+    commit_sha: 6cd085f
+    patch_id: null
+    notes: B3 feed merges state.responses and live frames no longer toggle generating; B5 per-component status map; B6 main.py fails fast with port fallback; B7 confirm before clearing the session.
