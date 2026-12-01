@@ -22,6 +22,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _SRC_DIR = str(REPO_ROOT / "src")
@@ -160,6 +161,24 @@ def _fake_device_lister() -> AudioDevicesResponse:
     )
 
 
+E2E_TOKEN = "e2e-token"
+_E2E_HOSTS = ("testserver", "127.0.0.1", "localhost")
+
+
+def _make_app(runtime):
+    return create_app(
+        runtime=runtime,
+        frontend_dist_dir=FRONTEND_DIST,
+        auth_token=E2E_TOKEN,
+        allowed_hosts=_E2E_HOSTS,
+    )
+
+
+def _make_client(app, token: str | None = E2E_TOKEN) -> TestClient:
+    headers = {"X-Prompter-Token": token} if token else {}
+    return TestClient(app, headers=headers)
+
+
 class ReactFastApiE2ETests(unittest.TestCase):
     """End-to-end verification of FastAPI + WebSocket + built React dist + main.py."""
 
@@ -198,9 +217,9 @@ class ReactFastApiE2ETests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             runtime, cfg_path, responder = self._make_runtime(tmp)
-            app = create_app(runtime=runtime, frontend_dist_dir=FRONTEND_DIST)
+            app = _make_app(runtime)
 
-            with TestClient(app) as client:
+            with _make_client(app) as client:
                 # 1. Built React index.html served at /
                 root_resp = client.get("/")
                 self.assertEqual(root_resp.status_code, 200)
@@ -236,7 +255,7 @@ class ReactFastApiE2ETests(unittest.TestCase):
                 self.assertEqual(reloaded.active_responder_model, "gemini-4-hydrogen")
 
                 # 4. WebSocket live transcript + streaming chat with LaTeX
-                with client.websocket_connect("/ws") as ws:
+                with client.websocket_connect(f"/ws?token={E2E_TOKEN}") as ws:
                     runtime.event_bus.publish(
                         TOPIC_TRANSCRIPT,
                         {
@@ -303,7 +322,7 @@ class ReactFastApiE2ETests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             runtime, _cfg_path, _responder = self._make_runtime(tmp)
-            app = create_app(runtime=runtime, frontend_dist_dir=FRONTEND_DIST)
+            app = _make_app(runtime)
 
             def _wait_for_session_event(ws, expected_type: str, timeout_s: float = 3.0) -> dict:
                 deadline = time.time() + timeout_s
@@ -314,8 +333,8 @@ class ReactFastApiE2ETests(unittest.TestCase):
                         return evt
                 self.fail(f"Timed out waiting for TOPIC_SESSION event type={expected_type!r}")
 
-            with TestClient(app) as client:
-                with client.websocket_connect("/ws") as ws:
+            with _make_client(app) as client:
+                with client.websocket_connect(f"/ws?token={E2E_TOKEN}") as ws:
                     send_resp = client.post(
                         "/api/chat/send",
                         json={"message": "Тест синхронізації сесії", "include_transcript_context": False},
@@ -338,7 +357,7 @@ class ReactFastApiE2ETests(unittest.TestCase):
         """Verify POST/PATCH/DELETE /api/context/files, /ws updates, GET /api/state, and chat injection."""
         with tempfile.TemporaryDirectory() as tmp:
             runtime, _cfg_path, responder = self._make_runtime(tmp)
-            app = create_app(runtime=runtime, frontend_dist_dir=FRONTEND_DIST)
+            app = _make_app(runtime)
 
             def _wait_for_context_event(ws, expected_count: int, timeout_s: float = 3.0) -> dict:
                 deadline = time.time() + timeout_s
@@ -353,8 +372,8 @@ class ReactFastApiE2ETests(unittest.TestCase):
                         return evt
                 self.fail(f"Timed out waiting for context_files_updated with {expected_count} files")
 
-            with TestClient(app) as client:
-                with client.websocket_connect("/ws") as ws:
+            with _make_client(app) as client:
+                with client.websocket_connect(f"/ws?token={E2E_TOKEN}") as ws:
                     # 1. Upload text + PNG context files
                     upload_resp = client.post(
                         "/api/context/files",
@@ -435,6 +454,27 @@ class ReactFastApiE2ETests(unittest.TestCase):
 
                     state_after_clear = client.get("/api/state").json()
                     self.assertEqual(state_after_clear["context_files"], [])
+
+    def test_api_and_ws_reject_missing_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime, _cfg_path, _responder = self._make_runtime(tmp)
+            app = _make_app(runtime)
+
+            with _make_client(app, token=None) as client:
+                self.assertEqual(client.get("/api/state").status_code, 401)
+                self.assertEqual(
+                    client.get("/api/state", headers={"X-Prompter-Token": "wrong"}).status_code,
+                    401,
+                )
+                with self.assertRaises(WebSocketDisconnect):
+                    with client.websocket_connect("/ws") as ws:
+                        ws.receive_json()
+                with self.assertRaises(WebSocketDisconnect):
+                    with client.websocket_connect("/ws?token=wrong") as ws:
+                        ws.receive_json()
+                # Sanity: the right token is accepted.
+                ok = client.get("/api/state", headers={"X-Prompter-Token": E2E_TOKEN})
+                self.assertEqual(ok.status_code, 200)
 
     def test_main_cli_default_webview_vs_legacy_tk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
