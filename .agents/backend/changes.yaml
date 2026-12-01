@@ -16,7 +16,7 @@ changes:
   - id: be-0003
     class: big
     branch: work/0003/backend/ui-theme
-    status: active
+    status: merged
     prompt: "0003"
     summary: ui_theme config field (dark/light, normalized) in AppConfig, ConfigUpdateRequest and update_config; /ws bad token or foreign Origin is now accepted then closed with 4401 (contract change)
     why_safe: null
