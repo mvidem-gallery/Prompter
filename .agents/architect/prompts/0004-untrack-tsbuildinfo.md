@@ -1,5 +1,5 @@
 # Prompt 0004: Untrack tsconfig.tsbuildinfo
-Status: open
+Status: done
 Branch: prompt/0004-untrack-tsbuildinfo
 Opened: 2026-12-01
 
@@ -12,3 +12,4 @@ dev checkout) and ignore it.
    `src/frontend/.gitignore`. The file stays on disk.
 
 ## Summary
+Untracked src/frontend/tsconfig.tsbuildinfo and ignored *.tsbuildinfo (fe-0006); the frontend tests pass (104).

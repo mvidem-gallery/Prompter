@@ -55,3 +55,8 @@ reviews:
     commit_sha: 342e30a
     patch_id: null
     notes: Two e2e assertions repointed from the removed model_selector/header_bar to command_bar; test-only.
+  fe-0006:
+    verdict: reviewed-ok
+    commit_sha: a331ad7
+    patch_id: null
+    notes: Index-only removal of src/frontend/tsconfig.tsbuildinfo; *.tsbuildinfo added to src/frontend/.gitignore.
