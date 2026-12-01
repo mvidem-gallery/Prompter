@@ -1,10 +1,6 @@
 # 🎧 Prompter
 
-Prompter is a live transcription and AI response assistant for Windows that captures both your microphone input (**You**) and system speaker output (**Speaker**) in real time.
-
-## Sponsored By: Recall.ai - Meeting Transcription API
-
-If you’re working with speech detection or transcription for meetings, consider checking out [Recall.ai](https://www.recall.ai/product/meeting-transcription-api/?utm_source=github&utm_medium=sponsorship&utm_campaign=sevask-ecoute), an API that works with Zoom, Google Meet, Microsoft Teams, and more. Recall.ai diarizes by pulling the speaker data and separate audio streams from the meeting platforms, which means 100% accurate speaker diarization with actual speaker names and speaker emails.
+Prompter is a live transcription and AI assistant for Windows. It listens to your microphone (**You**) and to the sound playing on your computer (**Speaker**), turns both into a running transcript, and uses an AI model (Gemini or Claude) to suggest answers in real time. You can also chat with the model, attach files as context, and export the whole session.
 
 ## 📖 Demo
 
@@ -12,170 +8,182 @@ https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
 
 ---
 
-## 🏗️ Architecture
+## 📋 Requirements
 
-Prompter is structured around a modular separation between audio/transcription/AI services + FastAPI/WebSocket bridge (`src/backend/`), the React + TypeScript + KaTeX desktop UI (`src/frontend/` + root `main.py` via `pywebview`), and developer tooling (`scripts/`):
-
-- **Runtime:** Python 3.10+ (Windows, WASAPI loopback via `PyAudioWPatch`)
-- **Backend Server:** `FastAPI`, `uvicorn`, `websockets` (`src/backend/server/`) exposing REST (`/api/*`), live WebSocket (`/ws`), and static `src/frontend/dist/` serving
-- **Desktop UI:** React 18 + TypeScript + Tailwind CSS + Vite + KaTeX (`src/frontend/`) hosted in a native `pywebview` window (`main.py`), with legacy `customtkinter` fallback (`--legacy-tk`)
-- **Audio & Transcription:** `PyAudioWPatch`, `faster-whisper`, `google-genai` (Gemini), `openai`
-- **Tests:** Python `unittest` (compatible with `pytest`) + TypeScript/Vite build check (`tsc -b && vite build`)
-
-### Key Features
-
-- **Unified Single-Window AI Chat (`ChatPane` & `ChatComposer`):** Voice-recognized speaker questions, live streaming AI hints, and typed multi-turn chat all render in one unified `ChatPane` feed with optional **Use transcript context** toggle, quick-action prompt chips, stop/regenerate/new-chat controls, a collapsible `TranscriptPane` toggle (`Сховати транскрипт` / `Показати транскрипт`), and Markdown/JSON session export.
-- **Expanded Gemini Model Catalog & Quick Switcher:** Curated `AVAILABLE_GEMINI_MODELS` (e.g., `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-hydrogen`) and `AVAILABLE_GEMINI_TRANSCRIBER_MODELS` with a quick model selector in the main window, dropdown + custom model entry in `SettingsModal`, and automatic fallback persisted via `active_responder_model`.
-- **Per-Widget UI Scaling (`ScalePopover`):** Independent scaling (`0.75x`–`1.60x`) for `header`, `toolbar`, `transcript`, `chat`, `composer`, and `logs` via the `Aa Масштаб` popover, with one-click reset and automatic persistence in `config.json` (`widget_scales`).
-- **LaTeX Formula & Code Rendering (`KaTeX` + `highlight.js`):** Inline (`$...$`) and block (`$$...$$`) LaTeX math expressions rendered natively in the React UI with KaTeX (`remark-math` + `rehype-katex`), alongside syntax-highlighted code blocks (`rehype-highlight`) with one-click copy.
-- **Cursor-Based Pane Resizing (`layout_ratios`):** Draggable horizontal and vertical splitters between `TranscriptPane` and `ChatPane`, above `ChatComposer`, and above `LogDrawer`, with clamped pane sizes automatically persisted in `config.json` (`layout_ratios`).
-- **Instrument Controls:**
-  - `HeaderBar`: segmented status pills (`Audio`, `Whisper`, `Gemini`), live audio activity indicator, and Settings modal trigger.
-  - `Toolbar`: pause/resume capture, manual response trigger, auto-respond toggle, response interval slider, microphone toggle, log drawer toggle (with error count badge), and session export.
-  - `TranscriptPane`: collapsible live transcript feed with search/filter and one-click copy.
-  - `LogDrawer`: structured real-time process logs hidden by default on startup to maximize workspace area and toggled on/off from the toolbar.
-
-### Folder Structure
-
-```text
-prompter/
-├── main.py                          # Application entrypoint (FastAPI + pywebview, or --legacy-tk)
-├── src/
-│   ├── backend/                     # Core audio, transcription, AI, session & server services
-│   │   ├── core/
-│   │   │   ├── config.py            # Dataclass settings, JSON persistence, key loading
-│   │   │   ├── events.py            # Thread-safe EventBus & AppState / StatusStore
-│   │   │   └── logging.py           # Structured logger emitting to EventBus
-│   │   ├── audio/
-│   │   │   ├── devices.py           # Loopback & microphone device discovery
-│   │   │   ├── recorder.py          # PyAudioWPatch recorder
-│   │   │   └── transcriber.py       # Phrase segmentation, energy gating, queue worker
-│   │   ├── providers/
-│   │   │   ├── base.py              # TranscriberProvider & ResponderProvider protocols
-│   │   │   ├── whisper_local.py     # Local faster-whisper transcription provider
-│   │   │   ├── gemini.py            # Gemini transcription, streaming responder & chat
-│   │   │   └── openai_whisper.py    # OpenAI Whisper API transcription provider
-│   │   ├── session/
-│   │   │   ├── store.py             # Transcript, Q&A & AI chat history store
-│   │   │   └── exporter.py          # Markdown / plain-text / JSON session export
-│   │   └── server/
-│   │       ├── app.py               # FastAPI REST endpoints & static src/frontend/dist serving
-│   │       ├── schemas.py           # Pydantic request/response schemas
-│   │       └── ws.py                # WebSocketHub broadcasting EventBus events
-│   ├── frontend/                    # React + TypeScript + Tailwind + Vite + KaTeX UI
-│   │   ├── package.json             # Frontend dependencies & build scripts
-│   │   ├── vite.config.ts           # Vite config & dev proxy to FastAPI
-│   │   ├── src/                     # React components, hooks, REST/WS client & types
-│   │   └── dist/                    # Production static bundle served by FastAPI
-│   ├── ui/                          # Legacy CustomTkinter desktop UI (--legacy-tk fallback)
-│   └── custom_speech_recognition/   # Speech recognition audio helpers
-├── scripts/
-│   ├── build_exe.py                 # PyInstaller --onedir Windows Prompter.exe builder
-│   ├── remote_whisper_server.py     # Standalone GPU STT server for remote RTX 3090 host
-│   └── run_tests.py                 # Unified syntax check, frontend build & unittest runner
-├── tests/
-│   ├── backend/                     # Backend & FastAPI server unit tests
-│   ├── frontend/                    # Main entrypoint, React scaffold & legacy UI tests
-│   └── e2e/                         # End-to-end FastAPI, WebSocket, chat & launch smoke tests
-└── requirements.txt
-```
-
----
-
-## 🚀 Getting Started
-
-### 📋 Prerequisites
-
+- **Windows** (speaker capture uses WASAPI loopback)
 - **Python 3.10+**
-- **Node.js 18+ & npm** (for building the React + TypeScript + Vite frontend bundle)
-- **Windows OS** (required for WASAPI speaker loopback via `PyAudioWPatch`)
-- **FFmpeg** (required for audio decoding/processing)
-- *(Optional)* API keys for cloud providers:
-  - **Google Gemini API key** (for Gemini transcription/responses)
-  - **OpenAI API key** (for OpenAI Whisper API transcription)
+- **Node.js 18+ and npm** (to build the web UI once)
+- **FFmpeg** for audio decoding. If it is missing, install it from an Administrator PowerShell with [Chocolatey](https://chocolatey.org/):
 
-If FFmpeg is not installed on Windows, you can install it via [Chocolatey](https://chocolatey.org/) in an Administrator PowerShell:
+  ```powershell
+  choco install ffmpeg
+  ```
 
-```powershell
-choco install ffmpeg
-```
+- *(Optional)* API keys for cloud providers: **Google Gemini**, **OpenAI** (Whisper API transcription) and **Anthropic Claude**. Local Whisper transcription works without any key, but AI answers need a Gemini or Claude key.
 
-### 🔧 Installation
-
-1. Clone the repository and enter the directory:
-
-   ```powershell
-   git clone https://github.com/SevaSk/prompter
-   cd prompter
-   ```
-
-2. Create and activate a virtual environment (recommended):
-
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-3. Install Python dependencies:
-
-   ```powershell
-   pip install -r requirements.txt
-   ```
-
-4. Install frontend dependencies and build the production React bundle (`src/frontend/dist/`):
-
-   ```powershell
-   Push-Location src/frontend
-   npm ci
-   npm run build
-   Pop-Location
-   ```
-
-5. *(Optional)* Configure API keys in `keys.py` (git-ignored) or environment variables:
-
-   ```python
-   # keys.py
-   OPENAI_API_KEY = "your-openai-api-key"
-   GEMINI_API_KEY = "your-gemini-api-key"
-   ```
-
-### 🎬 Running Prompter
-
-Start the desktop application (FastAPI + React UI inside a native `pywebview` window):
+## 🚀 Install and first run
 
 ```powershell
+git clone <repository-url>
+cd prompter
+
+# Create and activate a virtual environment (recommended)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Python dependencies
+pip install -r requirements.txt
+
+# Build the web UI (creates src/frontend/dist/)
+Push-Location src/frontend
+npm ci
+npm run build
+Pop-Location
+
+# Start the app
 python main.py
 ```
 
-To enable cloud API mode (`--api` / `--gemini`):
+Prompter opens in its own desktop window. Enter your API keys in **Налаштування** (see below), or put them in a git-ignored `keys.py` or in environment variables:
+
+```python
+# keys.py
+OPENAI_API_KEY = "your-openai-api-key"
+GEMINI_API_KEY = "your-gemini-api-key"
+```
+
+### Launch flags
+
+| Flag | Effect |
+| :-- | :-- |
+| `--api` (or `--gemini`) | Start with Gemini cloud transcription |
+| `--openai` | Start with OpenAI Whisper transcription |
+| `--local` | Start with local Whisper transcription (the default) |
+| `--mic` | Start with the microphone enabled |
+| `--port <N>` | Bind the local server to an explicit port |
+| `--config <path>` | Use a different `config.json` |
+| `--legacy-tk` | Use the older CustomTkinter window instead of the web UI |
 
 ```powershell
 python main.py --api
-```
-
-Optional launch flags:
-
-```powershell
-# Bind the local FastAPI server to an explicit port
 python main.py --port 8765
-
-# Launch the legacy CustomTkinter desktop UI instead of pywebview
 python main.py --legacy-tk
 ```
 
-For frontend UI development with hot-module reload, run `npm run dev` inside `src/frontend/` alongside the FastAPI backend.
+## 🖥️ Using the app
 
-### 📦 Building Standalone Windows Executable (`Prompter.exe`)
+The interface labels are in Ukrainian; they are quoted below exactly as they appear.
 
-Install PyInstaller in your active virtual environment (if not already installed):
+### Top bar (`Командна панель`)
+
+- **REC** starts and stops recording. While recording it shows a timer; the shortcut is `Ctrl+Shift+R`.
+- **Live** switches automatic AI answers on and off while transcription is running. With Live on, the transcript is listed per speaker with timestamps; with it off, it is shown as continuous text.
+- **Mic** switches your microphone on and off (the Speaker side is captured via system loopback).
+- **Profile chip** (profile name with ▾, tooltip `Профіль промптів`) picks the active prompt profile. `Керувати…` opens the profile manager and `Новий профіль` creates a profile.
+- **STT chip** (`STT: <mode> · <model>`) picks the speech-to-text engine: `Local`, `Remote`, `Gemini` or `OpenAI`, the model and the language (for example `uk`, `en`, `auto`). For `Remote` it also shows the connection status and a `Тест з'єднання` button. If you change engine or model while recording, a notice appears with `Застосувати й перезапустити запис`. `Детальні налаштування…` opens the matching part of Settings.
+- **AI chip** (`AI: <model>`) picks the answer provider (`Gemini` or `Claude`), the model, or a custom model name.
+- The sun/moon button switches between dark and light theme, and the gear button (`Налаштування`) opens Settings.
+
+### Transcript (`Транскрипт розмови`)
+
+- Shows what was heard, with an entry counter. Use `Пошук у транскрипті...` to filter by text or speaker.
+- Copy the transcript with the copy button, empty it with `Очистити`, and collapse or expand the pane with the panel button (`Згорнути транскрипт` / `Показати транскрипт`).
+- The `Нове повідомлення` box at the bottom collects new lines automatically. `Надіслати` sends them to the chat; `Очистити` discards them.
+- Select any text in the transcript and a small menu appears: **Select** puts the text into the chat input, **Send selected** sends it to the AI right away.
+
+### Chat (`Чат та AI-підказки`)
+
+- Questions heard in the conversation, live AI hints, and the questions you type all appear in one feed. Answers support Markdown, code blocks and LaTeX formulas, and show the model name and response time.
+- Type in the input box: `Enter` sends, `Shift+Enter` adds a new line, `Ctrl+K` focuses the input.
+- Quick chips `Поясни`, `Формула`, `Код` and `Підсумуй` prefill a ready-made prompt.
+- The checkbox `Контекст транскрипту` includes the transcript in what the AI sees.
+- The paperclip attaches context files (text, code, PDF, images); you can also drag files onto the input. Click a file chip to switch it on or off for the context, or remove it with ×.
+- While an answer is being generated, the send button becomes a stop button (`Зупинити генерацію`; `Esc` also stops). Under the last answer, `Копіювати` copies it and `Повторити` generates it again.
+- `Очистити чат` empties the chat history.
+
+### Prompt profiles
+
+A profile is a pair of system prompts: instructions for live hints and instructions for the chat. The window `Профілі промптів AI` lists built-in templates (`Технічна співбесіда`, `Студент / Навчання`) and your own profiles. You can create (`+ Новий профіль`), clone, edit, delete or reset a profile, and activate it with `Активувати` (or `Зберегти та активувати`). The prompts can also be edited directly in Settings, and `Зберегти як профіль` saves them as a new profile.
+
+### Settings (`Налаштування Prompter`)
+
+- **Режим STT** — `Local Whisper`, `Remote GPU (SSH)`, `Gemini Audio` or `OpenAI Whisper`, plus the transcription language and the model for each mode.
+- **Провайдер AI-відповідей** and the active model, with the option to add your own model name.
+- **API-ключі (AI моделі)** — `Gemini API Key`, `Anthropic / Claude API Key`, `OpenAI API Key`. An empty field falls back to `keys.py` or environment variables.
+- **Системний звук (Loopback)** and **Мікрофон** — pick audio devices, or keep `За замовчуванням`.
+- **Чутливість аудіо (Energy Threshold)** — 100 to 4000; lower is more sensitive.
+- **Авто-підказки під час інтерв'ю** and **Макс. повідомлень у контексті чату**.
+- **Системний промпт інтерв'ю** and **Системний промпт чату**.
+
+Press `Зберегти` to apply changes, or `Скасувати` to discard them.
+
+### Bottom bar, scaling, logs and export
+
+- The status bar shows `Audio`, `Whisper` and `AI` status with colored dots, and the WebSocket connection state.
+- `export ▾` saves the session as `Markdown (.md)` or `JSON (.json)`. `Очистити сесію` deletes the transcript, chat and context files after confirmation.
+- `logs` shows or hides the event log (`Журнал подій`), which can be filtered by `ALL`, `INFO`, `WARNING` and `ERROR`; a red badge counts errors.
+- `Aa` opens `Масштаб віджетів`: separate sliders (75%–160%) for the top bar, transcript, chat, input and logs, and `100%` resets them.
+- Drag the splitters between panes to resize them. Scales and pane sizes are remembered between runs.
+
+## 🖥️ Optional: remote GPU speech-to-text
+
+Prompter can send audio to a remote machine with an NVIDIA GPU for faster, more accurate Whisper transcription. The connection goes through an SSH tunnel.
+
+### 1. Set up the remote machine
+
+Copy `scripts/remote_whisper_server.py` to the remote machine and install its dependencies in a Python 3.10+ environment with CUDA support:
+
+```bash
+pip install fastapi uvicorn python-multipart faster-whisper
+```
+
+Start the server bound to `127.0.0.1` (recommended when tunneling over SSH). `--project-dir` or `--model-dir` choose where models and the HuggingFace cache are stored:
+
+```bash
+# Store models in /data/prompter/models and HF_HOME in /data/prompter/.cache/huggingface
+python remote_whisper_server.py --project-dir /data/prompter --model large-v3-turbo
+
+# Or give an explicit model directory and an optional Bearer token
+python remote_whisper_server.py \
+  --host 127.0.0.1 \
+  --port 8766 \
+  --model large-v3-turbo \
+  --model-dir /data/whisper-models \
+  --api-key "your-secret-token"
+```
+
+Environment variable fallbacks: `PROMPTER_REMOTE_DIR` (for `--project-dir`), `PROMPTER_MODEL_DIR` (for `--model-dir`) and `PROMPTER_REMOTE_STT_TOKEN` (for `--api-key`).
+
+The server exposes `GET /health` (GPU and model diagnostics) and `POST /transcribe` (multipart audio upload).
+
+### 2. Connect from Windows
+
+**Option A: manual SSH port forward**
+
+```powershell
+ssh -N -L 8766:127.0.0.1:8766 user@gpu-host
+```
+
+In **Налаштування → Режим STT** choose `Remote GPU (SSH)`, set **Server URL** to `http://127.0.0.1:8766`, and press `Перевірити з'єднання`.
+
+**Option B: built-in Auto-SSH tunnel**
+
+In **Налаштування → Режим STT → Remote GPU (SSH)**:
+
+1. Tick `Auto-SSH Tunnel (автоматичний ssh -N -L тунель)`.
+2. Fill in **SSH Host** (for example `user@gpu-host`, or a host alias from your SSH config; key-based login is needed), **SSH Port** (`22`), **Local Port** (`8766`) and **Remote Port** (`8766`). **Remote Working Dir** and **Remote Start Command** are optional.
+3. Set **Server URL** to `http://127.0.0.1:8766`, choose the remote Whisper model, and enter the **API Token** if you started the server with `--api-key`.
+4. Press `Перевірити з'єднання`. A successful test shows `З'єднано` with the GPU name, model and latency; a failure shows the error.
+
+You can also run the test from the STT chip in the top bar (`Тест з'єднання`).
+
+## 📦 Building `Prompter.exe`
+
+Install PyInstaller in your virtual environment, then build the `--onedir` bundle (`dist/Prompter/Prompter.exe`):
 
 ```powershell
 pip install pyinstaller
-```
 
-Build the standalone `--onedir` bundle (`dist/Prompter/Prompter.exe`) using `scripts/build_exe.py`:
-
-```powershell
 # Build src/frontend/dist and package dist/Prompter/Prompter.exe
 python scripts/build_exe.py
 
@@ -190,89 +198,42 @@ Optional build flags:
 
 > **Note:** When running `dist/Prompter/Prompter.exe`, place optional `keys.py` or `config.json` in the same folder as `Prompter.exe` (or configure API keys via environment variables). Temporary PyInstaller `build/` and `.spec` files are written to a system temp directory so the repository stays clean.
 
----
+## 🔒 Configuration & privacy
 
-## 🖥️ Remote RTX 3090 STT Setup (SSH Tunnel)
-
-Prompter can offload speech-to-text transcription to a remote GPU machine (such as an **RTX 3090** PC) over an encrypted SSH tunnel using `scripts/remote_whisper_server.py`.
-
-### 1. Remote GPU Host Setup
-
-Copy `scripts/remote_whisper_server.py` to your RTX 3090 machine and install the server dependencies in a Python 3.10+ environment with CUDA support:
+- `config.json` is created locally on first run, is git-ignored, and holds your API keys and remote SSH settings. Never commit it. Keep other secrets in `.env` (git-ignored; only `.env.example` is tracked).
+- Check that the tree contains no secrets or personal data before publishing:
 
 ```bash
-pip install fastapi uvicorn python-multipart faster-whisper
+python scripts/check_secrets.py            # scan tracked files
+python scripts/check_secrets.py --history  # scan every blob in all git history
 ```
 
-Start the server bound to `127.0.0.1` (recommended when tunneling over SSH). Use `--project-dir` or `--model-dir` to store downloaded Whisper models and HuggingFace cache in a custom directory:
+  Add exact personal strings (hostnames, usernames) to a local, git-ignored `.secrets-denylist` (one per line, `#` comments); any hit fails the scan.
+- The Google key in `src/custom_speech_recognition` is the upstream SpeechRecognition library's public default, not a private credential.
 
-```bash
-# Store models in /data/prompter/models and HF_HOME in /data/prompter/.cache/huggingface
-python remote_whisper_server.py --project-dir /data/prompter --model large-v3-turbo
+## 🛠️ Troubleshooting & limitations
 
-# Or specify an explicit model directory and optional Bearer token
-python remote_whisper_server.py \
-  --host 127.0.0.1 \
-  --port 8766 \
-  --model large-v3-turbo \
-  --model-dir /data/whisper-models \
-  --api-key "your-secret-token"
-```
+- **Nothing is transcribed:** unless configured otherwise, Prompter uses the system default microphone and speaker output. Pick specific devices in Settings (`Системний звук (Loopback)`, `Мікрофон`).
+- **Too much or too little speech detected:** adjust `Чутливість аудіо (Energy Threshold)` in Settings.
+- **An STT change has no effect:** engine and model changes apply after the recording restarts (`Застосувати й перезапустити запис`).
+- **No AI answers:** check that the key for the selected provider is set under `API-ключі (AI моделі)`, and open `logs` to look for errors.
+- **Remote GPU does not connect:** run `Перевірити з'єднання`, and make sure the tunnel is up, the server is running (`GET /health`), and the port and token match.
+- **Blank window or missing UI:** rebuild the frontend (`npm ci` and `npm run build` in `src/frontend`).
+- **Accuracy:** local Whisper favors low latency and low resource use; cloud (`--api`) or remote GPU transcription gives higher accuracy and broader language support.
+- Prompter supports Windows only.
 
-Supported environment variable fallbacks:
-- `PROMPTER_REMOTE_DIR` (fallback for `--project-dir`)
-- `PROMPTER_MODEL_DIR` (fallback for `--model-dir`)
-- `PROMPTER_REMOTE_STT_TOKEN` (fallback for `--api-key`)
-
-The server exposes `GET /health` (GPU/model diagnostics) and `POST /transcribe` (multipart audio upload).
-
-### 2. Connecting from Windows (Manual SSH or Auto-SSH Tunnel)
-
-**Option A — Manual SSH port forward:**
+## 👩‍💻 For developers
 
 ```powershell
-ssh -N -L 8766:127.0.0.1:8766 user@your-3090-host
-```
-
-Then in Prompter **Settings → Режим STT**, select **Remote GPU (SSH / RTX 3090)**, set **Server URL** to `http://127.0.0.1:8766`, and click **Перевірити з'єднання**.
-
-**Option B — Built-in Auto-SSH Tunnel:**
-
-In Prompter **Settings → Режим STT → Remote GPU (SSH / RTX 3090)**:
-1. Enable **Auto-SSH Tunnel** (`remote_ssh_enabled`).
-2. Set **SSH Host** (e.g., `user@your-3090-host` or an `~/.ssh/config` host alias with key-based auth), **SSH Port** (`22`), **Local Port** (`8766`), and **Remote Port** (`8766`).
-3. Set **Server URL** to `http://127.0.0.1:8766`, choose your **Remote Whisper Model** (e.g., `large-v3-turbo`), and optionally enter the **API Token** matching `--api-key`.
-4. Click **Перевірити з'єднання** to verify GPU availability, model, and latency.
-
----
-
-## 🧪 Running Tests
-
-Use the unified test runner in `scripts/run_tests.py` to run Python syntax checks, the frontend TypeScript/Vite build check, and `unittest` suites:
-
-```powershell
-# Run syntax + backend + frontend-build + frontend + e2e
+# Syntax checks, frontend build check, and unit/e2e tests
 python scripts/run_tests.py
+python scripts/run_tests.py --suite backend -v   # syntax | backend | frontend-build | frontend | e2e
 
-# Verbose output
-python scripts/run_tests.py -v
-
-# Run a specific suite: syntax | backend | frontend-build | frontend | e2e
-python scripts/run_tests.py --suite frontend-build -v
-python scripts/run_tests.py --suite backend -v
-python scripts/run_tests.py --suite frontend -v
-python scripts/run_tests.py --suite e2e -v
-
-# Treat missing/empty test directories as failures (useful in CI)
-python scripts/run_tests.py --fail-on-missing
+# Frontend dev server with hot reload (run alongside python main.py)
+Push-Location src/frontend
+npm run dev
+Pop-Location
 ```
-
----
-
-## ⚠️ Limitations
-
-- **Default Mic and Speaker:** Unless configured otherwise, Prompter listens to the system default microphone and speaker output devices.
-- **Local Whisper Model:** Local transcription prioritizes low latency/resource usage; cloud API mode (`--api`) provides higher accuracy and broader language support.
 
 ## 📖 License
 
