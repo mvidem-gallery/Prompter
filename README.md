@@ -2,12 +2,6 @@
 
 Prompter is a live transcription and AI assistant for Windows. It listens to your microphone (**You**) and to the sound playing on your computer (**Speaker**), turns both into a running transcript, and uses an AI model (Gemini or Claude) to suggest answers in real time. You can also chat with the model, attach files as context, and export the whole session.
 
-## 📖 Demo
-
-https://github.com/user-attachments/assets/5616421f-838d-439f-8b15-0df7b8d33459
-
----
-
 ## 📋 Requirements
 
 - **Windows** (speaker capture uses WASAPI loopback)
