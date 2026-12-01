@@ -30,7 +30,7 @@ changes:
   - id: fe-0005
     class: big
     branch: work/0003/frontend/tk-redesign
-    status: active
+    status: merged
     prompt: "0003"
     summary: "Legacy Tk redesign: CommandBar (REC+timer, Live/Mic toggles, Profile menu with Керувати…, STT machine+model, AI provider+model, theme toggle, settings) and StatusFooter (audio/whisper/AI dots, respond, export, clear-session confirm, logs, Aa) replace HeaderBar+ActionToolbar; theme.py dark/light palettes with the React RGB values, live switching and ui_theme persistence; Apply-and-restart action when STT/AI change while recording"
     why_safe: "Tk UI only (src/ui, tests/frontend); frontend_test passes (104 tests); no backend, React or e2e edits; header/toolbar modules removed, scale keys header/toolbar kept"
