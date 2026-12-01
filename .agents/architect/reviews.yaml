@@ -30,3 +30,8 @@ reviews:
     commit_sha: a30b856
     patch_id: null
     notes: E2E tests pass the token and the test allowed_hosts; a new smoke test checks the 401 and the WS rejection without the token. Test-only.
+  fe-0003:
+    verdict: reviewed-ok
+    commit_sha: 749972c
+    patch_id: 91e2f44ce8a80268c89ecbb5c839ccd8d2a528c0
+    notes: Token from URL to sessionStorage with the address bar stripped; authFetch on all paths; WS ?token=; keyEdits send only typed or cleared keys. Follow-up (later prompt) - backend rejects the WS before accept, so browsers see 1006 not 4401; accept-then-close(4401) would make the client's 4401 branch reachable (the REST 401 banner covers it meanwhile).
