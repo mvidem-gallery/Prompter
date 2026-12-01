@@ -21,7 +21,13 @@ import {
   type RemoteWhisperTestResult,
 } from "../types/api";
 
-export type SettingsSection = "transcription" | "ssh" | "audio" | "prompts";
+type KeyField =
+  | "gemini_api_key"
+  | "anthropic_api_key"
+  | "openai_api_key"
+  | "remote_whisper_api_key";
+
+export type SettingsSection ="transcription" | "ssh" | "audio" | "prompts";
 
 const REMOTE_WHISPER_MODEL_PRESETS = [
   "large-v3-turbo",
@@ -68,6 +74,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     anthropic: false,
     openai: false,
   });
+  // Keys come back masked from the backend. Only values the user typed (or "" for an
+  // explicit clear) are tracked here and sent; the masked string is never sent back.
+  const [keyEdits, setKeyEdits] = useState<Partial<Record<KeyField, string>>>({});
+  const setKeyEdit = (field: KeyField, value: string) =>
+    setKeyEdits((prev) => ({ ...prev, [field]: value }));
   const [saving, setSaving] = useState(false);
   const [testingRemote, setTestingRemote] = useState(false);
   const [remoteTestResult, setRemoteTestResult] = useState<RemoteWhisperTestResult | null>(null);
@@ -132,7 +143,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const result = await apiClient.testRemoteTranscriber({
         remote_whisper_url: draft.remote_whisper_url ?? "http://127.0.0.1:8766",
         remote_whisper_model: draft.remote_whisper_model ?? "large-v3-turbo",
-        remote_whisper_api_key: draft.remote_whisper_api_key ?? "",
+        ...(keyEdits.remote_whisper_api_key !== undefined
+          ? { remote_whisper_api_key: keyEdits.remote_whisper_api_key }
+          : {}),
         remote_ssh_enabled: Boolean(draft.remote_ssh_enabled),
         remote_ssh_host: draft.remote_ssh_host ?? "",
         remote_ssh_port: draft.remote_ssh_port ?? 22,
@@ -208,7 +221,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         whisper_model_size: draft.whisper_model_size,
         remote_whisper_url: draft.remote_whisper_url,
         remote_whisper_model: draft.remote_whisper_model,
-        remote_whisper_api_key: draft.remote_whisper_api_key,
         remote_ssh_enabled: draft.remote_ssh_enabled,
         remote_ssh_host: draft.remote_ssh_host,
         remote_ssh_port: draft.remote_ssh_port,
@@ -217,9 +229,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         remote_ssh_dir: draft.remote_ssh_dir ?? "",
         remote_ssh_start_command: draft.remote_ssh_start_command ?? "",
         gemini_transcriber_model: draft.gemini_transcriber_model,
-        gemini_api_key: draft.gemini_api_key ?? "",
-        openai_api_key: draft.openai_api_key ?? "",
-        anthropic_api_key: draft.anthropic_api_key ?? "",
+        ...keyEdits,
         responder_provider: draft.responder_provider || "gemini",
         active_responder_model: draft.active_responder_model,
         gemini_responder_models: draft.gemini_responder_models,
@@ -469,13 +479,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </span>
                   <input
                     type="password"
-                    value={draft.remote_whisper_api_key ?? ""}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, remote_whisper_api_key: e.target.value }))
+                    value={keyEdits.remote_whisper_api_key ?? ""}
+                    onChange={(e) => setKeyEdit("remote_whisper_api_key", e.target.value)}
+                    placeholder={
+                      keyEdits.remote_whisper_api_key === ""
+                        ? "Буде очищено"
+                        : config.remote_whisper_api_key || "Bearer token..."
                     }
-                    placeholder="Bearer token..."
+                    autoComplete="off"
                     className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
                   />
+                  {config.remote_whisper_api_key ? (
+                    <button
+                      type="button"
+                      onClick={() => setKeyEdit("remote_whisper_api_key", "")}
+                      className="text-[11px] text-gemini-muted underline hover:text-gemini-text"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
                 </label>
 
                 <label className="space-y-1">
@@ -719,11 +741,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="relative flex items-center">
                       <input
                         type={visible ? "text" : "password"}
-                        value={draft[field] ?? ""}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, [field]: e.target.value }))
+                        value={keyEdits[field] ?? ""}
+                        onChange={(e) => setKeyEdit(field, e.target.value)}
+                        placeholder={
+                          keyEdits[field] === ""
+                            ? "Буде очищено"
+                            : config[field]
+                              ? `${config[field]} (set)`
+                              : placeholder
                         }
-                        placeholder={placeholder}
                         autoComplete="off"
                         className="w-full rounded-xl border border-gemini-border bg-gemini-surface py-2 pl-3 pr-10 text-gemini-text placeholder-gemini-muted/60 outline-none focus:border-gemini-accent"
                       />
@@ -741,6 +767,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <Eye className="h-4 w-4" />
                         )}
                       </button>
+                      {config[field] ? (
+                        <button
+                          type="button"
+                          onClick={() => setKeyEdit(field, "")}
+                          className="ml-2 shrink-0 rounded-lg px-2 py-1 text-[11px] text-gemini-muted hover:bg-gemini-hover hover:text-gemini-text"
+                        >
+                          Clear
+                        </button>
+                      ) : null}
                     </div>
                   </label>
                 );

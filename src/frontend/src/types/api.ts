@@ -92,6 +92,8 @@ export interface ChatMessage {
   elapsed_seconds: number;
   cancelled: boolean;
   message_id: string;
+  /** True while a live interview hint is still streaming (not cancellable). */
+  live?: boolean;
 }
 
 export interface ResponseEntry {

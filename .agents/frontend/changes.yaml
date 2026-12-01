@@ -6,3 +6,17 @@ changes:
     prompt: "0001"
     summary: Ignore .agents/** in the Vite dev-server watcher
     why_safe: dev-server watcher config only; build output unchanged
+  - id: fe-0002
+    class: medium
+    branch: work/0002/frontend/bug-fixes
+    status: active
+    prompt: "0002"
+    summary: "Audit fixes B3 (live hints persist/merge, no generating toggle), B5 (per-component status map, gemini badge), B6 (main.py startup failure handling, port fallback), B7 (confirm before clear session)"
+    why_safe: "frontend state/UI + launcher only; frontend_test passes (73 tests); no contract or backend changes"
+  - id: fe-0003
+    class: big
+    branch: work/0002/frontend/token-client
+    status: merged
+    prompt: "0002"
+    summary: "Per-launch API token: main.py opens ?token= URL and prints it; client stores token in sessionStorage, sends X-Prompter-Token on all fetches and ?token= on /ws; 401/4401 show a restart banner; Settings shows masked keys and only sends typed/cleared keys"
+    why_safe: "touches auth surface, so held for review; frontend_test passes (76 tests); no backend or contract edits"

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { buildWsUrl, notifyAuthError } from "../api/auth";
 import type { WsEventFrame } from "../types/api";
 
 export type WsStatus = "connecting" | "open" | "closed";
@@ -31,8 +32,7 @@ export function useWebSocket({ onEvent, onReconnect, enabled = true }: UseWebSoc
 
     const connect = () => {
       if (cancelled) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const wsUrl = buildWsUrl();
       setStatus("connecting");
 
       try {
@@ -71,8 +71,15 @@ export function useWebSocket({ onEvent, onReconnect, enabled = true }: UseWebSoc
         socket?.close();
       };
 
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (cancelled) return;
+        if (event.code === 4401) {
+          // Token rejected: reconnecting cannot help.
+          cancelled = true;
+          setStatus("closed");
+          notifyAuthError();
+          return;
+        }
         hadDrop = true;
         setStatus("closed");
         scheduleReconnect();

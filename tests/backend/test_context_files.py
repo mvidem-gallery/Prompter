@@ -11,7 +11,7 @@ _SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _BaseTestClient
 
 from backend.core.config import AppConfig
 from backend.core.events import EventBus, TOPIC_SESSION
@@ -27,6 +27,19 @@ from backend.session.context_files import (
     sanitize_filename,
 )
 from backend.session.store import SessionStore
+
+
+class TestClient(_BaseTestClient):
+    """TestClient that sends the per-launch auth token with every request."""
+
+    __test__ = False
+
+    def __init__(self, app, *args, **kwargs):
+        headers = dict(kwargs.pop("headers", None) or {})
+        headers.setdefault("X-Prompter-Token", app.state.auth_token)
+        kwargs.setdefault("base_url", "http://127.0.0.1")
+        super().__init__(app, *args, headers=headers, **kwargs)
+        self.ws_path = f"ws://127.0.0.1/ws?token={app.state.auth_token}"
 
 
 class _FakeTypes:
@@ -284,7 +297,7 @@ class ServerContextFilesApiTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/context/files/missing").status_code, 404)
 
     def test_ws_receives_context_files_updated_and_chat_injects_enabled_files(self) -> None:
-        with self.client.websocket_connect("/ws") as ws:
+        with self.client.websocket_connect(self.client.ws_path) as ws:
             up = self.client.post(
                 "/api/context/files",
                 files=[

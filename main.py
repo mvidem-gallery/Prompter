@@ -9,6 +9,7 @@ import socket
 import sys
 import threading
 import time
+from urllib.parse import quote
 from typing import Any, Sequence
 
 _SRC_DIR = str(Path(__file__).resolve().parent / "src")
@@ -93,16 +94,46 @@ def _pick_available_port(host: str = DEFAULT_SERVER_HOST, preferred: int = DEFAU
         return int(ephemeral.getsockname()[1])
 
 
-def _wait_for_server(server: Any, host: str, port: int, timeout: float = 10.0) -> None:
-    """Wait until uvicorn reports started or the local TCP port accepts connections."""
+def build_app_url(host: str, port: int, token: str) -> str:
+    """Return the UI URL carrying the per-launch API token."""
+    return f"http://{host}:{port}/?token={quote(token, safe='')}"
+
+
+def _wait_for_server(
+    server: Any,
+    host: str,
+    port: int,
+    timeout: float = 10.0,
+    thread: threading.Thread | None = None,
+) -> bool:
+    """Wait until uvicorn reports started. Return False on timeout or if the server thread died."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if getattr(server, "started", False):
-            return
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            if probe.connect_ex((host, port)) == 0:
-                return
+            return True
+        if thread is not None and not thread.is_alive():
+            return False
         time.sleep(0.05)
+    return False
+
+
+def _report_startup_error(message: str) -> None:
+    """Print a startup failure to stderr and, when possible, show a webview error window."""
+    print(f"Prompter: {message}", file=sys.stderr)
+    try:
+        import html
+        import webview
+
+        webview.create_window(
+            "Prompter — startup error",
+            html=f"<body style='font-family:sans-serif;padding:24px'><h2>Prompter failed to start</h2>"
+            f"<p>{html.escape(message)}</p></body>",
+            width=560,
+            height=240,
+        )
+        webview.start()
+    except Exception:  # noqa: BLE001 - the GUI is best-effort only
+        pass
 
 
 def launch_legacy_tk(config: AppConfig, config_path: Path) -> None:
@@ -132,15 +163,30 @@ def launch_webview_app(
     runtime = server_runtime_cls(config=config, config_path=config_path)
     app = create_app(runtime=runtime)
 
-    chosen_port = port if port is not None else _pick_available_port(host=host)
+    preferred = port if port is not None else DEFAULT_SERVER_PORT
+    chosen_port = _pick_available_port(host=host, preferred=preferred)
+    if port is not None and chosen_port != port:
+        print(
+            f"Prompter: warning: port {port} is busy, using free port {chosen_port} instead",
+            file=sys.stderr,
+        )
     uv_config = uvicorn.Config(app, host=host, port=chosen_port, log_level="warning")
     server = uvicorn.Server(uv_config)
 
     thread = threading.Thread(target=server.run, name="prompter-fastapi", daemon=True)
     thread.start()
-    _wait_for_server(server, host, chosen_port)
+    if not _wait_for_server(server, host, chosen_port, thread=thread):
+        server.should_exit = True
+        thread.join(timeout=3.0)
+        _report_startup_error(
+            f"the local server failed to start on {host}:{chosen_port} "
+            "(port unavailable or server exited during startup)"
+        )
+        sys.exit(1)
 
-    url = f"http://{host}:{chosen_port}"
+    url = build_app_url(host, chosen_port, str(getattr(runtime, "auth_token", "") or ""))
+    # Dev mode (vite on :5173): open http://localhost:5173/?token=... with this token.
+    print(f"Prompter: open {url}", flush=True)
     try:
         webview.create_window(
             "Prompter — AI Interview & Chat Assistant",

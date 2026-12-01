@@ -13,7 +13,7 @@ _SRC_DIR = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _BaseTestClient
 
 from backend.core.config import (
     AVAILABLE_GEMINI_MODELS,
@@ -27,6 +27,19 @@ from backend.providers.base import StreamChunk
 from backend.server.app import ServerRuntime, create_app, resolve_frontend_dist_dir
 from backend.server.schemas import AudioDeviceSchema, AudioDevicesResponse, ConfigUpdateRequest
 from backend.session.store import SessionStore
+
+
+class TestClient(_BaseTestClient):
+    """TestClient that sends the per-launch auth token with every request."""
+
+    __test__ = False
+
+    def __init__(self, app, *args, **kwargs):
+        headers = dict(kwargs.pop("headers", None) or {})
+        headers.setdefault("X-Prompter-Token", app.state.auth_token)
+        kwargs.setdefault("base_url", "http://127.0.0.1")
+        super().__init__(app, *args, headers=headers, **kwargs)
+        self.ws_path = f"ws://127.0.0.1/ws?token={app.state.auth_token}"
 
 
 class _FakeRecorder:
@@ -286,7 +299,11 @@ class TestServerBridge(unittest.TestCase):
                 deadline = time.time() + 2.0
                 while runtime.chat_streaming and time.time() < deadline:
                     time.sleep(0.01)
-                self.assertEqual(len(runtime.session_store.snapshot().chat_messages), 4)
+                msgs = runtime.session_store.snapshot().chat_messages
+                self.assertEqual([m.role for m in msgs], ["user", "assistant", "assistant"])
+                self.assertEqual(len(responder.calls), 2)
+                self.assertEqual(responder.calls[1]["message"], "Поясни коротко")
+                self.assertEqual(responder.calls[1]["history"], [])
 
                 # Export md, json, txt
                 md_res = client.get("/api/session/export?format=md")
@@ -339,12 +356,36 @@ class TestServerBridge(unittest.TestCase):
                 while runtime.chat_streaming and time.time() < deadline:
                     time.sleep(0.01)
 
+    def test_cancel_then_new_send_keeps_new_stream_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            responder = _FakeResponder(delay_per_chunk=0.3)
+            runtime = self._make_runtime(tmpdir, responder=responder)
+            app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
+            with TestClient(app) as client:
+                first = client.post("/api/chat/send", json={"message": "перший"}).json()
+                client.post("/api/chat/cancel")
+                self.assertTrue(runtime.chat_streaming)  # the old thread has not exited yet
+                time.sleep(0.1)
+                responder.delay_per_chunk = 1.5  # the new stream outlives the old one
+                second = client.post("/api/chat/send", json={"message": "другий"})
+                self.assertEqual(second.status_code, 200)
+                second_id = second.json()["assistant_message_id"]
+                self.assertNotEqual(first["assistant_message_id"], second_id)
+                time.sleep(0.6)  # the cancelled first stream exits meanwhile
+                self.assertTrue(runtime.chat_streaming)
+                self.assertEqual(runtime.active_chat_message_id, second_id)
+                deadline = time.time() + 4.0
+                while runtime.chat_streaming and time.time() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(runtime.chat_streaming)
+                self.assertIsNone(runtime.active_chat_message_id)
+
     def test_websocket_streams_eventbus_topics(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             runtime = self._make_runtime(tmpdir)
             app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
             with TestClient(app) as client:
-                with client.websocket_connect("/ws") as ws:
+                with client.websocket_connect(client.ws_path) as ws:
                     ws.send_text("ping")
                     pong = ws.receive_json()
                     self.assertEqual(pong, {"type": "pong"})
@@ -406,7 +447,7 @@ class TestServerBridge(unittest.TestCase):
             runtime = self._make_runtime(tmpdir)
             app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "missing-dist")
             with TestClient(app) as client:
-                with client.websocket_connect("/ws") as ws:
+                with client.websocket_connect(client.ws_path) as ws:
                     ws.send_text("ping")
                     self.assertEqual(ws.receive_json(), {"type": "pong"})
 
@@ -595,7 +636,7 @@ class TestServerBridge(unittest.TestCase):
             runtime.start_recording()
             app = create_app(runtime=runtime, frontend_dist_dir=Path(tmpdir) / "no-dist")
             with TestClient(app) as client:
-                with client.websocket_connect("/ws") as ws:
+                with client.websocket_connect(client.ws_path) as ws:
                     runtime.session_store.add_chat_message("user", "Повідомлення в чаті")
 
                     # Initial phrase -> appended
@@ -922,9 +963,11 @@ class TestServerBridge(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             cfg = resp.json()["config"]
             self.assertEqual(cfg["responder_provider"], "claude")
-            self.assertEqual(cfg["anthropic_api_key"], "sk-ant-test")
-            self.assertEqual(cfg["gemini_api_key"], "AIza-test")
-            self.assertEqual(cfg["openai_api_key"], "sk-oai-test")
+            self.assertEqual(cfg["anthropic_api_key"], "••••test")
+            self.assertEqual(cfg["gemini_api_key"], "••••test")
+            self.assertEqual(cfg["openai_api_key"], "••••test")
+            self.assertEqual(runtime.config.anthropic_api_key, "sk-ant-test")
+            self.assertEqual(runtime.config.gemini_api_key, "AIza-test")
             self.assertEqual(cfg["claude_responder_models"], ["claude-opus-4-1", "claude-sonnet-4-5"])
             self.assertEqual(len(created_providers), 2)
             self.assertIsNot(runtime.responder, first_responder)
@@ -944,6 +987,111 @@ class TestServerBridge(unittest.TestCase):
             logs_text = runtime.log_manager.get_all_logs_text()
             self.assertIn("gemini_api_key", logs_text)
             client.post("/api/recording/stop")
+
+
+class TestServerSecurity(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.runtime = ServerRuntime(
+            config=AppConfig(),
+            config_path=Path(self._tmp.name) / "config.json",
+            event_bus=EventBus(),
+            log_manager=LogManager(),
+            session_store=SessionStore(),
+            responder=_FakeResponder(),
+            device_lister=lambda: AudioDevicesResponse(),
+        )
+        self.app = create_app(
+            runtime=self.runtime,
+            frontend_dist_dir=Path(self._tmp.name) / "missing-dist",
+            auth_token="secret-token",
+        )
+        self.addCleanup(self.runtime.shutdown)
+
+    def test_token_stored_and_generated(self) -> None:
+        self.assertEqual(self.app.state.auth_token, "secret-token")
+        self.assertEqual(self.runtime.auth_token, "secret-token")
+        other = create_app(runtime=self.runtime, frontend_dist_dir=Path(self._tmp.name) / "x")
+        self.assertGreaterEqual(len(other.state.auth_token), 32)
+
+    def test_api_requires_token(self) -> None:
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
+        for method, path in (("get", "/api/state"), ("get", "/api/health"), ("post", "/api/session/clear")):
+            resp = getattr(raw, method)(path)
+            self.assertEqual(resp.status_code, 401, path)
+            self.assertIn("detail", resp.json())
+        bad = raw.get("/api/state", headers={"X-Prompter-Token": "nope"})
+        self.assertEqual(bad.status_code, 401)
+        ok = raw.get("/api/state", headers={"X-Prompter-Token": "secret-token"})
+        self.assertEqual(ok.status_code, 200)
+
+    def test_cors_preflight_is_not_blocked(self) -> None:
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
+        resp = raw.options(
+            "/api/state",
+            headers={
+                "Origin": "http://127.0.0.1:5173",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-prompter-token",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_bad_host_rejected(self) -> None:
+        raw = _BaseTestClient(self.app, base_url="http://evil.example")
+        resp = raw.get("/api/state", headers={"X-Prompter-Token": "secret-token"})
+        self.assertEqual(resp.status_code, 400)
+        good = _BaseTestClient(self.app, base_url="http://127.0.0.1:8765")
+        self.assertEqual(
+            good.get("/api/state", headers={"X-Prompter-Token": "secret-token"}).status_code, 200
+        )
+
+    def test_websocket_requires_token_and_local_origin(self) -> None:
+        from starlette.websockets import WebSocketDisconnect
+
+        raw = _BaseTestClient(self.app, base_url="http://127.0.0.1")
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with raw.websocket_connect("ws://127.0.0.1/ws"):
+                pass
+        self.assertEqual(ctx.exception.code, 4401)
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with raw.websocket_connect("ws://127.0.0.1/ws?token=wrong"):
+                pass
+        self.assertEqual(ctx.exception.code, 4401)
+        with self.assertRaises(WebSocketDisconnect) as ctx:
+            with raw.websocket_connect("ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://evil.example"}):
+                pass
+        self.assertEqual(ctx.exception.code, 4401)
+        with raw.websocket_connect(
+            "ws://127.0.0.1/ws?token=secret-token", headers={"Origin": "http://localhost:5173"}
+        ) as ws:
+            ws.send_text("ping")
+            self.assertEqual(ws.receive_json(), {"type": "pong"})
+
+    def test_keys_masked_and_roundtrip(self) -> None:
+        client = TestClient(self.app)
+        self.runtime.config.gemini_api_key = "AIza-abcdef1234"
+        self.runtime.config.remote_whisper_api_key = "rw-9999"
+        cfg = client.get("/api/state").json()["config"]
+        self.assertEqual(cfg["gemini_api_key"], "••••1234")
+        self.assertEqual(cfg["remote_whisper_api_key"], "••••9999")
+        self.assertEqual(cfg["openai_api_key"], "")
+        self.assertNotIn("AIza-abcdef1234", client.get("/api/state").text)
+
+        resp = client.put(
+            "/api/config",
+            json={"gemini_api_key": cfg["gemini_api_key"], "remote_whisper_api_key": cfg["remote_whisper_api_key"]},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.runtime.config.gemini_api_key, "AIza-abcdef1234")
+        self.assertEqual(self.runtime.config.remote_whisper_api_key, "rw-9999")
+        self.assertEqual(resp.json()["config"]["gemini_api_key"], "••••1234")
+
+        resp = client.put("/api/config", json={"gemini_api_key": ""})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.runtime.config.gemini_api_key, "")
+        self.assertEqual(resp.json()["config"]["gemini_api_key"], "")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "./api/client";
+import { AUTH_ERROR_MESSAGE, onAuthError } from "./api/auth";
 import { ActionToolbar } from "./components/ActionToolbar";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatPane } from "./components/ChatPane";
@@ -22,6 +23,7 @@ import {
   type ContextFileMeta,
   type LayoutRatios,
   type LogEntry,
+  type ResponseEntry,
   type StatusInfo,
   type TranscriptEntry,
   type WidgetKey,
@@ -31,6 +33,28 @@ import {
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
+}
+
+function tsMillis(ts: string): number {
+  const t = Date.parse(ts);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/** Merge persisted live hints (state.responses) with chat messages, ordered by timestamp. */
+function mergeFeed(messages: ChatMessage[], responses: ResponseEntry[]): ChatMessage[] {
+  const hints: ChatMessage[] = responses.map((r) => ({
+    role: "assistant",
+    text: r.text,
+    model_name: r.model_name,
+    timestamp: r.timestamp,
+    ttft_seconds: r.ttft_seconds ?? 0,
+    elapsed_seconds: r.elapsed_seconds ?? 0,
+    cancelled: false,
+    message_id: `resp-${r.timestamp}`,
+  }));
+  const all = [...messages, ...hints].map((m, i) => ({ m, i }));
+  all.sort((a, b) => tsMillis(a.m.timestamp) - tsMillis(b.m.timestamp) || a.i - b.i);
+  return all.map((x) => x.m);
 }
 
 function downloadTextFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
@@ -54,7 +78,9 @@ export const App: React.FC = () => {
   const [contextFiles, setContextFiles] = useState<ContextFileMeta[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [statusBadge, setStatusBadge] = useState<StatusInfo | undefined>(undefined);
+  // Per-component statuses (audio, whisper, gemini, ...). The header AI badge uses `gemini` only.
+  const [statuses, setStatuses] = useState<Record<string, StatusInfo>>({});
+  const statusBadge = statuses.gemini;
   const [inputDevices, setInputDevices] = useState<AudioDeviceInfo[]>([]);
   const [loopbackDevices, setLoopbackDevices] = useState<AudioDeviceInfo[]>([]);
   const [availableResponderModels, setAvailableResponderModels] = useState<string[]>(
@@ -96,7 +122,7 @@ export const App: React.FC = () => {
       setRecording(Boolean(state.recording));
       setGenerating(Boolean(state.chat_streaming));
       setTranscript(state.transcripts ?? []);
-      setChat(state.chat_messages ?? []);
+      setChat(mergeFeed(state.chat_messages ?? [], state.responses ?? []));
       setContextFiles(state.context_files ?? []);
       setLogs(state.logs ?? []);
       setScales({ ...DEFAULT_WIDGET_SCALES, ...(state.config.widget_scales ?? {}) });
@@ -114,8 +140,8 @@ export const App: React.FC = () => {
       if (state.available_gemini_transcriber_models?.length) {
         setAvailableTranscriberModels(state.available_gemini_transcriber_models);
       }
-      if (state.statuses?.gemini) {
-        setStatusBadge(state.statuses.gemini);
+      if (state.statuses) {
+        setStatuses((prev) => ({ ...prev, ...state.statuses }));
       }
       setErrorBanner(null);
     } catch (err) {
@@ -150,11 +176,16 @@ export const App: React.FC = () => {
       if (component === "recording" || component === "audio") {
         if (typeof p.recording === "boolean") setRecording(p.recording);
       }
-      setStatusBadge({
-        component,
-        text: String(p.text ?? ""),
-        kind: String(p.kind ?? "info"),
-      });
+      if (component) {
+        setStatuses((prev) => ({
+          ...prev,
+          [component]: {
+            component,
+            text: String(p.text ?? ""),
+            kind: String(p.kind ?? "info"),
+          },
+        }));
+      }
       return;
     }
 
@@ -194,7 +225,8 @@ export const App: React.FC = () => {
       const ttft = Number(p.ttft_seconds ?? 0);
       const elapsed = Number(p.elapsed_seconds ?? 0);
       const isFinal = Boolean(p.is_final);
-      setGenerating(!isFinal);
+      // Live hints cannot be cancelled, so they must not toggle `generating`.
+      const ts = frame.timestamp ?? new Date().toISOString();
 
       setChat((prev) => {
         const liveId = "live-response";
@@ -203,11 +235,12 @@ export const App: React.FC = () => {
           role: "assistant",
           text,
           model_name: modelName,
-          timestamp: frame.timestamp ?? new Date().toISOString(),
+          timestamp: ts,
           ttft_seconds: ttft,
           elapsed_seconds: elapsed,
           cancelled: false,
-          message_id: isFinal ? `live-${Date.now()}` : liveId,
+          message_id: isFinal ? `resp-${ts}` : liveId,
+          live: !isFinal,
         };
         if (idx >= 0) {
           const copy = [...prev];
@@ -297,6 +330,11 @@ export const App: React.FC = () => {
       }
     }
   }, []);
+
+  useEffect(
+    () => onAuthError(() => setErrorBanner(AUTH_ERROR_MESSAGE)),
+    []
+  );
 
   const { status: wsStatus } = useWebSocket({
     onEvent: handleWsEvent,
