@@ -21,3 +21,10 @@ changes:
     prompt: "0003"
     summary: Update unified-window e2e tests to the redesigned Tk UI (app.model_selector -> command_bar.ai_model_var, app.header_bar -> command_bar)
     why_safe: test-only; no src changes; full suite passes
+  - id: ops-0004
+    class: big
+    branch: work/0005/architect-ops/secret-hygiene
+    status: merged
+    prompt: "0005"
+    summary: Secret hygiene for publication - extended .gitignore, scripts/check_secrets.py (tree and --history scanner), tests/e2e/test_no_secrets.py, README privacy section (registered big because the size gate needs it)
+    why_safe: null  # additive only, no deletions; no src changes; nothing tracked becomes ignored (git ls-files -ci empty); scanner reports clean on the tree

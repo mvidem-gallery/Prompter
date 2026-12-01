@@ -650,7 +650,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, remote_ssh_start_command: e.target.value }))
                         }
-                        placeholder="C:\path\to\code\python\tools\PrompterRemoteSTT\start_server.bat"
+                        placeholder="C:\path\to\PrompterRemoteSTT\start_server.bat"
                         className="w-full rounded-xl border border-gemini-border bg-gemini-surface px-3 py-2 text-gemini-text outline-none focus:border-gemini-accent"
                       />
                     </label>

@@ -60,3 +60,13 @@ reviews:
     commit_sha: a331ad7
     patch_id: null
     notes: Index-only removal of src/frontend/tsconfig.tsbuildinfo; *.tsbuildinfo added to src/frontend/.gitignore.
+  ops-0004:
+    verdict: reviewed-ok
+    commit_sha: 78d7c7203068609f6bd9bc0398f903d65efcda70
+    patch_id: 1498a611ea56ca326c096e9714232a9fa602c6f0
+    notes: .gitignore secret/local-state rules; stdlib scanner (tree + --history, masked output, denylist, location-based allowlist); generic patterns only, no personal strings; e2e tests. Non-Users drive paths are covered only via the local denylist.
+  fe-0007:
+    verdict: reviewed-ok
+    commit_sha: 5d3987d
+    patch_id: null
+    notes: Placeholder string only.

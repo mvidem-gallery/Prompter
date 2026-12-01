@@ -7,3 +7,17 @@ keys.py
 /config.json
 .idea/
 .agents/wt/
+
+# Secrets and local state (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+**/config.json
+**/sessions/
+*.tsbuildinfo
+dist/
+.secrets-denylist
