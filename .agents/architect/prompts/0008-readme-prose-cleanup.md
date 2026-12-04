@@ -1,5 +1,5 @@
 # Prompt 0008: README prose cleanup
-Status: open
+Status: done
 Branch: prompt/0008-readme-prose-cleanup
 Opened: 2026-12-05
 
@@ -14,3 +14,6 @@ spans only; no new facts, first person, or em dashes; code blocks, commands, URL
 fixes), and quoted UI labels untouched.
 
 ## Summary
+README.md prose cleaned: em-dash separators in the Settings and build-flag lists and the license line replaced with
+colons or full stops; Contributing outro trimmed to one line. No Tier-1 AI vocabulary was present. Vendored and legal
+files left untouched.
