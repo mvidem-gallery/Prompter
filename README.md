@@ -104,8 +104,8 @@ A profile is a pair of system prompts: instructions for live hints and instructi
 - **Режим STT**: `Local Whisper`, `Remote GPU (SSH)`, `Gemini Audio` or `OpenAI Whisper`, plus the transcription language and the model for each mode.
 - **Провайдер AI-відповідей** and the active model, with the option to add your own model name.
 - **API-ключі (AI моделі)**: `Gemini API Key`, `Anthropic / Claude API Key`, `OpenAI API Key`. An empty field falls back to `keys.py` or environment variables.
-- **Системний звук (Loopback)** and **Мікрофон** — pick audio devices, or keep `За замовчуванням`.
-- **Чутливість аудіо (Energy Threshold)** — 100 to 4000; lower is more sensitive.
+- **Системний звук (Loopback)** and **Мікрофон**: pick audio devices, or keep `За замовчуванням`.
+- **Чутливість аудіо (Energy Threshold)**: 100 to 4000; lower is more sensitive.
 - **Авто-підказки під час інтерв'ю** and **Макс. повідомлень у контексті чату**.
 - **Системний промпт інтерв'ю** and **Системний промпт чату**.
 
@@ -231,7 +231,7 @@ Pop-Location
 
 ## 📖 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
 ## 🤝 Contributing
 
