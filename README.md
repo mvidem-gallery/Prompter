@@ -101,9 +101,9 @@ A profile is a pair of system prompts: instructions for live hints and instructi
 
 ### Settings (`Налаштування Prompter`)
 
-- **Режим STT** — `Local Whisper`, `Remote GPU (SSH)`, `Gemini Audio` or `OpenAI Whisper`, plus the transcription language and the model for each mode.
+- **Режим STT**: `Local Whisper`, `Remote GPU (SSH)`, `Gemini Audio` or `OpenAI Whisper`, plus the transcription language and the model for each mode.
 - **Провайдер AI-відповідей** and the active model, with the option to add your own model name.
-- **API-ключі (AI моделі)** — `Gemini API Key`, `Anthropic / Claude API Key`, `OpenAI API Key`. An empty field falls back to `keys.py` or environment variables.
+- **API-ключі (AI моделі)**: `Gemini API Key`, `Anthropic / Claude API Key`, `OpenAI API Key`. An empty field falls back to `keys.py` or environment variables.
 - **Системний звук (Loopback)** and **Мікрофон** — pick audio devices, or keep `За замовчуванням`.
 - **Чутливість аудіо (Energy Threshold)** — 100 to 4000; lower is more sensitive.
 - **Авто-підказки під час інтерв'ю** and **Макс. повідомлень у контексті чату**.
@@ -186,9 +186,9 @@ python scripts/build_exe.py --shortcut
 ```
 
 Optional build flags:
-- `--skip-frontend-build` — reuse an existing `src/frontend/dist` without running `npm run build`
-- `--onefile` — package into a single `dist/Prompter.exe` instead of `--onedir`
-- `--console` — keep a console window attached for debugging
+- `--skip-frontend-build`: reuse an existing `src/frontend/dist` without running `npm run build`
+- `--onefile`: package into a single `dist/Prompter.exe` instead of `--onedir`
+- `--console`: keep a console window attached for debugging
 
 > **Note:** When running `dist/Prompter/Prompter.exe`, place optional `keys.py` or `config.json` in the same folder as `Prompter.exe` (or configure API keys via environment variables). Temporary PyInstaller `build/` and `.spec` files are written to a system temp directory so the repository stays clean.
 
@@ -235,4 +235,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🤝 Contributing
 
-Contributions are welcome! Feel free to open issues or submit pull requests to improve Prompter.
+Issues and pull requests are welcome.
